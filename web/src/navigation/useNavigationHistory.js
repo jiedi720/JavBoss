@@ -260,7 +260,7 @@ export default function useNavigationHistory({ configLoaded, initialViewMode }) 
     // Only old name-based snapshots need this one-time compatibility migration.
     // New navigation never waits for display metadata or uses it to change IDs.
     if (hasLegacyTagPins(pins)) {
-      useStore.setState({ navigationReady: false })
+      useStore.getState().updateQuery({ navigationReady: false })
       setMigration({ error: null })
       fetchTags({ hideJav: false })
         .then((tags) => accept(migrateTagPins(pins, tags)))

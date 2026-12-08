@@ -37,22 +37,50 @@ function createBaseAppState(set, get) {
   }
 }
 export const createAppState = withNavigation(createBaseAppState)
-export const useStore = create(
-  typeof window === 'undefined'
-    ? createAppState
-    : persist(createAppState, {
-        name: 'javboss-filter-pins',
-        storage: createJSONStorage(() => sessionStorage),
-        merge: (saved, current) => ({
-          ...current,
-          navigation: { ...current.navigation, pins: normalizePinnedFilters(saved?.pinnedFilters) },
-          tagFilterMutations: saved?.tagFilterMutations || [],
-          deletedFavoriteGroups: saved?.deletedFavoriteGroups || {},
-        }),
-        partialize: (state) => ({
-          pinnedFilters: state.navigation?.pins,
-          tagFilterMutations: state.tagFilterMutations,
-          deletedFavoriteGroups: state.deletedFavoriteGroups,
-        }),
-      })
+
+import { projectQuery } from '@/navigation/queryState'
+
+// 投影包装：组件读到的永远是「扁平字段 + navigation 的当前值」。
+// 上游在 store 初始化里替换 api.getState/api.subscribe，但在 persist 外层下不一定生效；
+// 这里直接包在导出的 useStore 上，保证订阅、取值、setState 都拿到同一份投影。
+const baseStore = create(persist(createAppState, {
+  name: 'javboss-filter-pins',
+  storage: createJSONStorage(() => sessionStorage),
+  merge: (saved, current) => ({
+    ...current,
+    navigation: { ...current.navigation, pins: normalizePinnedFilters(saved?.pinnedFilters) },
+    tagFilterMutations: saved?.tagFilterMutations || [],
+    deletedFavoriteGroups: saved?.deletedFavoriteGroups || {},
+  }),
+  partialize: (state) => ({
+    pinnedFilters: state.navigation?.pins,
+    tagFilterMutations: state.tagFilterMutations,
+    deletedFavoriteGroups: state.deletedFavoriteGroups,
+  }),
+}))
+
+const projections = new WeakMap()
+const projectState = (state) => {
+  if (!state) return state
+  let projected = projections.get(state)
+  if (!projected) {
+    projected = { ...state, ...projectQuery(state.navigation) }
+    projections.set(state, projected)
+  }
+  return projected
+}
+const boundSubscribe = baseStore.subscribe
+const boundGetState = baseStore.getState
+
+export const useStore = Object.assign(
+  (selector) => baseStore((state) => selector(projectState(state))),
+  {
+    getState: () => projectState(boundGetState()),
+    getInitialState: () => projectState(baseStore.getInitialState()),
+    setState: (partial) => baseStore.getState().updateQuery(partial),
+    subscribe: (listener) =>
+      boundSubscribe((state, previous) => listener(projectState(state), projectState(previous))),
+  }
 )
+
+if (typeof window !== 'undefined') window.__jbStore = useStore

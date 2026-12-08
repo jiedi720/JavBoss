@@ -273,7 +273,7 @@ export default function JavTitleTranslationSettings({
                   const id = providerID
                   try {
                     const cfg = await updateConfig({ jav_title_translation_profiles: { [id]: null } })
-                    useStore.setState((state) => ({ config: { ...state.config, ...cfg } }))
+                    useStore.getState().updateQuery((state) => ({ config: { ...state.config, ...cfg } }))
                     onChange({ removeProvider: id })
                   } catch (err) {
                     window.alert(getErrorMessage(err))

@@ -53,7 +53,7 @@ export default function useVideoTagEditor({ showCenterToast }) {
     }
     try {
       await replaceTagsForVideos([tagPickerFor], selectedIds)
-      useStore.setState((state) => {
+      useStore.getState().updateQuery((state) => {
         if (!Array.isArray(state.videos)) return {}
         const tagLookup = new Map((tags || []).map((tag) => [tag.id, tag]))
         const nextVideos = state.videos.map((video) => {
