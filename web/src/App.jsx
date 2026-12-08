@@ -223,6 +223,31 @@ export default function App() {
 
   const { configLoaded, directoryStateKey } = useApplicationData()
 
+  // 搜索实时生效：输入停顿 350ms 写入导航（不再必须回车或点按钮）。
+  useEffect(() => {
+    if (!configLoaded) return undefined
+    const term = (javSearchInput || '').trim()
+    const timer = setTimeout(() => {
+      const st = useStore.getState()
+      if (st.viewMode === 'jav' && term !== st.javSearchTerm) {
+        st.updateQuery({ javSearchTerm: term, javPage: 1 })
+      }
+    }, 350)
+    return () => clearTimeout(timer)
+  }, [javSearchInput, configLoaded])
+
+  useEffect(() => {
+    if (!configLoaded) return undefined
+    const term = (searchInput || '').trim()
+    const timer = setTimeout(() => {
+      const st = useStore.getState()
+      if (st.viewMode === 'video' && term !== st.searchTerm) {
+        st.updateQuery({ searchTerm: term, page: 1 })
+      }
+    }, 350)
+    return () => clearTimeout(timer)
+  }, [searchInput, configLoaded])
+
   const {
     hydrated,
     migration,
