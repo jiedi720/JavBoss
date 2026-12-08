@@ -1635,24 +1635,9 @@ html.jb-cover-blur [data-jb-cover] {
 }
 
 /* 固定筛选：chip 上的图钉与固定态 */
-.filter-chip--pinned {
-  border-color: var(--theme-filter-chip-pinned-border, #bfdbfe);
-  box-shadow: inset 0 0 0 1px var(--theme-filter-chip-pinned-border, #bfdbfe);
-}
-
-.filter-chip__pin:hover {
-  opacity: 1;
-}
-
-.filter-chip--pinned .filter-chip__pin {
-  opacity: 1;
-  color: var(--theme-filter-chip-pinned, #2563eb);
-}
-
-
-/* 固定筛选胶囊：与上游一致的强调色（本仓库未覆盖 --theme-accent，直接给定值） */
 .filter-chip.filter-chip--pinned {
-  border-color: #1d4ed8;
+  /* 与上游实际观感一致：固定后边框不变，只多一个图钉图标 */
+  border-color: var(--theme-filter-chip-border, #dbeafe);
 }
 
 .filter-chip.filter-chip--pinned .MuiSvgIcon-root {
