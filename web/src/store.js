@@ -83,4 +83,3 @@ export const useStore = Object.assign(
   }
 )
 
-if (typeof window !== 'undefined') window.__jbStore = useStore
