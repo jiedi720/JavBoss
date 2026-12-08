@@ -557,11 +557,13 @@ body.has-page-scroll .sticky-pagination {
 }
 
 .filter-chip {
+  position: relative;
   display: inline-flex;
   height: 28px;
   max-width: 13rem;
   flex-shrink: 0;
   align-items: center;
+  padding-right: 17px;
   overflow: hidden;
   border: 1px solid var(--theme-filter-chip-border, #dbeafe);
   border-radius: 999px;
@@ -1641,13 +1643,26 @@ html.jb-cover-blur [data-jb-cover] {
 }
 
 .filter-chip__pin {
+  position: absolute;
+  right: 3px;
+  top: 50%;
   display: inline-flex;
-  height: 100%;
+  width: 14px;
+  height: 14px;
   align-items: center;
-  padding: 0 4px;
-  opacity: 0.45;
-  color: inherit;
+  justify-content: center;
+  padding: 0;
+  transform: translateY(-50%);
+  border: 0;
+  background: transparent;
+  opacity: 0.6;
+  color: var(--theme-filter-chip-pinned, #2563eb);
   transition: opacity 120ms ease;
+}
+
+.filter-chip:hover .filter-chip__pin,
+.filter-chip:focus-within .filter-chip__pin {
+  opacity: 1;
 }
 
 .filter-chip__pin:hover {
