@@ -1,0 +1,399 @@
+package util
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"runtime"
+	"strconv"
+	"strings"
+	"sync"
+
+	"javboss/internal/common"
+	"javboss/internal/common/logging"
+	"javboss/internal/models"
+)
+
+// VideoMetadata remains the probe API type; its persistent representation belongs to models.
+type VideoMetadata = models.MediaInfo
+
+// IsVideoCandidate checks only the filename extension, without accessing the file.
+// Candidates are validated for an actual video stream later by ffprobe.
+func IsVideoCandidate(path string) bool {
+	return hasVideoExtension(filepath.Ext(path))
+}
+
+func hasVideoExtension(ext string) bool {
+	switch strings.ToLower(strings.TrimSpace(ext)) {
+	case ".3g2", ".3gp",
+		".av1",
+		".asf", ".avi",
+		".divx",
+		".dv",
+		".f4v", ".flv",
+		".264", ".265", ".h264", ".h265", ".hevc",
+		".ivf",
+		".m2ts", ".m2v", ".m4v", ".mkv", ".mov", ".mp4", ".mpe", ".mpeg", ".mpegts", ".mpg", ".mpv", ".mts", ".mxf",
+		".nut",
+		".ogg", ".ogm", ".ogv",
+		".qt",
+		".rm", ".rmvb",
+		".ts",
+		".vob",
+		".webm", ".wmv",
+		".xvid",
+		".y4m", ".yuv":
+		return true
+	default:
+		return false
+	}
+}
+
+var (
+	ffprobeOnce sync.Once
+	ffprobePath string
+	ffprobeErr  error
+)
+
+// ContainerFFBinaryDir is the only location used for FFmpeg tools in Docker.
+const ContainerFFBinaryDir = "/app/internal/bin"
+
+// ResolveFFprobePath resolves the ffprobe binary location.
+func ResolveFFprobePath() (string, error) {
+	ffprobeOnce.Do(func() {
+		ffprobePath, ffprobeErr = findFFprobePath()
+	})
+	return ffprobePath, ffprobeErr
+}
+
+// ResolveFFmpegPath uses only the fixed image path in Docker. Native installations
+// use the executable downloaded from Tools.
+// Release builds resolve paths only relative to the executable directory.
+func ResolveFFmpegPath() (string, error) {
+	return findFFmpegPath()
+}
+
+func findFFprobePath() (string, error) {
+	return findFFBinaryPath("ffprobe")
+}
+
+func findFFmpegPath() (string, error) {
+	return findFFBinaryPath("ffmpeg")
+}
+
+// FFmpegToolRelativePath returns the persistent project-relative path used for
+// FFmpeg downloaded from the frontend tools panel.
+func FFmpegToolRelativePath() string {
+	platformOS := runtime.GOOS
+	if platformOS == "darwin" {
+		platformOS = "macos"
+	}
+	platformArch := runtime.GOARCH
+	if platformArch == "amd64" {
+		platformArch = "x86_64"
+	}
+
+	binName := "ffmpeg"
+	if runtime.GOOS == "windows" {
+		binName += ".exe"
+	}
+	return filepath.Join("data", "tools", platformOS+"-"+platformArch, binName)
+}
+
+func findFFBinaryPath(name string) (string, error) {
+	return findFFBinaryPathWithLookup(name, exec.LookPath)
+}
+
+func findFFBinaryPathWithLookup(name string, lookup func(string) (string, error)) (string, error) {
+	if common.ContainerMode() {
+		imagePath := ContainerFFBinaryDir + "/" + name
+		resolved, err := lookup(imagePath)
+		if err != nil {
+			return "", fmt.Errorf("%s unavailable in Docker image at %s: %w", name, imagePath, err)
+		}
+		return resolved, nil
+	}
+
+	var candidates []string
+
+	binName := name
+	if runtime.GOOS == "windows" {
+		binName = name + ".exe"
+	}
+
+	relativePath := filepath.Join("internal", "bin", binName)
+	if name == "ffmpeg" {
+		relativePath = FFmpegToolRelativePath()
+	}
+	releaseMode := os.Getenv("JAVBOSS_BUILD_MODE") == "release"
+	if !releaseMode {
+		if wd, err := os.Getwd(); err == nil {
+			candidates = append(candidates, filepath.Join(wd, relativePath))
+		}
+	}
+	if execPath, err := os.Executable(); err == nil {
+		execDir := filepath.Dir(execPath)
+		candidates = append(candidates, filepath.Join(execDir, relativePath))
+	} else if releaseMode {
+		return "", fmt.Errorf("resolve executable directory for %s: %w", name, err)
+	}
+	for _, candidate := range candidates {
+		if resolved, err := lookup(candidate); err == nil {
+			return resolved, nil
+		}
+	}
+	if name == "ffmpeg" {
+		return "", fmt.Errorf("%s not found; download it from Tools to %s", name, filepath.ToSlash(relativePath))
+	}
+	return "", fmt.Errorf("%s not found; place binary at internal/bin/%s", name, binName)
+}
+
+// ProbeVideo extracts codec/resolution/fps/duration using ffprobe.
+func ProbeVideo(path string) (*VideoMetadata, error) {
+	return ProbeVideoContext(context.Background(), path)
+}
+
+// ProbeVideoContext extracts codec/resolution/fps/duration using ffprobe.
+func ProbeVideoContext(ctx context.Context, path string) (*VideoMetadata, error) {
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	if strings.TrimSpace(path) == "" {
+		return nil, errors.New("empty path")
+	}
+	ffprobe, err := ResolveFFprobePath()
+	if err != nil {
+		logging.Error("ffprobe unavailable: path=%q err=%v", path, err)
+		return nil, err
+	}
+	// -v quiet -print_format json -show_streams -select_streams v:0
+	cmd := BackgroundCommandContext(ctx, ffprobe,
+		"-v", "error",
+		"-print_format", "json",
+		"-show_entries", "stream=index,codec_type,codec_name,width,height,avg_frame_rate,r_frame_rate,sample_rate,channels,bit_rate",
+		"-show_entries", "format=duration,size,bit_rate,format_name:format_tags=major_brand",
+		path,
+	)
+	var stderr bytes.Buffer
+	cmd.Stderr = &stderr
+	logging.Info("ffprobe start: path=%q", path)
+	out, err := cmd.Output()
+	if err != nil {
+		logging.Error("ffprobe failed: path=%q err=%v", path, err)
+		if ctxErr := ctx.Err(); ctxErr != nil {
+			return nil, ctxErr
+		}
+		errMsg := strings.TrimSpace(stderr.String())
+		if errMsg != "" {
+			return nil, fmt.Errorf("ffprobe: %w: %s", err, errMsg)
+		}
+		return nil, fmt.Errorf("ffprobe: %w", err)
+	}
+	meta, err := parseFFprobeOutput(out, path)
+	if err != nil {
+		logging.Error("ffprobe failed: path=%q err=%v", path, err)
+		return nil, err
+	}
+	logging.Info("ffprobe done: path=%q", path)
+	return meta, nil
+}
+
+type ffprobeStream struct {
+	CodecName    string `json:"codec_name"`
+	CodecType    string `json:"codec_type"`
+	PixFmt       string `json:"pix_fmt"`
+	Width        int    `json:"width"`
+	Height       int    `json:"height"`
+	AvgFrameRate string `json:"avg_frame_rate"`
+	RFrameRate   string `json:"r_frame_rate"`
+	Duration     string `json:"duration"`
+	DurationTS   int64  `json:"duration_ts"`
+	SampleRate   string `json:"sample_rate"`
+	Channels     int    `json:"channels"`
+	BitRate      string `json:"bit_rate"`
+}
+type ffprobeResult struct {
+	Streams []ffprobeStream `json:"streams"`
+	Format  struct {
+		Duration   string `json:"duration"`
+		Size       string `json:"size"`
+		BitRate    string `json:"bit_rate"`
+		FormatName string `json:"format_name"`
+		Tags       struct {
+			MajorBrand string `json:"major_brand"`
+		} `json:"tags"`
+	} `json:"format"`
+}
+
+func parseFFprobeOutput(out []byte, path string) (*VideoMetadata, error) {
+	var res ffprobeResult
+	if err := json.Unmarshal(out, &res); err != nil {
+		return nil, fmt.Errorf("parse ffprobe json: %w", err)
+	}
+	var video *ffprobeStream
+	var audio *ffprobeStream
+	for i := range res.Streams {
+		s := res.Streams[i]
+		switch strings.ToLower(strings.TrimSpace(s.CodecType)) {
+		case "video":
+			if video == nil {
+				video = &s
+			}
+		case "audio":
+			if audio == nil {
+				audio = &s
+			}
+		}
+	}
+	if video == nil {
+		return nil, errors.New("ffprobe: no video stream")
+	}
+	fps := parseRate(video.AvgFrameRate)
+	if fps == 0 {
+		fps = parseRate(video.RFrameRate)
+	}
+	duration := parseDurationSeconds(video.Duration, video.DurationTS, fps)
+	if duration == 0 {
+		duration = parseFloat(res.Format.Duration)
+	}
+	meta := &VideoMetadata{
+		Version:         models.MediaInfoVersion,
+		Codec:           strings.TrimSpace(video.CodecName),
+		VideoCodec:      strings.TrimSpace(video.CodecName),
+		FormatName:      normalizeFormatName(res.Format.FormatName),
+		Container:       detectContainer(res.Format.FormatName, path, res.Format.Tags.MajorBrand),
+		Width:           video.Width,
+		Height:          video.Height,
+		FPS:             fps,
+		DurationSeconds: duration,
+	}
+	if audio != nil {
+		meta.AudioCodec = strings.TrimSpace(audio.CodecName)
+		if sr, err := strconv.Atoi(strings.TrimSpace(audio.SampleRate)); err == nil {
+			meta.SampleRate = sr
+		}
+		meta.Channels = audio.Channels
+		if meta.DurationSeconds == 0 {
+			meta.DurationSeconds = parseDurationSeconds(audio.Duration, audio.DurationTS, 0)
+		}
+	}
+	meta.FormatBitRate = parseInt64(res.Format.BitRate)
+	meta.VideoBitRate = parseInt64(video.BitRate)
+	if audio != nil {
+		meta.AudioBitRate = parseInt64(audio.BitRate)
+	}
+	return meta, nil
+}
+
+func parseRate(rate string) float64 {
+	rate = strings.TrimSpace(rate)
+	if rate == "" || rate == "0/0" {
+		return 0
+	}
+	if strings.Contains(rate, "/") {
+		parts := strings.Split(rate, "/")
+		if len(parts) == 2 {
+			num, _ := strconv.ParseFloat(parts[0], 64)
+			den, _ := strconv.ParseFloat(parts[1], 64)
+			if num > 0 && den > 0 {
+				return num / den
+			}
+		}
+	}
+	v, _ := strconv.ParseFloat(rate, 64)
+	return v
+}
+
+func parseDurationSeconds(durationStr string, durationTS int64, fps float64) float64 {
+	if durationStr != "" {
+		if v, err := strconv.ParseFloat(durationStr, 64); err == nil && v > 0 {
+			return v
+		}
+	}
+	if durationTS > 0 && fps > 0 {
+		return float64(durationTS) / fps
+	}
+	return 0
+}
+
+func parseFloat(raw string) float64 {
+	raw = strings.TrimSpace(raw)
+	if raw == "" {
+		return 0
+	}
+	v, _ := strconv.ParseFloat(raw, 64)
+	return v
+}
+
+func parseInt64(raw string) int64 {
+	raw = strings.TrimSpace(raw)
+	if raw == "" {
+		return 0
+	}
+	v, _ := strconv.ParseInt(raw, 10, 64)
+	return v
+}
+
+func normalizeFormatName(raw string) string {
+	raw = strings.TrimSpace(raw)
+	if raw == "" {
+		return ""
+	}
+	part := strings.Split(raw, ",")[0]
+	return strings.ToLower(strings.TrimSpace(part))
+}
+
+func detectContainer(formatName, path, brand string) string {
+	hint := strings.ToLower(strings.TrimPrefix(filepath.Ext(path), "."))
+	if normalizeFormatName(formatName) == "mov" && strings.TrimSpace(brand) == "qt" {
+		return "mov"
+	}
+	return probedContainer(formatName, hint)
+}
+
+// ffprobe reports shared demuxer names for several container families. Use
+// the hint only within that family, or when no format was recorded.
+func probedContainer(formatName, hint string) string {
+	format := normalizeFormatName(formatName)
+	switch format {
+	case "mov":
+		if hint == "mov" {
+			return "mov"
+		}
+		return "mp4"
+	case "matroska":
+		if hint == "webm" {
+			return "webm"
+		}
+		return "mkv"
+	case "mpegts":
+		if hint == "m2ts" || hint == "mts" {
+			return "m2ts"
+		}
+		return "ts"
+	case "asf":
+		if hint == "wmv" {
+			return "wmv"
+		}
+	case "rm":
+		return "rmvb"
+	case "":
+		switch hint {
+		case "m4v":
+			return "mp4"
+		case "mts":
+			return "m2ts"
+		case "mpg":
+			return "mpeg"
+		case "rm":
+			return "rmvb"
+		}
+		return hint
+	}
+	return format
+}

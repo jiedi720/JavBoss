@@ -1,0 +1,24 @@
+.gocache/
+.updates/
+data/
+/cache/
+docker-data/
+*.db
+.DS_Store
+web/node_modules/
+node_modules/
+scripts/cli/node_modules/
+scripts/cli/build/
+web/dist/
+release/
+.idea/
+.vscode/
+temp
+internal/bin/
+bin
+
+# 本仓库快照用：构建产物与二进制不入库
+javboss-new
+dist-new.tar.gz
+/release-*
+*.exe

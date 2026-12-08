@@ -1,0 +1,1545 @@
+import { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
+import { Popper } from '@mui/material'
+import { Dialog, IconButton } from '@mui/material'
+import CloseRoundedIcon from '@mui/icons-material/CloseRounded'
+import ArrowBackIosNewRoundedIcon from '@mui/icons-material/ArrowBackIosNewRounded'
+import ArrowForwardIosRoundedIcon from '@mui/icons-material/ArrowForwardIosRounded'
+import { apiFetch, apiError } from '@/api/client'
+import { fetchJavItem } from '@/features/jav/api'
+import { JavDetailNavigationContext } from '@/navigation/javDetailNavigation'
+import { IdolDetailNavigationContext } from '@/navigation/idolDetailNavigation'
+import useJavPreviews from '@/features/jav/hooks/useJavPreviews'
+import {
+  IdolCard,
+  JavIdolEditModal,
+  getIdolCardLayoutProps,
+} from '@/features/jav/components/JavIdolGrid'
+import JavIdolCoverEditor from '@/features/jav/components/JavIdolCoverEditor'
+import JavHoverCard from '@/features/jav/components/JavHoverCard'
+import { isBlacklistedActress, isBlacklistedWork, loadActressBlacklist } from '@/features/jav/actressBlacklist'
+import { useStore } from '@/store'
+import { zh } from '@/utils/i18n'
+import { getErrorMessage } from '@/utils/errors'
+
+const WEEKDAYS = ['一', '二', '三', '四', '五', '六', '日']
+
+function pad2(value) {
+  return String(value).padStart(2, '0')
+}
+
+function dateKey(year, month, day) {
+  return `${year}-${pad2(month)}-${pad2(day)}`
+}
+
+function formatDuration(seconds) {
+  const total = Math.max(0, Math.round(seconds || 0))
+  if (total < 60) return `${total}s`
+  const minutes = Math.round(total / 60)
+  if (minutes < 60) return `${minutes}m`
+  const hours = Math.floor(minutes / 60)
+  const rest = minutes % 60
+  return rest > 0 ? `${hours}h ${rest}m` : `${hours}h`
+}
+
+function levelFor(seconds, maxSeconds) {
+  if (!seconds) return 0
+  if (!maxSeconds) return 1
+  const ratio = seconds / maxSeconds
+  if (ratio > 0.75) return 4
+  if (ratio > 0.5) return 3
+  if (ratio > 0.25) return 2
+  return 1
+}
+
+const HEAT_CLASS = [
+  'bg-zinc-100 text-zinc-400 dark:bg-ui-muted dark:text-ui-faint',
+  'bg-emerald-500/25 text-emerald-900 dark:bg-emerald-500/30 dark:text-emerald-100',
+  'bg-emerald-500/30 text-emerald-900 dark:bg-emerald-500/35 dark:text-emerald-100',
+  'bg-emerald-500/55 text-white dark:bg-emerald-500/60 dark:text-white',
+  'bg-emerald-500 text-white dark:bg-emerald-500 dark:text-white',
+]
+
+function TrendChart({ days, range = 30, onHoverDay, onLeaveDay }) {
+  // The tooltip follows the pointer instead of sitting on the bar, so it never
+  // covers the neighbouring days.
+  // The API only returns days that have watch time; the chart needs the whole
+  // window so quiet days show as empty bars instead of collapsing the line.
+  const series = useMemo(() => {
+    const map = new Map(days.map((day) => [String(day.date).slice(0, 10), day.seconds]))
+    const end = new Date()
+    const start = new Date(end)
+    if (range === 0) {
+      if (!days.length) return []
+      const first = days.reduce((min, day) => {
+        const value = String(day.date).slice(0, 10)
+        return min === '' || value < min ? value : min
+      }, '')
+      const [y, m, d] = first.split('-').map(Number)
+      start.setFullYear(y, m - 1, d)
+    } else {
+      start.setDate(end.getDate() - (range - 1))
+    }
+    const out = []
+    const cursor = new Date(start)
+    while (cursor <= end) {
+      const key = `${cursor.getFullYear()}-${String(cursor.getMonth() + 1).padStart(2, '0')}-${String(cursor.getDate()).padStart(2, '0')}`
+      out.push({ date: key, seconds: map.get(key) || 0 })
+      cursor.setDate(cursor.getDate() + 1)
+    }
+    return out
+  }, [days, range])
+  const max = Math.max(1, ...series.map((day) => day.seconds))
+  const label = (date) => String(date).slice(5, 10)
+  const ticks = series.length > 2 ? [0, Math.floor((series.length - 1) / 2), series.length - 1] : []
+  return (
+    <div className="flex h-36 flex-col">
+      <div className="flex min-h-0 flex-1 items-end gap-[2px]">
+        {series.map((day) => {
+          const ratio = day.seconds > 0 ? Math.max(0.04, day.seconds / max) : 0.015
+          return (
+            <div
+              key={day.date}
+              className="group relative flex h-full min-w-0 flex-1 items-end"
+              data-trend-day={day.date}
+              onMouseEnter={(event) => onHoverDay?.(day.date, event.clientX, event.clientY)}
+              onMouseLeave={() => onLeaveDay?.()}
+            >
+              <div
+                className={`w-full rounded-t transition ${
+                  day.seconds > 0
+                    ? 'bg-emerald-500 group-hover:bg-emerald-400'
+                    : 'bg-zinc-200 dark:bg-ui-border'
+                }`}
+                style={{ height: `${Math.round(ratio * 100)}%` }}
+              />
+            </div>
+          )
+        })}
+      </div>
+      <div className="mt-1 flex justify-between text-[10px] text-zinc-400 dark:text-ui-faint">
+        {ticks.length ? (
+          ticks.map((index) => <span key={index}>{label(series[index].date)}</span>)
+        ) : series.length ? (
+          <span>{label(series[0].date)}</span>
+        ) : null}
+      </div>
+    </div>
+  )
+}
+
+// The API sends the busiest day as an RFC3339 timestamp; the card only needs
+// the calendar date.
+function formatWatchDate(value) {
+  const text = String(value || '').trim()
+  const match = text.match(/^(\d{4})-(\d{2})-(\d{2})/)
+  return match ? `${match[1]}-${match[2]}-${match[3]}` : text
+}
+
+function StatCard({ label, value, hint }) {
+  return (
+    <div className="rounded-lg border border-zinc-200 bg-white px-4 py-3 dark:border-ui-border dark:bg-ui-surface">
+      <div className="text-[11px] text-zinc-500 dark:text-ui-faint">{label}</div>
+      <div className="mt-1 text-lg font-semibold text-zinc-900 dark:text-ui-text">{value}</div>
+      {hint ? (
+        <div className="mt-0.5 text-[11px] text-zinc-400 dark:text-ui-faint">{hint}</div>
+      ) : null}
+    </div>
+  )
+}
+
+export default function JavStatsPage({ query = '', onOpenStudio, onOpenSeries, onOpenTag, cardActions }) {
+  const today = useMemo(() => new Date(), [])
+  const [trendDays, setTrendDays] = useState([])
+  const [trendRange, setTrendRange] = useState(30)
+  const [year, setYear] = useState(today.getFullYear())
+  const [month, setMonth] = useState(today.getMonth() + 1)
+  const [calendarDays, setCalendarDays] = useState([])
+  const [pinnedDayKey, setPinnedDayKey] = useState('')
+  const pinnedDayRef = useRef(null)
+  const [selectedDate, setSelectedDate] = useState('')
+  const [dayItems, setDayItems] = useState(null)
+  const [loading, setLoading] = useState(false)
+  const [error, setError] = useState('')
+  const [ranking, setRanking] = useState([])
+  const [idolRanking, setIdolRanking] = useState([])
+  const [pickerOpen, setPickerOpen] = useState(false)
+  const [yearHeatOpen, setYearHeatOpen] = useState(false)
+  const [yearHeatYear, setYearHeatYear] = useState(today.getFullYear())
+  const [yearHeatDays, setYearHeatDays] = useState([])
+  const [yearHeatLoading, setYearHeatLoading] = useState(false)
+  const [pickerYear, setPickerYear] = useState(today.getFullYear())
+  const openJavDetail = useContext(JavDetailNavigationContext)
+  const openIdolDetail = useContext(IdolDetailNavigationContext)
+
+  // The stats rows only carry {id, code}. JavDetailRoute skips its own fetch
+  // whenever an initialItem is present, so passing that partial object would
+  // show empty release/duration/studio/series. Load the full item first.
+  const openStatsJavDetail = useCallback(
+    (javId) => {
+      const id = Number(javId)
+      if (!Number.isSafeInteger(id) || id <= 0 || !openJavDetail) return
+      fetchJavItem(id)
+        .then((full) => openJavDetail(full))
+        .catch(() => openJavDetail({ id }))
+    },
+    [openJavDetail]
+  )
+
+  // Idol hover preview: reuse the exact same pipeline as the actress tags on a
+  // JAV card (useJavPreviews.loadIdolPreview + full IdolCard), so the card is
+  // identical — cover, profile, work count — instead of a blank placeholder.
+  const { loadIdolPreview } = useJavPreviews()
+  const { coverAspectPercent } = getIdolCardLayoutProps()
+  const [previewIdol, setPreviewIdol] = useState(null)
+  const [blockedActresses, setBlockedActresses] = useState(() => new Set())
+  // Same edit dialogs the JAV card hover uses, so the ranking can open them too.
+  const [idolCoverEditorItem, setIdolCoverEditorItem] = useState(null)
+  // Cover versions edited from this page; the loader caches previews, so the
+  // override is merged back on every hover.
+  const [idolCoverOverrides, setIdolCoverOverrides] = useState(() => new Map())
+  const [idolEditorItem, setIdolEditorItem] = useState(null)
+  const [idolHoverAnchorEl, setIdolHoverAnchorEl] = useState(null)
+  const hoverIdolIdRef = useRef(null)
+  const hoverCloseTimerRef = useRef(null)
+
+  // Calendar day hover tooltip (separate from the idol hover state above).
+  const [dayHoverAnchorEl, setDayHoverAnchorEl] = useState(null)
+  // Pointer position for the trend bars: the day card is remounted on every
+  // move so Popper recomputes from the new anchor instead of staying put.
+  const [dayHoverPos, setDayHoverPos] = useState(null)
+  const hoverDayRef = useRef(null)
+  const dayHoverTimerRef = useRef(null)
+
+  // Full-title tooltip for the truncated title column in the title ranking.
+  const [titleHoverAnchorEl, setTitleHoverAnchorEl] = useState(null)
+  const [titleHoverText, setTitleHoverText] = useState('')
+  const titleHoverTimerRef = useRef(null)
+
+  const clearTitleHoverTimer = useCallback(() => {
+    if (titleHoverTimerRef.current != null) {
+      window.clearTimeout(titleHoverTimerRef.current)
+      titleHoverTimerRef.current = null
+    }
+  }, [])
+
+  const handleTitleHoverStart = useCallback(
+    (text, event) => {
+      clearTitleHoverTimer()
+      if (!text) return
+      setTitleHoverText(text)
+      setTitleHoverAnchorEl(event.currentTarget)
+    },
+    [clearTitleHoverTimer]
+  )
+
+  const scheduleTitleHoverClose = useCallback(() => {
+    clearTitleHoverTimer()
+    titleHoverTimerRef.current = window.setTimeout(() => {
+      setTitleHoverAnchorEl(null)
+      titleHoverTimerRef.current = null
+    }, 120)
+  }, [clearTitleHoverTimer])
+
+  const clearHoverCloseTimer = useCallback(() => {
+    if (hoverCloseTimerRef.current != null) {
+      window.clearTimeout(hoverCloseTimerRef.current)
+      hoverCloseTimerRef.current = null
+    }
+  }, [])
+
+  const clearIdolHover = useCallback(() => {
+    hoverIdolIdRef.current = null
+    setPreviewIdol(null)
+    setIdolHoverAnchorEl(null)
+  }, [])
+
+  const scheduleHoverClose = useCallback(() => {
+    clearHoverCloseTimer()
+    hoverCloseTimerRef.current = window.setTimeout(() => {
+      clearIdolHover()
+      hoverCloseTimerRef.current = null
+    }, 120)
+  }, [clearHoverCloseTimer, clearIdolHover])
+
+  const handleIdolHoverStart = useCallback(
+    (item, event) => {
+      clearHoverCloseTimer()
+      const idolId = Number(item?.idol_id)
+      hoverIdolIdRef.current = Number.isFinite(idolId) ? idolId : null
+      // Seed with the same shape a JAV card tag passes, then merge the full
+      // preview (cover/profile/aliases) once the shared loader resolves.
+      const seed = { id: idolId, name: item?.name, gender: 'female' }
+      const override = idolCoverOverrides.get(idolId)
+      setPreviewIdol(override ? { ...seed, ...override } : seed)
+      setIdolHoverAnchorEl(event.currentTarget)
+
+      void loadIdolPreview(seed)
+        .then((loaded) => {
+          if (!loaded || hoverIdolIdRef.current !== Number(loaded.id)) return
+          setPreviewIdol((current) => {
+            if (!current || current.id !== Number(loaded.id)) return current
+            const merged = { ...current, ...loaded }
+            const override = idolCoverOverrides.get(Number(loaded.id))
+            return override ? { ...merged, ...override } : merged
+          })
+        })
+        .catch(() => {
+          // Keep the seeded card on failure, same as the JAV card path.
+        })
+    },
+    [clearHoverCloseTimer, loadIdolPreview, idolCoverOverrides]
+  )
+
+  useEffect(() => () => clearHoverCloseTimer(), [clearHoverCloseTimer])
+
+  useEffect(() => {
+    let cancelled = false
+    void loadActressBlacklist().then((keys) => {
+      if (!cancelled) setBlockedActresses(keys)
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [])
+
+  // 统计页顶部的搜索只过滤本页的排行列表
+  const queryTerm = String(query || '').trim().toLowerCase()
+  const matchesQuery = (...parts) => !queryTerm || parts.filter(Boolean).join(' ').toLowerCase().includes(queryTerm)
+  const visibleRanking = useMemo(() => {
+    if (!queryTerm) return ranking
+    return ranking.filter((item) =>
+      matchesQuery(item.code, item.title, item.zh_title, ...(item.actors || []), ...((item.actor_refs || []).map((actor) => actor?.name)))
+    )
+  }, [ranking, queryTerm])
+  const visibleIdolRanking = useMemo(() => {
+    if (!queryTerm) return idolRanking
+    return idolRanking.filter((item) => matchesQuery(item.name))
+  }, [idolRanking, queryTerm])
+
+  // The page scrolls inside its columns, so the document scrollbar stays hidden.
+  useEffect(() => {
+    document.documentElement.classList.add('app-stats-open')
+    return () => document.documentElement.classList.remove('app-stats-open')
+  }, [])
+
+  const loadTrend = useCallback(async (range = 30) => {
+    const res = await apiFetch(`/jav/stats/watch-trend?days=${encodeURIComponent(range)}`)
+    if (!res.ok) throw await apiError(res)
+    const payload = await res.json()
+    setTrendDays(Array.isArray(payload?.days) ? payload.days : [])
+  }, [])
+
+  const loadCalendar = useCallback(async (targetYear, targetMonth) => {
+    const res = await apiFetch(`/jav/stats/watch-calendar?year=${targetYear}&month=${targetMonth}`)
+    if (!res.ok) throw await apiError(res)
+    const payload = await res.json()
+    setCalendarDays(Array.isArray(payload?.days) ? payload.days : [])
+  }, [])
+
+  // month=0 asks the API for the whole year at once.
+  const loadYearHeat = useCallback(async (targetYear) => {
+    setYearHeatLoading(true)
+    try {
+      const res = await apiFetch(`/jav/stats/watch-calendar?year=${targetYear}&month=0`)
+      if (!res.ok) throw await apiError(res)
+      const payload = await res.json()
+      setYearHeatDays(Array.isArray(payload?.days) ? payload.days : [])
+    } catch (err) {
+      setYearHeatDays([])
+      setError(getErrorMessage(err))
+    } finally {
+      setYearHeatLoading(false)
+    }
+  }, [])
+
+  const loadRanking = useCallback(async () => {
+    const res = await apiFetch('/jav/stats/watch-ranking?limit=100')
+    if (!res.ok) throw await apiError(res)
+    const payload = await res.json()
+    setRanking(Array.isArray(payload?.items) ? payload.items : [])
+  }, [])
+
+  const loadIdolRanking = useCallback(async () => {
+    const res = await apiFetch('/jav/stats/idol-watch-ranking?limit=100')
+    if (!res.ok) throw await apiError(res)
+    const payload = await res.json()
+    setIdolRanking(Array.isArray(payload?.items) ? payload.items : [])
+  }, [])
+
+  const loadDay = useCallback(async (date) => {
+    setSelectedDate(date)
+    setDayItems(null)
+    try {
+      const res = await apiFetch(`/jav/stats/watch-day?date=${date}`)
+      if (!res.ok) throw await apiError(res)
+      const payload = await res.json()
+      setDayItems(Array.isArray(payload?.items) ? payload.items : [])
+    } catch (err) {
+      setError(getErrorMessage(err))
+      setDayItems([])
+    }
+  }, [])
+
+  // A pointer anchor: MUI Popper accepts any element-like object, so the day
+  // card can open right at the cursor and keep following it.
+  const anchorAtPointer = useCallback(
+    (x, y) => ({
+      getBoundingClientRect: () => ({
+        x,
+        y,
+        top: y,
+        left: x,
+        bottom: y,
+        right: x,
+        width: 0,
+        height: 0,
+      }),
+    }),
+    []
+  )
+
+  // The trend bars pass pointer coordinates; the calendar passes the cell.
+  const handleTrendHover = useCallback(
+    (date, clientX, clientY) => {
+      if (pinnedDayKey && date !== pinnedDayKey) setPinnedDayKey('')
+      if (dayHoverTimerRef.current != null) {
+        window.clearTimeout(dayHoverTimerRef.current)
+        dayHoverTimerRef.current = null
+      }
+      const changed = hoverDayRef.current !== date
+      hoverDayRef.current = date
+      setDayHoverPos({ x: clientX, y: clientY })
+      setDayHoverAnchorEl(anchorAtPointer(clientX, clientY))
+      if (changed) loadDay(date)
+    },
+    [anchorAtPointer, loadDay, pinnedDayKey]
+  )
+
+  const clearDayHover = useCallback(() => {
+    hoverDayRef.current = null
+    setDayHoverAnchorEl(null)
+    setDayHoverPos(null)
+  }, [])
+
+  const scheduleDayHoverClose = useCallback(() => {
+    // A pinned (clicked) day never closes on pointer leave.
+    if (pinnedDayKey) return
+    if (dayHoverTimerRef.current != null) window.clearTimeout(dayHoverTimerRef.current)
+    dayHoverTimerRef.current = window.setTimeout(() => {
+      clearDayHover()
+      dayHoverTimerRef.current = null
+    }, 260)
+  }, [clearDayHover, pinnedDayKey])
+  // A clicked day stays open until dismissed; hovering only previews.
+  useEffect(() => {
+    if (!pinnedDayKey) return undefined
+    const handlePointerDown = (event) => {
+      if (pinnedDayRef.current?.contains(event.target)) return
+      if (event.target.closest?.('[data-day-cell]')) return
+      setPinnedDayKey('')
+      if (dayHoverTimerRef.current != null) {
+        window.clearTimeout(dayHoverTimerRef.current)
+        dayHoverTimerRef.current = null
+      }
+      setDayHoverAnchorEl(null)
+      setSelectedDate('')
+    }
+    document.addEventListener('mousedown', handlePointerDown)
+    document.addEventListener('touchstart', handlePointerDown)
+    return () => {
+      document.removeEventListener('mousedown', handlePointerDown)
+      document.removeEventListener('touchstart', handlePointerDown)
+    }
+  }, [pinnedDayKey])
+
+
+  const handleDayHoverStart = useCallback(
+    (date, event) => {
+      // Hovering another day releases the pinned one so previews keep working.
+      if (pinnedDayKey && date !== pinnedDayKey) setPinnedDayKey('')
+      if (dayHoverTimerRef.current != null) {
+        window.clearTimeout(dayHoverTimerRef.current)
+        dayHoverTimerRef.current = null
+      }
+      const changed = hoverDayRef.current !== date
+      hoverDayRef.current = date
+      setDayHoverPos(null)
+      setDayHoverAnchorEl(event.currentTarget)
+      if (changed) loadDay(date)
+    },
+    [loadDay, pinnedDayKey]
+  )
+
+  useEffect(
+    () => () => {
+      if (dayHoverTimerRef.current != null) window.clearTimeout(dayHoverTimerRef.current)
+    },
+    []
+  )
+
+  useEffect(() => {
+    let cancelled = false
+    setLoading(true)
+    setError('')
+    Promise.all([
+      loadTrend(trendRange),
+      loadCalendar(today.getFullYear(), today.getMonth() + 1),
+      loadRanking(),
+      loadIdolRanking(),
+    ])
+      .catch((err) => {
+        if (!cancelled) setError(getErrorMessage(err))
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false)
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [loadTrend, loadCalendar, loadRanking, loadIdolRanking, today, trendRange])
+
+  // Coming back from playback should not show yesterday's numbers.
+  useEffect(() => {
+    const refresh = () => {
+      if (document.visibilityState !== 'visible') return
+      loadTrend(trendRange).catch(() => {})
+      loadCalendar(year, month).catch(() => {})
+      loadRanking().catch(() => {})
+      loadIdolRanking().catch(() => {})
+    }
+    window.addEventListener('focus', refresh)
+    document.addEventListener('visibilitychange', refresh)
+    window.addEventListener('javboss:watch-time-reset', refresh)
+    return () => {
+      window.removeEventListener('focus', refresh)
+      document.removeEventListener('visibilitychange', refresh)
+      window.removeEventListener('javboss:watch-time-reset', refresh)
+    }
+  }, [loadTrend, loadCalendar, loadRanking, loadIdolRanking, year, month, trendRange])
+
+  const jumpToDate = (dateKeyValue) => {
+    const [y, m] = String(dateKeyValue).split('-').map((part) => Number(part))
+    if (!y || !m) return
+    setYear(y)
+    setMonth(m)
+    setSelectedDate(dateKeyValue)
+    setDayItems(null)
+    setYearHeatOpen(false)
+    loadCalendar(y, m).catch((err) => setError(getErrorMessage(err)))
+  }
+
+  const shiftMonth = (delta) => {
+    const next = new Date(year, month - 1 + delta, 1)
+    setYear(next.getFullYear())
+    setMonth(next.getMonth() + 1)
+    setSelectedDate('')
+    setDayItems(null)
+    loadCalendar(next.getFullYear(), next.getMonth() + 1).catch((err) =>
+      setError(getErrorMessage(err))
+    )
+  }
+
+  const byDate = useMemo(() => {
+    const map = new Map()
+    for (const day of calendarDays) map.set(String(day.date).slice(0, 10), day)
+    return map
+  }, [calendarDays])
+
+  const maxDaySeconds = useMemo(
+    () => Math.max(0, ...calendarDays.map((day) => day.seconds)),
+    [calendarDays]
+  )
+
+  const totalSeconds = useMemo(
+    () => trendDays.reduce((sum, day) => sum + (day.seconds || 0), 0),
+    [trendDays]
+  )
+  const activeDays = useMemo(
+    () => trendDays.filter((day) => (day.seconds || 0) > 0).length,
+    [trendDays]
+  )
+  const bestDay = useMemo(() => {
+    let best = null
+    for (const day of trendDays) {
+      if (!best || (day.seconds || 0) > (best.seconds || 0)) best = day
+    }
+    return best
+  }, [trendDays])
+
+  const cells = useMemo(() => {
+    const first = new Date(year, month - 1, 1)
+    const offset = (first.getDay() + 6) % 7
+    const total = new Date(year, month, 0).getDate()
+    const items = []
+    for (let i = 0; i < offset; i += 1) items.push(null)
+    for (let day = 1; day <= total; day += 1) items.push(day)
+    return items
+  }, [year, month])
+  return (
+    <div className="flex w-full flex-col pb-2 pt-4 2xl:h-[calc(100vh-var(--topbar-height)-1.5rem)]">
+      <div className="mb-3">
+        <h1 className="text-lg font-semibold text-zinc-900 dark:text-ui-text">
+          {zh('观看统计', 'Watch statistics')}
+        </h1>
+      </div>
+
+      {error ? <p className="mb-3 text-sm text-red-600 dark:text-red-400">{error}</p> : null}
+
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2 2xl:min-h-0 2xl:flex-1 2xl:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)_minmax(0,0.85fr)]">
+        <div className="flex min-w-0 flex-col gap-4 lg:col-span-2 2xl:col-span-1 2xl:min-h-0 2xl:overflow-y-auto 2xl:pr-1">
+          <div className="grid shrink-0 grid-cols-2 gap-3 xl:grid-cols-4">
+            <StatCard
+              label={zh('所选区间总时长', 'Selected range')}
+              value={formatDuration(totalSeconds)}
+            />
+            <StatCard label={zh('有观看的天数', 'Active days')} value={`${activeDays}`} />
+            <StatCard
+              label={zh('日均', 'Daily average')}
+              value={formatDuration(activeDays > 0 ? totalSeconds / activeDays : 0)}
+              hint={zh('按有观看的天数计算', 'Per active day')}
+            />
+            <StatCard
+              label={zh('最投入的一天', 'Busiest day')}
+              value={bestDay && bestDay.seconds ? formatDuration(bestDay.seconds) : '—'}
+              hint={bestDay && bestDay.seconds ? formatWatchDate(bestDay.date) : ''}
+            />
+          </div>
+
+          <section className="min-w-0 shrink-0 rounded-lg border border-zinc-200 bg-white p-4 dark:border-ui-border dark:bg-ui-surface">
+            <div className="mb-2 flex items-center justify-between gap-2">
+              <h2 className="text-sm font-semibold text-zinc-900 dark:text-ui-text">
+                {zh('观看趋势', 'Watch trend')}
+              </h2>
+              <div className="flex items-center gap-1">
+                {[
+                  { value: 7, label: zh('7 天', '7d') },
+                  { value: 30, label: zh('30 天', '30d') },
+                  { value: 90, label: zh('90 天', '90d') },
+                  { value: 180, label: zh('半年', '6m') },
+                  { value: 365, label: zh('1 年', '1y') },
+                  { value: 0, label: zh('全部', 'All') },
+                ].map((option) => (
+                  <button
+                    key={option.value}
+                    type="button"
+                    onClick={() => setTrendRange(option.value)}
+                    className={`rounded px-1.5 py-0.5 text-[11px] transition ${
+                      trendRange === option.value
+                        ? 'bg-ui-primary text-white'
+                        : 'text-zinc-500 hover:bg-zinc-100 dark:text-ui-faint dark:hover:bg-ui-hover'
+                    }`}
+                  >
+                    {option.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+            {loading && trendDays.length === 0 ? (
+              <p className="py-6 text-center text-[12px] text-zinc-400 dark:text-ui-faint">
+                {zh('加载中…', 'Loading...')}
+              </p>
+            ) : trendDays.length === 0 ? (
+              <p className="py-6 text-center text-[12px] text-zinc-400 dark:text-ui-faint">
+                {zh('还没有观看记录，播放一次就会开始统计', 'No watch history yet')}
+              </p>
+            ) : (
+              <TrendChart
+                  days={trendDays}
+                  range={trendRange}
+                  onHoverDay={handleTrendHover}
+                  onLeaveDay={scheduleDayHoverClose}
+                />
+            )}
+          </section>
+
+          <section className="flex min-h-[20rem] min-w-0 flex-col rounded-lg border border-zinc-200 bg-white p-4 dark:border-ui-border dark:bg-ui-surface 2xl:min-h-0 2xl:flex-1">
+            <div className="mb-3 flex shrink-0 items-center justify-between gap-3">
+              <h2 className="text-sm font-semibold text-zinc-900 dark:text-ui-text">
+                {zh('观看日历', 'Watch calendar')}
+              </h2>
+              <div className="relative flex items-center gap-1">
+                <button
+                  type="button"
+                  onClick={() => shiftMonth(-1)}
+                  className="rounded p-1 text-zinc-500 hover:bg-zinc-100 dark:text-ui-faint dark:hover:bg-ui-hover"
+                  aria-label={zh('上个月', 'Previous month')}
+                >
+                  <ArrowBackIosNewRoundedIcon sx={{ fontSize: 14 }} />
+                </button>
+                <span className="inline-flex items-center rounded text-[12px] font-medium text-zinc-700 dark:text-ui-text">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setYearHeatYear(year)
+                      setYearHeatDays([])
+                      setYearHeatOpen(true)
+                      loadYearHeat(year)
+                    }}
+                    className="rounded px-1 py-0.5 transition hover:bg-zinc-100 hover:text-zinc-950 dark:hover:bg-ui-hover dark:hover:text-white"
+                    title={zh('查看全年活跃记录', 'Open the year activity map')}
+                  >
+                    {year}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setPickerYear(year)
+                      setPickerOpen((value) => !value)
+                    }}
+                    className="rounded px-1 py-0.5 transition hover:bg-zinc-100 dark:hover:bg-ui-hover"
+                    aria-haspopup="true"
+                    aria-expanded={pickerOpen}
+                  >
+                    / {pad2(month)}
+                  </button>
+                </span>
+                <button
+                  type="button"
+                  onClick={() => shiftMonth(1)}
+                  className="rounded p-1 text-zinc-500 hover:bg-zinc-100 dark:text-ui-faint dark:hover:bg-ui-hover"
+                  aria-label={zh('下个月', 'Next month')}
+                >
+                  <ArrowForwardIosRoundedIcon sx={{ fontSize: 14 }} />
+                </button>
+                {pickerOpen ? (
+                  <div className="absolute right-0 top-full z-30 mt-1 w-52 rounded-lg border border-zinc-200 bg-white p-2 shadow-lg dark:border-ui-border dark:bg-ui-surface">
+                    <div className="mb-2 flex items-center justify-between">
+                      <button
+                        type="button"
+                        onClick={() => setPickerYear((value) => value - 1)}
+                        className="rounded p-1 text-zinc-500 hover:bg-zinc-100 dark:text-ui-faint dark:hover:bg-ui-hover"
+                        aria-label={zh('上一年', 'Previous year')}
+                      >
+                        <ArrowBackIosNewRoundedIcon sx={{ fontSize: 12 }} />
+                      </button>
+                      <span className="text-[12px] font-semibold text-zinc-800 dark:text-ui-text">
+                        {pickerYear}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setPickerYear((value) => value + 1)}
+                        className="rounded p-1 text-zinc-500 hover:bg-zinc-100 dark:text-ui-faint dark:hover:bg-ui-hover"
+                        aria-label={zh('下一年', 'Next year')}
+                      >
+                        <ArrowForwardIosRoundedIcon sx={{ fontSize: 12 }} />
+                      </button>
+                    </div>
+                    <div className="grid grid-cols-4 gap-1">
+                      {Array.from({ length: 12 }, (_, index) => index + 1).map((monthValue) => {
+                        const current = monthValue === month && pickerYear === year
+                        return (
+                          <button
+                            key={monthValue}
+                            type="button"
+                            onClick={() => {
+                              setYear(pickerYear)
+                              setMonth(monthValue)
+                              setSelectedDate('')
+                              setDayItems(null)
+                              setPickerOpen(false)
+                              loadCalendar(pickerYear, monthValue).catch((err) =>
+                                setError(getErrorMessage(err))
+                              )
+                            }}
+                            className={`rounded py-1 text-[11px] transition ${
+                              current
+                                ? 'bg-ui-primary text-white'
+                                : 'text-zinc-600 hover:bg-zinc-100 dark:text-ui-secondary dark:hover:bg-ui-hover'
+                            }`}
+                          >
+                            {monthValue} {zh('月', 'M')}
+                          </button>
+                        )
+                      })}
+                    </div>
+                  </div>
+                ) : null}
+              </div>
+            </div>
+
+            <div className="grid shrink-0 grid-cols-7 gap-1 text-center text-[11px] text-zinc-400 dark:text-ui-faint">
+              {WEEKDAYS.map((label) => (
+                <div key={label} className="py-1">
+                  {label}
+                </div>
+              ))}
+            </div>
+            <div className="grid grid-cols-7 gap-1 [grid-auto-rows:minmax(2.4rem,auto)] 2xl:min-h-0 2xl:flex-1 2xl:[grid-auto-rows:minmax(0,1fr)]">
+              {cells.map((day, index) => {
+                if (day === null) return <div key={`blank-${index}`} />
+                const key = dateKey(year, month, day)
+                const entry = byDate.get(key)
+                const seconds = entry?.seconds || 0
+                const level = levelFor(seconds, maxDaySeconds)
+                const active = selectedDate === key
+                return (
+                  <button
+                    key={key}
+                    type="button"
+                    data-day-cell=""
+                    onMouseEnter={(event) => handleDayHoverStart(key, event)}
+                    onMouseLeave={() => {
+                      if (!pinnedDayKey) scheduleDayHoverClose()
+                    }}
+                    onClick={(event) => {
+                      setPinnedDayKey(key)
+                      handleDayHoverStart(key, event)
+                    }}
+                    className={`flex h-full min-h-[1.9rem] flex-col items-center justify-center rounded border transition ${
+                      seconds
+                        ? `${HEAT_CLASS[level]} border-transparent`
+                        : 'border-dashed border-zinc-200 bg-transparent text-zinc-400 dark:border-ui-border dark:text-ui-faint'
+                    } ${active ? 'ring-2 ring-ui-primary' : 'hover:opacity-80'}`}
+                  >
+                    <span className="text-[12px] font-medium leading-none">{day}</span>
+                    {seconds ? (
+                      <span className="mt-0.5 text-[9px] leading-none opacity-80">
+                        {Math.round(seconds / 60)}m
+                      </span>
+                    ) : null}
+                  </button>
+                )
+              })}
+            </div>
+
+            {dayHoverPos ? (
+              <div
+                className="fixed z-[1400]"
+                style={{
+                  left: dayHoverPos.x,
+                  top: dayHoverPos.y - 10,
+                  transform: 'translate(-50%, -100%)',
+                }}
+              >
+  <div
+    ref={pinnedDayRef}
+    className="w-[220px] rounded-lg border border-zinc-200 bg-white p-2 shadow-lg dark:border-ui-border dark:bg-ui-surface"
+    onMouseEnter={() => {
+      if (dayHoverTimerRef.current != null) {
+        window.clearTimeout(dayHoverTimerRef.current)
+        dayHoverTimerRef.current = null
+      }
+    }}
+    onMouseLeave={() => {
+      if (!pinnedDayKey) scheduleDayHoverClose()
+    }}
+  >
+    <div className="mb-1 flex items-center justify-between gap-2">
+      <h3 className="text-[12px] font-semibold text-zinc-700 dark:text-ui-text">
+        {hoverDayRef.current} {zh('看了', 'watched')}
+      </h3>
+      {pinnedDayKey ? (
+        <button
+          type="button"
+          onClick={() => {
+            setPinnedDayKey('')
+            setDayHoverAnchorEl(null)
+            setSelectedDate('')
+          }}
+          className="rounded px-1 text-[11px] text-zinc-400 hover:bg-zinc-100 dark:text-ui-faint dark:hover:bg-ui-hover"
+          aria-label={zh('关闭', 'Close')}
+        >
+          ✕
+        </button>
+      ) : null}
+    </div>
+    {dayItems === null ? (
+      <p className="py-1 text-[12px] text-zinc-400 dark:text-ui-faint">
+        {zh('加载中…', 'Loading...')}
+      </p>
+    ) : dayItems.length === 0 ? (
+      <p className="py-1 text-[12px] text-zinc-400 dark:text-ui-faint">
+        {zh('这天没有观看记录', 'Nothing watched that day')}
+      </p>
+    ) : (
+      <ul className="max-h-[168px] divide-y divide-zinc-100 overflow-y-auto dark:divide-ui-border">
+        {dayItems.map((item) => (
+          <li key={item.jav_id}>
+            <button
+              type="button"
+              onClick={() => openStatsJavDetail(item.jav_id)}
+              className="flex h-6 w-full items-center justify-between gap-2 rounded px-1 text-left transition hover:bg-zinc-50 dark:hover:bg-ui-hover"
+            >
+              <JavHoverCard
+                javId={item.jav_id}
+                code={item.code}
+                onOpenStudio={onOpenStudio}
+                onOpenSeries={onOpenSeries}
+                onOpenTag={onOpenTag}
+                cardActions={cardActions}
+                className={`text-[11px] font-medium text-zinc-800 dark:text-ui-text ${
+                  isBlacklistedWork(blockedActresses, item) ? 'line-through decoration-red-500/80 decoration-[1.5px]' : ''
+                }`}
+              >
+                {item.code || '—'}
+              </JavHoverCard>
+              <span className="shrink-0 text-[11px] text-zinc-500 dark:text-ui-faint">
+                {formatDuration(item.seconds)}
+              </span>
+            </button>
+          </li>
+        ))}
+      </ul>
+    )}
+  </div>
+              </div>
+            ) : (
+              <Popper
+                open={Boolean(dayHoverAnchorEl && (pinnedDayKey || selectedDate))}
+                anchorEl={dayHoverAnchorEl}
+                placement="top"
+                className="z-[1400]"
+                modifiers={[{ name: 'offset', options: { offset: [0, 2] } }]}
+              >
+  <div
+    ref={pinnedDayRef}
+    className="w-[220px] rounded-lg border border-zinc-200 bg-white p-2 shadow-lg dark:border-ui-border dark:bg-ui-surface"
+    onMouseEnter={() => {
+      if (dayHoverTimerRef.current != null) {
+        window.clearTimeout(dayHoverTimerRef.current)
+        dayHoverTimerRef.current = null
+      }
+    }}
+    onMouseLeave={() => {
+      if (!pinnedDayKey) scheduleDayHoverClose()
+    }}
+  >
+    <div className="mb-1 flex items-center justify-between gap-2">
+      <h3 className="text-[12px] font-semibold text-zinc-700 dark:text-ui-text">
+        {hoverDayRef.current} {zh('看了', 'watched')}
+      </h3>
+      {pinnedDayKey ? (
+        <button
+          type="button"
+          onClick={() => {
+            setPinnedDayKey('')
+            setDayHoverAnchorEl(null)
+            setSelectedDate('')
+          }}
+          className="rounded px-1 text-[11px] text-zinc-400 hover:bg-zinc-100 dark:text-ui-faint dark:hover:bg-ui-hover"
+          aria-label={zh('关闭', 'Close')}
+        >
+          ✕
+        </button>
+      ) : null}
+    </div>
+    {dayItems === null ? (
+      <p className="py-1 text-[12px] text-zinc-400 dark:text-ui-faint">
+        {zh('加载中…', 'Loading...')}
+      </p>
+    ) : dayItems.length === 0 ? (
+      <p className="py-1 text-[12px] text-zinc-400 dark:text-ui-faint">
+        {zh('这天没有观看记录', 'Nothing watched that day')}
+      </p>
+    ) : (
+      <ul className="max-h-[168px] divide-y divide-zinc-100 overflow-y-auto dark:divide-ui-border">
+        {dayItems.map((item) => (
+          <li key={item.jav_id}>
+            <button
+              type="button"
+              onClick={() => openStatsJavDetail(item.jav_id)}
+              className="flex h-6 w-full items-center justify-between gap-2 rounded px-1 text-left transition hover:bg-zinc-50 dark:hover:bg-ui-hover"
+            >
+              <JavHoverCard
+                javId={item.jav_id}
+                code={item.code}
+                onOpenStudio={onOpenStudio}
+                onOpenSeries={onOpenSeries}
+                onOpenTag={onOpenTag}
+                cardActions={cardActions}
+                className={`text-[11px] font-medium text-zinc-800 dark:text-ui-text ${
+                  isBlacklistedWork(blockedActresses, item) ? 'line-through decoration-red-500/80 decoration-[1.5px]' : ''
+                }`}
+              >
+                {item.code || '—'}
+              </JavHoverCard>
+              <span className="shrink-0 text-[11px] text-zinc-500 dark:text-ui-faint">
+                {formatDuration(item.seconds)}
+              </span>
+            </button>
+          </li>
+        ))}
+      </ul>
+    )}
+  </div>
+              </Popper>
+            )}
+          </section>
+        </div>
+
+        <section className="flex min-h-[18rem] min-w-0 flex-col rounded-lg border border-zinc-200 bg-white p-4 dark:border-ui-border dark:bg-ui-surface 2xl:min-h-0">
+          <div className="mb-2 flex shrink-0 items-baseline justify-between">
+            <h2 className="text-sm font-semibold text-zinc-900 dark:text-ui-text">
+              {zh('累计观看时长排行', 'All-time watch ranking')}
+            </h2>
+            <span className="text-[11px] text-zinc-400 dark:text-ui-faint">
+              {zh(`共 ${visibleRanking.length} 部`, `${visibleRanking.length} titles`)}
+            </span>
+          </div>
+          {visibleRanking.length === 0 ? (
+            <p className="py-6 text-center text-[12px] text-zinc-400 dark:text-ui-faint">
+              {zh('还没有观看时长记录', 'No watch time yet')}
+            </p>
+          ) : (
+            <ol className="max-h-[26rem] min-h-0 flex-1 2xl:max-h-none space-y-1 overflow-y-auto overflow-x-hidden pr-3">
+              {visibleRanking.map((item, index) => {
+                const top = visibleRanking[0]?.seconds || 1
+                const width = Math.max(4, Math.round(((item.seconds || 0) / top) * 100))
+                return (
+                  <li key={item.jav_id}>
+                    <button
+                      type="button"
+                      onClick={() => openStatsJavDetail(item.jav_id)}
+                      className="flex w-full items-center gap-2 rounded px-1 py-1 text-left transition hover:bg-zinc-50 dark:hover:bg-ui-hover"
+                    >
+                      <span className="w-5 shrink-0 text-center text-[11px] font-medium text-zinc-400 dark:text-ui-faint">
+                        {index + 1}
+                      </span>
+                      <JavHoverCard
+                        javId={item.jav_id}
+                        code={item.code}
+                        onOpenItem={(jav) => openStatsJavDetail(jav?.id)}
+                        onOpenIdol={(idol) => openIdolDetail?.(idol)}
+                        onOpenStudio={onOpenStudio}
+                        onOpenSeries={onOpenSeries}
+                        onOpenTag={onOpenTag}
+                cardActions={cardActions}
+                        className={`w-[74px] shrink-0 truncate text-[12px] font-medium text-zinc-800 dark:text-ui-text ${
+                          isBlacklistedWork(blockedActresses, item) ? 'line-through decoration-red-500/80 decoration-[1.5px]' : ''
+                        }`}
+                      >
+                        {item.code || '—'}
+                      </JavHoverCard>
+                      <span className="flex w-[80px] shrink-0 flex-wrap gap-x-1 overflow-hidden text-[11px] text-zinc-500 dark:text-ui-faint">
+                        {(item.actor_refs && item.actor_refs.length
+                          ? item.actor_refs
+                          : (item.actors || []).map((name, i) => ({ id: 0, name, key: i }))
+                        ).map((actor, i) => (
+                          <span
+                            key={`${actor.id || 'n'}-${actor.name || i}`}
+                            onMouseEnter={(event) =>
+                              handleIdolHoverStart(
+                                { idol_id: actor.id, name: actor.name },
+                                event
+                              )
+                            }
+                            onMouseLeave={scheduleHoverClose}
+                            onClick={(event) => {
+                              if (!actor.id) return
+                              event.stopPropagation()
+                              openIdolDetail?.({ id: actor.id })
+                            }}
+                            className={`${actor.id ? 'cursor-pointer hover:text-ui-primary' : ''} ${
+                              isBlacklistedActress(blockedActresses, actor.name)
+                                ? 'line-through decoration-red-500/80 decoration-[1.5px]'
+                                : ''
+                            }`}
+                            title={isBlacklistedActress(blockedActresses, actor.name) ? zh('已拉黑', 'Blacklisted') : undefined}
+                          >
+                            {actor.name}
+                            {i < (item.actor_refs?.length || (item.actors?.length || 0)) - 1 ? '、' : ''}
+                          </span>
+                        ))}
+                        {!(item.actors && item.actors.length) ? '—' : null}
+                      </span>
+                      <div className="relative min-w-0 flex-1 pr-1">
+                        <div
+                          className="bg-emerald-500/12 absolute inset-y-0 left-0 rounded"
+                          style={{ width: `${width}%` }}
+                        />
+                        <div
+                          className="relative truncate py-0.5 pl-1 text-[11px] text-zinc-600 dark:text-ui-secondary"
+                          onMouseEnter={(event) =>
+                            handleTitleHoverStart(item.zh_title || item.title || '', event)
+                          }
+                          onMouseLeave={scheduleTitleHoverClose}
+                        >
+                          {item.zh_title || item.title || '—'}
+                        </div>
+                      </div>
+                      <span className="w-[76px] shrink-0 whitespace-nowrap pl-2 text-right text-[11px] text-zinc-500 dark:text-ui-faint">
+                        {formatDuration(item.seconds)}
+                      </span>
+                    </button>
+                  </li>
+                )
+              })}
+            </ol>
+          )}
+        </section>
+
+        <section className="flex min-h-[18rem] min-w-0 flex-col rounded-lg border border-zinc-200 bg-white p-4 dark:border-ui-border dark:bg-ui-surface 2xl:min-h-0">
+          <div className="mb-2 flex shrink-0 items-baseline justify-between">
+            <h2 className="text-sm font-semibold text-zinc-900 dark:text-ui-text">
+              {zh('女优观看时长排行', 'Actress watch ranking')}
+            </h2>
+            <span className="text-[11px] text-zinc-400 dark:text-ui-faint">
+              {zh(`共 ${visibleIdolRanking.length} 位`, `${visibleIdolRanking.length} actresses`)}
+            </span>
+          </div>
+          {visibleIdolRanking.length === 0 ? (
+            <p className="py-6 text-center text-[12px] text-zinc-400 dark:text-ui-faint">
+              {zh('还没有观看时长记录', 'No watch time yet')}
+            </p>
+          ) : (
+            <ol className="max-h-[26rem] min-h-0 flex-1 2xl:max-h-none space-y-1 overflow-y-auto overflow-x-hidden pr-3">
+              {visibleIdolRanking.map((item, index) => {
+                const top = visibleIdolRanking[0]?.seconds || 1
+                const width = Math.max(4, Math.round(((item.seconds || 0) / top) * 100))
+                return (
+                  <li key={item.idol_id}>
+                    <button
+                      type="button"
+                      onClick={() => openIdolDetail?.({ id: item.idol_id })}
+                      onMouseEnter={(event) => handleIdolHoverStart(item, event)}
+                      onMouseLeave={scheduleHoverClose}
+                      className="flex w-full items-center gap-1.5 rounded px-1 py-1 text-left transition hover:bg-zinc-50 dark:hover:bg-ui-hover"
+                    >
+                      <span className="w-5 shrink-0 text-center text-[11px] font-medium text-zinc-400 dark:text-ui-faint">
+                        {index + 1}
+                      </span>
+                      <div className="relative w-[128px] shrink-0 pr-1">
+                        <div
+                          className="bg-emerald-500/12 absolute inset-y-0 left-0 rounded"
+                          style={{ width: `${width}%` }}
+                        />
+                        <div
+                          className={`relative truncate py-0.5 pl-1 text-[12px] font-medium text-zinc-800 dark:text-ui-text ${
+                            isBlacklistedActress(blockedActresses, item.name) ? 'line-through decoration-red-500/80 decoration-[1.5px]' : ''
+                          }`}
+                          title={isBlacklistedActress(blockedActresses, item.name) ? zh('已拉黑', 'Blacklisted') : undefined}
+                        >
+                          {item.name || '—'}
+                        </div>
+                      </div>
+                      <span className="w-[52px] shrink-0 whitespace-nowrap text-[11px] text-zinc-400 dark:text-ui-faint">
+                        {zh(`${item.titles || 0} 部`, `${item.titles || 0} titles`)}
+                      </span>
+                      <span className="min-w-0 flex-1" />
+                      <span className="w-[76px] shrink-0 whitespace-nowrap pl-2 text-right text-[11px] text-zinc-500 dark:text-ui-faint">
+                        {formatDuration(item.seconds)}
+                      </span>
+                    </button>
+                  </li>
+                )
+              })}
+            </ol>
+          )}
+        </section>
+      </div>
+
+      <Popper
+        open={Boolean(previewIdol && idolHoverAnchorEl)}
+        anchorEl={idolHoverAnchorEl}
+        placement="right-start"
+        className="z-[1400]"
+        modifiers={[
+          { name: 'offset', options: { offset: [10, 0] } },
+          { name: 'flip', enabled: true },
+          { name: 'preventOverflow', enabled: true },
+        ]}
+      >
+        <div
+          className="w-[220px]"
+          onMouseEnter={clearHoverCloseTimer}
+          onMouseLeave={scheduleHoverClose}
+        >
+          {previewIdol ? (
+            <IdolCard
+              item={previewIdol}
+              onSelectIdol={(idol) => openIdolDetail?.(idol)}
+              onOpenCoverEditor={(idol) => {
+                clearIdolHover()
+                setIdolCoverEditorItem(idol)
+              }}
+              onOpenEditor={(idol) => {
+                clearIdolHover()
+                setIdolEditorItem(idol)
+              }}
+              coverAspectPercent={coverAspectPercent}
+              showWorkCount
+            />
+          ) : null}
+        </div>
+      </Popper>
+
+      <JavIdolCoverEditor
+        key={`stats-cover-${idolCoverEditorItem?.id || 'closed'}`}
+        open={Boolean(idolCoverEditorItem)}
+        item={idolCoverEditorItem}
+        onClose={() => setIdolCoverEditorItem(null)}
+        onSaved={(updated) => {
+          const id = Number(updated?.id)
+          if (!Number.isFinite(id) || id <= 0) return
+          // Bump the version so the cover URL changes and the hover card shows
+          // the new image without a page reload.
+          const versioned = { ...updated, _coverVersion: Date.now() }
+          useStore.getState().patchJavIdol?.(versioned)
+          setIdolCoverOverrides((current) => {
+            const next = new Map(current)
+            next.set(id, versioned)
+            return next
+          })
+          setPreviewIdol((current) =>
+            current && Number(current.id) === id ? { ...current, ...versioned } : current
+          )
+        }}
+      />
+      <JavIdolEditModal
+        key={`stats-edit-${idolEditorItem?.id || 'closed'}`}
+        open={Boolean(idolEditorItem)}
+        item={idolEditorItem}
+        onClose={() => setIdolEditorItem(null)}
+        onSaved={(updated) => {
+          const id = Number(updated?.id)
+          if (!Number.isFinite(id) || id <= 0) return
+          useStore.getState().patchJavIdol?.(updated)
+        }}
+      />
+      <YearHeatmapDialog
+        open={yearHeatOpen}
+        year={yearHeatYear}
+        days={yearHeatDays}
+        loading={yearHeatLoading}
+        today={today}
+        onClose={() => setYearHeatOpen(false)}
+        onPickDay={jumpToDate}
+      />
+      <Popper
+        open={Boolean(titleHoverAnchorEl && titleHoverText)}
+        anchorEl={titleHoverAnchorEl}
+        placement="top"
+        className="z-[1400]"
+        modifiers={[
+          { name: 'offset', options: { offset: [0, 8] } },
+          { name: 'flip', enabled: true },
+          { name: 'preventOverflow', enabled: true },
+        ]}
+      >
+        <div
+          className="max-w-[420px] whitespace-normal break-words rounded-lg border border-zinc-700 bg-zinc-900 px-3 py-2 text-[12px] leading-5 text-zinc-50 shadow-2xl ring-1 ring-black/20 dark:border-zinc-500 dark:bg-zinc-700 dark:text-white dark:ring-white/10"
+          onMouseEnter={clearTitleHoverTimer}
+          onMouseLeave={scheduleTitleHoverClose}
+        >
+          {titleHoverText}
+        </div>
+      </Popper>
+    </div>
+  )
+}
+
+const HEAT_LEVEL_CLASS = [
+  'bg-zinc-200 ring-1 ring-inset ring-zinc-300/70 dark:bg-zinc-600/70 dark:ring-zinc-500/60',
+  'bg-emerald-200 dark:bg-emerald-900',
+  'bg-emerald-300 dark:bg-emerald-700',
+  'bg-emerald-400 dark:bg-emerald-600',
+  'bg-emerald-500 dark:bg-emerald-500',
+  'bg-emerald-600 dark:bg-emerald-400',
+]
+
+function heatLevel(seconds) {
+  if (!seconds) return 0
+  if (seconds < 600) return 1
+  if (seconds < 1800) return 2
+  if (seconds < 3600) return 3
+  if (seconds < 7200) return 4
+  return 5
+}
+
+function formatSpan(seconds) {
+  const total = Math.max(0, Math.round(seconds / 60))
+  const hours = Math.floor(total / 60)
+  const minutes = total % 60
+  if (hours <= 0) return `${minutes} 分钟`
+  return `${hours} 小时${minutes ? ` ${minutes} 分` : ''}`
+}
+
+function weekKeyOf(date) {
+  const day = new Date(date.getFullYear(), date.getMonth(), date.getDate())
+  // Monday-start weeks keep the streak aligned with the calendar header.
+  const offset = (day.getDay() + 6) % 7
+  day.setDate(day.getDate() - offset)
+  return `${day.getFullYear()}-${pad2(day.getMonth() + 1)}-${pad2(day.getDate())}`
+}
+
+// YearHeatmapDialog is the year-at-a-glance view: one row per month, one cell
+// per day, coloured by how long that day was watched.
+function YearHeatmapDialog({ open, year, days, loading, today, onClose, onPickDay }) {
+  const [dayAnchor, setDayAnchor] = useState(null)
+  const [dayKey, setDayKey] = useState('')
+  const [dayList, setDayList] = useState(null)
+  const [dayLoading, setDayLoading] = useState(false)
+
+  const openDay = useCallback(async (key, element) => {
+    setDayKey(key)
+    setDayAnchor(element)
+    setDayList(null)
+    setDayLoading(true)
+    try {
+      const res = await apiFetch(`/jav/stats/watch-day?date=${encodeURIComponent(key)}`)
+      if (!res.ok) throw await apiError(res)
+      const payload = await res.json()
+      setDayList(Array.isArray(payload?.items) ? payload.items : [])
+    } catch {
+      setDayList([])
+    } finally {
+      setDayLoading(false)
+    }
+  }, [])
+
+  const closeDay = () => {
+    setDayAnchor(null)
+    setDayList(null)
+  }
+  const stats = useMemo(() => {
+    const byDate = new Map()
+    for (const row of days || []) {
+      if (!row?.date) continue
+      // The API returns RFC3339 timestamps; the grid keys are plain dates.
+      byDate.set(String(row.date).slice(0, 10), {
+        seconds: Number(row.seconds) || 0,
+        titles: Number(row.titles) || 0,
+      })
+    }
+
+    let activeDays = 0
+    let totalSeconds = 0
+    const months = []
+    for (let monthIndex = 1; monthIndex <= 12; monthIndex += 1) {
+      const length = new Date(year, monthIndex, 0).getDate()
+      const cells = []
+      let monthActive = 0
+      let monthSeconds = 0
+      for (let dayNumber = 1; dayNumber <= length; dayNumber += 1) {
+        const key = `${year}-${pad2(monthIndex)}-${pad2(dayNumber)}`
+        const entry = byDate.get(key)
+        const seconds = entry?.seconds || 0
+        if (seconds > 0) {
+          activeDays += 1
+          totalSeconds += seconds
+          monthActive += 1
+          monthSeconds += seconds
+        }
+        cells.push({ key, day: dayNumber, seconds, titles: entry?.titles || 0 })
+      }
+      // Pad to whole weeks (Monday first) so each month reads like a small
+      // calendar card instead of one long strip.
+      const lead = (new Date(year, monthIndex - 1, 1).getDay() + 6) % 7
+      const slots = new Array(lead).fill(null).concat(cells)
+      while (slots.length % 7 !== 0) slots.push(null)
+      const weeks = []
+      for (let index = 0; index < slots.length; index += 7) {
+        weeks.push(slots.slice(index, index + 7))
+      }
+      months.push({ month: monthIndex, cells, weeks, active: monthActive, seconds: monthSeconds })
+    }
+
+    const now = today instanceof Date ? today : new Date()
+    const isCurrentYear = now.getFullYear() === year
+    const elapsed = isCurrentYear
+      ? Math.floor((now - new Date(year, 0, 1)) / 86400000) + 1
+      : new Date(year, 11, 31).getDate() && (new Date(year + 1, 0, 1) - new Date(year, 0, 1)) / 86400000
+    const rate = elapsed > 0 ? Math.round((activeDays / elapsed) * 100) : 0
+
+    const activeWeeks = new Set()
+    for (const row of days || []) {
+      if (!row?.date || !(Number(row.seconds) > 0)) continue
+      const [y, m, d] = String(row.date).slice(0, 10).split('-').map(Number)
+      if (!y || !m || !d) continue
+      activeWeeks.add(weekKeyOf(new Date(y, m - 1, d)))
+    }
+    let streakWeeks = 0
+    if (activeWeeks.size > 0) {
+      const sorted = [...activeWeeks].sort()
+      let cursor = new Date(`${sorted[sorted.length - 1]}T00:00:00`)
+      while (activeWeeks.has(weekKeyOf(cursor))) {
+        streakWeeks += 1
+        cursor = new Date(cursor.getTime() - 7 * 86400000)
+      }
+    }
+
+    let best = null
+    for (const monthRow of months) {
+      if (!best || monthRow.active > best.active || (monthRow.active === best.active && monthRow.seconds > best.seconds)) {
+        best = monthRow
+      }
+    }
+
+    return { months, activeDays, totalSeconds, rate, streakWeeks, best }
+  }, [days, year, today])
+
+  const monthNames = ['1 月', '2 月', '3 月', '4 月', '5 月', '6 月', '7 月', '8 月', '9 月', '10 月', '11 月', '12 月']
+  const firstRow = stats.months.slice(0, 6)
+  const secondRow = stats.months.slice(6)
+
+  const renderMonth = (monthRow) => (
+    <div key={monthRow.month} className="flex flex-col items-center gap-1.5">
+      <div className="text-[11px] text-zinc-500 dark:text-ui-secondary">
+        {monthNames[monthRow.month - 1]}
+      </div>
+      <div className="flex flex-col gap-[4px]">
+        {monthRow.weeks.map((week, weekIndex) => (
+          <div key={`${monthRow.month}-${weekIndex}`} className="flex gap-[4px]">
+            {week.map((cell, cellIndex) =>
+              cell ? (
+                <button
+                  key={cell.key}
+                  type="button"
+                  onClick={(event) => openDay(cell.key, event.currentTarget)}
+                  title={`${cell.key} · ${
+                    cell.seconds > 0
+                      ? `${formatSpan(cell.seconds)} · ${cell.titles} 部`
+                      : zh('未活跃', 'No activity')
+                  }`}
+                  className={`h-[13px] w-[13px] rounded-[3px] transition hover:ring-1 hover:ring-emerald-400 ${
+                    HEAT_LEVEL_CLASS[heatLevel(cell.seconds)]
+                  }`}
+                />
+              ) : (
+                <span key={`${monthRow.month}-${weekIndex}-${cellIndex}`} className="h-[13px] w-[13px]" />
+              )
+            )}
+          </div>
+        ))}
+      </div>
+    </div>
+  )
+
+  const statGroups = [
+    { value: stats.activeDays, label: zh('天活跃', 'active days'), accent: false },
+    { value: `${stats.rate}%`, label: zh('活跃率', 'active rate'), accent: true },
+    { value: stats.streakWeeks, label: zh('周连续', 'week streak'), accent: false },
+  ]
+
+  return (
+    <Dialog
+      open={open}
+      onClose={onClose}
+      maxWidth="md"
+      fullWidth
+      PaperProps={{
+        className: 'rounded-2xl border border-zinc-200 bg-white dark:border-ui-border dark:bg-ui-surface',
+        style: { backgroundImage: 'none' },
+      }}
+    >
+      <div className="flex items-center justify-between px-4 pt-3">
+        <span className="h-8 w-8" />
+        <div className="text-[15px] font-semibold text-zinc-900 dark:text-ui-text">
+          {zh('全年活跃记录', 'Year activity map')}
+        </div>
+        <IconButton
+          size="small"
+          onClick={onClose}
+          aria-label={zh('关闭', 'Close')}
+          className="!bg-zinc-100 dark:!bg-zinc-800"
+        >
+          <CloseRoundedIcon sx={{ fontSize: 16 }} />
+        </IconButton>
+      </div>
+
+      <div className="px-6 pb-5 pt-2">
+        {loading ? (
+          <div className="py-16 text-center text-[12px] text-zinc-500 dark:text-ui-secondary">
+            {zh('读取全年记录…', 'Loading the year…')}
+          </div>
+        ) : (
+          <>
+            <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
+              <div className="flex items-baseline gap-6">
+                {statGroups.map((group) => (
+                  <span key={group.label} className="flex items-baseline gap-1">
+                    <span
+                      className={`text-[22px] font-bold leading-none tabular-nums ${
+                        group.accent
+                          ? 'text-emerald-600 dark:text-emerald-400'
+                          : 'text-zinc-900 dark:text-ui-text'
+                      }`}
+                    >
+                      {group.value}
+                    </span>
+                    <span className="text-[11px] text-zinc-500 dark:text-ui-secondary">{group.label}</span>
+                  </span>
+                ))}
+              </div>
+              <div className="flex items-center gap-1 text-[11px] text-zinc-500 dark:text-ui-secondary">
+                <span className="mr-1">{zh('未活跃', 'None')}</span>
+                {HEAT_LEVEL_CLASS.map((cls, index) => (
+                  <span key={index} className={`h-[11px] w-[11px] rounded-[2px] ${cls}`} />
+                ))}
+                <span className="ml-1">{zh('活跃', 'Active')}</span>
+              </div>
+            </div>
+
+            <div className="flex flex-col gap-5">
+              <div className="grid grid-cols-6 gap-x-3 gap-y-4">{firstRow.map(renderMonth)}</div>
+              <div className="grid grid-cols-6 gap-x-3 gap-y-4">{secondRow.map(renderMonth)}</div>
+            </div>
+
+            <div className="mt-5 text-center text-[11px] text-zinc-500 dark:text-ui-secondary">
+              {zh('最佳月份', 'Best month')}{' '}
+              <span className="font-semibold text-zinc-800 dark:text-ui-text">
+                {stats.best && stats.best.active > 0 ? monthNames[stats.best.month - 1] : '—'}
+              </span>
+              {stats.best && stats.best.active > 0
+                ? `（${stats.best.active} 天 · ${formatSpan(stats.best.seconds)}）`
+                : ''}
+            </div>
+          </>
+        )}
+      </div>
+
+      <Popper
+        open={Boolean(dayAnchor)}
+        anchorEl={dayAnchor}
+        placement="bottom"
+        className="z-[1500]"
+        modifiers={[{ name: 'offset', options: { offset: [0, 6] } }, { name: 'flip', enabled: true }]}
+      >
+        <div className="w-56 rounded-lg border border-zinc-200 bg-white p-2 shadow-xl dark:border-ui-border dark:bg-ui-surface">
+          <div className="mb-1 flex items-center justify-between">
+            <span className="text-[11px] font-semibold text-zinc-800 dark:text-ui-text">
+              {dayKey} {zh('看了', 'watched')}
+            </span>
+            <button
+              type="button"
+              onClick={closeDay}
+              className="rounded px-1 text-[11px] text-zinc-400 hover:bg-zinc-100 dark:text-ui-faint dark:hover:bg-ui-hover"
+              aria-label={zh('关闭', 'Close')}
+            >
+              ✕
+            </button>
+          </div>
+          {dayLoading ? (
+            <p className="py-1 text-[11px] text-zinc-400 dark:text-ui-faint">{zh('加载中…', 'Loading...')}</p>
+          ) : !dayList || dayList.length === 0 ? (
+            <p className="py-1 text-[11px] text-zinc-400 dark:text-ui-faint">
+              {zh('这天没有观看记录', 'Nothing watched that day')}
+            </p>
+          ) : (
+            <ul className="max-h-[132px] divide-y divide-zinc-100 overflow-y-auto dark:divide-ui-border">
+              {dayList.map((row) => (
+                <li key={row.jav_id}>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      closeDay()
+                      onPickDay?.(dayKey)
+                    }}
+                    className="flex h-6 w-full items-center justify-between gap-2 rounded px-1 text-left transition hover:bg-zinc-50 dark:hover:bg-ui-hover"
+                  >
+                    <span className="text-[11px] font-medium text-zinc-800 dark:text-ui-text">
+                      {row.code || '—'}
+                    </span>
+                    <span className="shrink-0 text-[11px] text-zinc-500 dark:text-ui-faint">
+                      {formatDuration(row.seconds)}
+                    </span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      </Popper>
+    </Dialog>
+  )
+}
