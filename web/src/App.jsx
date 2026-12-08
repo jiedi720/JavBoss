@@ -1,5 +1,6 @@
 import { useShallow } from 'zustand/react/shallow'
 import { useStore, videoSelectionKey } from '@/store'
+import { pinnedList } from '@/state/pinnedBridge'
 import { useState, useEffect, useCallback } from 'react'
 import useApplicationData from '@/query/useApplicationData'
 import useLibraryRoute from '@/navigation/useLibraryRoute'
@@ -21,10 +22,13 @@ import SideTabs from '@/app/layout/SideTabs'
 import TopBar from '@/app/layout/TopBar'
 import JavVideoDuplicatesModal from '@/features/jav/components/JavVideoDuplicatesModal'
 import BackToTopButton from '@/shared/ui/BackToTopButton'
+import JavTagFilter from '@/features/jav/components/JavTagFilter'
 import {
   readFilterPresets,
   upsertFilterPreset,
   removeFilterPreset,
+  fetchServerPresets,
+  pushServerPresets,
 } from '@/features/jav/filterPresets'
 import {
   createDefaultIdolProfileFilters,
@@ -161,6 +165,22 @@ export default function App() {
   const [javSearchInput, setJavSearchInput] = useState('')
   const [videoDuplicatesOpen, setVideoDuplicatesOpen] = useState(false)
   const [javFilterPresets, setJavFilterPresets] = useState(() => readFilterPresets())
+  const pinnedJavItems = useStore(useShallow((state) => pinnedList(state, 'jav')))
+
+  // 预设以后端为准：服务端有就用服务端的；服务端为空则把本地已有的推上去（一次性迁移）。
+  useEffect(() => {
+    let cancelled = false
+    fetchServerPresets().then((list) => {
+      if (cancelled || list === null) return
+      if (list.length > 0) setJavFilterPresets(list)
+      else if (javFilterPresets.length > 0) pushServerPresets(javFilterPresets)
+    })
+    return () => {
+      cancelled = true
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+  const togglePinnedFilter = useStore((state) => state.togglePinnedFilter)
 
   const buildJavFilterPresetQuery = useCallback(() => {
     const s = useStore.getState()
@@ -184,15 +204,21 @@ export default function App() {
 
   const handleSaveJavFilterPreset = useCallback(
     (name, query) => {
-      setJavFilterPresets((current) =>
-        upsertFilterPreset(current, name, query || buildJavFilterPresetQuery())
-      )
+      setJavFilterPresets((current) => {
+        const next = upsertFilterPreset(current, name, query || buildJavFilterPresetQuery())
+        pushServerPresets(next)
+        return next
+      })
     },
     [buildJavFilterPresetQuery]
   )
 
   const handleDeleteJavFilterPreset = useCallback((id) => {
-    setJavFilterPresets((current) => removeFilterPreset(current, id))
+    setJavFilterPresets((current) => {
+      const next = removeFilterPreset(current, id)
+      pushServerPresets(next)
+      return next
+    })
   }, [])
 
   const { configLoaded, directoryStateKey } = useApplicationData()
@@ -716,6 +742,13 @@ export default function App() {
         searchInput={searchInput}
         javSearchInput={javSearchInput}
         onOpenVideoDuplicates={() => setVideoDuplicatesOpen(true)}
+        pinnedItems={isJavMode && javTab === 'list' ? pinnedJavItems : []}
+        javTagFilter={
+          isJavMode && javTab === 'list' ? (
+            <JavTagFilter onApply={(tagIds) => applyJavTagFilter(tagIds, { reset: true })} />
+          ) : null
+        }
+        onTogglePin={(pin, label) => togglePinnedFilter('jav', { ...pin, label })}
         javFilterPresets={isJavMode ? javFilterPresets : []}
         onApplyJavFilterPreset={
           isJavMode && javTab === 'list'

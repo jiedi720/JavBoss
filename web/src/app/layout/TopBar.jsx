@@ -827,6 +827,7 @@ export default function TopBar({
             />
           ) : null}
 
+          {javTagFilter}
           {onRandomClick && !isStandalonePage ? (
             <button type="button" className="filter-action-button" onClick={onRandomClick}>
               <ShuffleOutlinedIcon fontSize="small" />
@@ -874,18 +875,19 @@ export default function TopBar({
                         key={item.key}
                         label={item.label}
                         onRemove={item.onRemove}
-                        pinned={isPinned}
+                        pinned={isPinned || Boolean(item.pinned)}
                         onTogglePin={
                           item.pin && onTogglePin
                             ? () => onTogglePin(item.pin, item.label)
-                            : undefined
+                            : typeof item.onTogglePin === 'function'
+                              ? item.onTogglePin
+                              : undefined
                         }
                       />
                     )
                   })}
                 </div>
               ) : null}
-              {javTagFilter}
 
               {onApplyJavFilterPreset ? (
                 <JavFilterPresetMenu

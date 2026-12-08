@@ -25,6 +25,8 @@ func RegisterRoutes(router gin.IRoutes) {
 	router.POST("/auth/extension-tokens/:id/rotate", rotateExtensionToken)
 	router.DELETE("/auth/extension-tokens/:id", deleteExtensionToken)
 	router.GET("/config", getConfig)
+	router.GET("/jav-filter-presets", getJavFilterPresets)
+	router.PUT("/jav-filter-presets", updateJavFilterPresets)
 	router.PATCH("/config", updateConfig)
 	router.GET("/system/resources", getResources)
 	router.GET("/tools", getTools)

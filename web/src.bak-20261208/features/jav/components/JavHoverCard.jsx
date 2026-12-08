@@ -1,0 +1,218 @@
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
+import { fetchJavItem } from '@/features/jav/api'
+import JavCard from '@/features/jav/components/JavCard'
+import useJavPreviews from '@/features/jav/hooks/useJavPreviews'
+
+const CARD_WIDTH = 220
+const OPEN_DELAY = 180
+const CLOSE_DELAY = 420
+const itemCache = new Map()
+
+// 鼠标移到番号上时弹出这部作品的卡片——直接复用列表里的 JavCard，
+// 不再单独维护一套卡片样式。用 portal 渲染到 body，避免被父级 overflow 裁剪。
+export default function JavHoverCard({
+  javId,
+  code,
+  children,
+  className = '',
+  title,
+  onOpenItem,
+  onOpenIdol,
+  onOpenStudio,
+  onOpenSeries,
+  onOpenTag,
+  cardActions = {},
+}) {
+  const [open, setOpen] = useState(false)
+  const [item, setItem] = useState(null)
+  const [pos, setPos] = useState(null)
+  // 卡片里的女优/片商/系列悬浮卡要靠这几个 loader 拉完整资料（含封面），
+  // 不传的话弹层只有名字没有图，看起来像“另做的卡片”。
+  const { loadIdolPreview, loadStudioPreview, loadSeriesPreview, handleIdolPreviewUpdated, handleSeriesPreviewUpdated } =
+    useJavPreviews()
+
+  const anchorRef = useRef(null)
+  const cardRef = useRef(null)
+  const openTimer = useRef(null)
+  const closeTimer = useRef(null)
+
+  const clearTimers = () => {
+    if (openTimer.current) {
+      clearTimeout(openTimer.current)
+      openTimer.current = null
+    }
+    if (closeTimer.current) {
+      clearTimeout(closeTimer.current)
+      closeTimer.current = null
+    }
+  }
+
+  useEffect(() => () => clearTimers(), [])
+
+  const place = useCallback(() => {
+    const node = anchorRef.current
+    if (!node) return
+    const rect = node.getBoundingClientRect()
+    const vw = window.innerWidth
+    const vh = window.innerHeight
+    let left = rect.right + 12
+    if (left + CARD_WIDTH > vw - 8) left = Math.max(8, rect.left - CARD_WIDTH - 12)
+    const top = Math.min(Math.max(8, rect.top - 24), Math.max(8, vh - 320))
+    setPos({ left, top })
+  }, [])
+
+  const load = useCallback(async () => {
+    const id = Number(javId)
+    if (!Number.isFinite(id) || id <= 0) return
+    if (itemCache.has(id)) {
+      setItem(itemCache.get(id))
+      return
+    }
+    try {
+      const data = await fetchJavItem(id)
+      itemCache.set(id, data)
+      setItem(data)
+    } catch {
+      // 悬浮卡只是辅助信息，取不到就不显示
+    }
+  }, [javId])
+
+  const handleEnter = () => {
+    clearTimers()
+    place()
+    openTimer.current = setTimeout(() => {
+      setOpen(true)
+      void load()
+    }, OPEN_DELAY)
+  }
+
+  // 卡片里的弹层（编辑 JAV / 视频管理 / 下载选文件）和菜单都在 body 上，
+  // 鼠标移进去时 onMouseLeave 会先触发；这里检测到有弹层就延迟再判，别把卡片拆了
+  // ——否则弹层跟着一起卸载，看起来就是“按钮点了没反应”。
+  const hasOpenOverlay = () =>
+    Boolean(
+      document.querySelector(
+        '[role="dialog"], [role="menu"], .MuiPopover-root, .MuiDialog-root, .MuiMenu-root'
+      )
+    )
+
+  const scheduleClose = () => {
+    clearTimers()
+    closeTimer.current = setTimeout(() => {
+      if (hasOpenOverlay()) {
+        scheduleClose()
+        return
+      }
+      setOpen(false)
+    }, CLOSE_DELAY)
+  }
+
+  const handleLeave = () => {
+    scheduleClose()
+  }
+
+  // 鼠标进入悬浮卡本身：取消关闭，保证卡里的女优/片商/标签可以继续交互、可以点击
+  const handleCardEnter = () => {
+    clearTimers()
+    setOpen(true)
+    if (!item) void load()
+  }
+
+  // 卡片实际高度只有挂载后才知道：量一次，把超出视口底部的位置往上收。
+  // 相等时返回同一个对象，React 会跳过更新，不会形成循环。
+  useEffect(() => {
+    if (!open || !item) return
+    const node = cardRef.current
+    if (!node) return
+    const height = node.getBoundingClientRect().height
+    if (!height) return
+    setPos((current) => {
+      if (!current) return current
+      const maxTop = Math.max(8, window.innerHeight - height - 8)
+      if (current.top <= maxTop) return current
+      return { ...current, top: maxTop }
+    })
+  }, [open, item])
+
+  // 滚动/窗口变化时直接收起，避免卡片停在原地对不上番号
+  useEffect(() => {
+    if (!open) return
+    const close = () => {
+      if (hasOpenOverlay()) return
+      setOpen(false)
+    }
+    window.addEventListener('scroll', close, { passive: true, capture: true })
+    window.addEventListener('resize', close)
+    return () => {
+      window.removeEventListener('scroll', close, { capture: true })
+      window.removeEventListener('resize', close)
+    }
+  }, [open])
+
+  const card =
+    open && pos && item
+      ? createPortal(
+          <div
+            style={{
+              position: 'fixed',
+              left: pos.left,
+              top: pos.top,
+              width: CARD_WIDTH,
+              maxHeight: 'calc(100vh - 16px)',
+              overflow: 'hidden',
+              // 要低于 MUI 弹层/对话框（1300），否则编辑 JAV、视频管理会被卡片挡住；
+              // 卡片里女优/片商悬浮卡是 1400，仍在本卡片之上。
+              zIndex: 1200,
+            }}
+            ref={cardRef}
+            role="tooltip"
+            onMouseEnter={handleCardEnter}
+            onMouseLeave={handleLeave}
+            // 播放历史里这一行本身是 <button onClick=打开详情>，React 的合成事件会
+            // 穿过 portal 继续冒泡，导致卡片里点任何按钮都顺带把详情页拉出来。
+            // 在这里掐断，卡片内部的按钮该干嘛干嘛。
+            onClick={(event) => event.stopPropagation()}
+            onMouseDown={(event) => event.stopPropagation()}
+            onDoubleClick={(event) => event.stopPropagation()}
+          >
+            <div>
+              <JavCard
+                {...cardActions}
+                item={item}
+                portrait
+                highSaturationTags={false}
+                openJavDetail={onOpenItem ? (jav) => onOpenItem(jav) : undefined}
+                onIdolClick={onOpenIdol}
+                onStudioClick={onOpenStudio}
+                onSeriesClick={onOpenSeries}
+                onTagClick={onOpenTag}
+                loadIdolPreview={loadIdolPreview}
+                loadStudioPreview={loadStudioPreview}
+                loadSeriesPreview={loadSeriesPreview}
+                onIdolPreviewUpdated={handleIdolPreviewUpdated}
+                onSeriesPreviewUpdated={handleSeriesPreviewUpdated}
+              />
+            </div>
+          </div>,
+          document.body
+        )
+      : null
+
+  return (
+    <>
+      <span
+        ref={anchorRef}
+        className={className}
+        title={title}
+        onMouseEnter={handleEnter}
+        onMouseLeave={handleLeave}
+        onFocus={handleEnter}
+        onBlur={handleLeave}
+      >
+        {children ?? code}
+      </span>
+      {card}
+    </>
+  )
+}
