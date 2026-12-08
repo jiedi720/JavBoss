@@ -440,7 +440,7 @@ export default function JavCard(props) {
           </div>
           {externalLinks.length > 0 ? (
             <div
-              className={`jav-card-cover-action card-hover-focus-visible group/external-links absolute bottom-2 left-2 z-10 flex max-w-[calc(100%-1rem)] items-center transition-opacity ${
+              className={`jav-card-cover-action card-hover-focus-visible group/external-links absolute bottom-3 left-2 z-10 flex max-w-[calc(100%-1rem)] items-center transition-opacity ${
                 externalLinksOpen ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'
               }`}
               onMouseEnter={openExternalLinks}
