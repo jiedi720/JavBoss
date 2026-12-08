@@ -945,7 +945,7 @@ export default function App() {
           if (historyOpen) return setHistoryQuery(value)
           if (statsOpen) return setStatsQuery(value)
           // 清空输入框时必须同时清掉导航里的搜索字段，否则固定项会把旧条件一直带着。
-          if (isJavMode) {
+          if (useStore.getState().viewMode === 'jav') {
             setJavSearchInput(value)
             if (value === '') {
               useStore.getState().setJavSearchTerm('')
