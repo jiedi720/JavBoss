@@ -158,9 +158,9 @@ export function createJavSlice({ set, get, lists }) {
       const normalized = normalizeJavSort(order, '')
       // Empty values come from navigation resets; only real picks are remembered.
       if (normalized) writeSortPreference(SORT_SCOPES.jav, normalized)
-      set({ javTempSort: normalized, javRandomMode: false, javRandomSeed: null, javPage: 1 })
+      get().updateQuery({ javTempSort: normalized, javRandomMode: false, javRandomSeed: null, javPage: 1 })
     },
-    clearJavRandom: () => set({ javTempSort: '', javRandomMode: false, javRandomSeed: null }),
+    clearJavRandom: () => get().updateQuery({ javTempSort: '', javRandomMode: false, javRandomSeed: null }),
     setJavIdolIds: (idolIds) => {
       const clean = Array.from(
         new Set(
@@ -202,7 +202,7 @@ export function createJavSlice({ set, get, lists }) {
     setJavStudio: (studio) => {
       const id = Number(studio?.id)
       if (!Number.isFinite(id) || id <= 0) {
-        set({ javStudioId: null, javStudioName: '', javPage: 1 })
+        get().updateQuery({ javStudioId: null, javStudioName: '', javPage: 1 })
         return
       }
       set({
@@ -225,7 +225,7 @@ export function createJavSlice({ set, get, lists }) {
     setJavSeries: (series) => {
       const id = Number(series?.id)
       if (!Number.isFinite(id) || id <= 0) {
-        set({ javSeriesId: null, javSeriesName: '', javPage: 1 })
+        get().updateQuery({ javSeriesId: null, javSeriesName: '', javPage: 1 })
         return
       }
       set({
@@ -247,7 +247,7 @@ export function createJavSlice({ set, get, lists }) {
     },
     setJavPage: (p) => {
       const state = get()
-      set({ javPage: state.javRandomMode ? 1 : p })
+      get().updateQuery({ javPage: state.javRandomMode ? 1 : p })
     },
     setJavSearchTerm: (value, options = {}) => {
       const { resetPage = true } = options
@@ -279,7 +279,7 @@ export function createJavSlice({ set, get, lists }) {
     loadMoreJavs: lists.jav.loadMore,
     loadJavRandom: async (seed) => {
       const nextSeed = normalizeSeed(seed) ?? generateSeed()
-      set({ javTempSort: '', javRandomMode: true, javRandomSeed: nextSeed, javPage: 1 })
+      get().updateQuery({ javTempSort: '', javRandomMode: true, javRandomSeed: nextSeed, javPage: 1 })
     },
   }
 }

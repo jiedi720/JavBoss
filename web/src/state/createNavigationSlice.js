@@ -1,11 +1,11 @@
-export function createNavigationSlice({ set }) {
+export function createNavigationSlice({ set, get }) {
   return {
     waterfallModes: { video: false, jav: false, idol: false, studio: false, series: false },
     setWaterfallModes: (update) =>
       set((state) => ({ waterfallModes: update(state.waterfallModes) })),
     viewMode: 'video',
     javTab: 'list',
-    clearLegacyDownloadTab: () => set({ javTab: 'list' }),
+    clearLegacyDownloadTab: () => get().updateQuery({ javTab: 'list' }),
     setViewMode: (mode) => {
       if (mode !== 'video' && mode !== 'jav') return
       set({
@@ -23,7 +23,7 @@ export function createNavigationSlice({ set }) {
         tab !== 'download'
       )
         return
-      set({ javTab: tab, javTempSort: '', idolTempSort: '' })
+      get().updateQuery({ javTab: tab, javTempSort: '', idolTempSort: '' })
     },
   }
 }

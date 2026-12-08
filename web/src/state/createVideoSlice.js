@@ -46,7 +46,7 @@ export function createVideoSlice({ set, get, lists }) {
     pageSize: VIDEO_PAGE_SIZE,
     setPageSize: (size) => {
       const next = Math.max(1, Math.floor(Number(size) || VIDEO_PAGE_SIZE))
-      set({ pageSize: next, videoTempSort: '', page: 1, randomMode: false, randomSeed: null })
+      get().updateQuery({ pageSize: next, videoTempSort: '', page: 1, randomMode: false, randomSeed: null })
     },
     selectedTags: [],
     selectedVideoIds: new Set(),
@@ -78,7 +78,7 @@ export function createVideoSlice({ set, get, lists }) {
     error: null,
     total: 0,
     hasNext: false,
-    setPage: (p) => set({ page: p }),
+    setPage: (p) => get().updateQuery({ page: p }),
     setSelectedTags: (names, options = {}) => {
       const { resetPage = true, preserveTempSort = false } = options
       const clean = Array.from(new Set((names || []).map((n) => (n || '').trim()).filter(Boolean)))
@@ -115,7 +115,7 @@ export function createVideoSlice({ set, get, lists }) {
       const { selectedTags } = get()
       const exists = selectedTags.includes(tagName)
       const next = exists ? selectedTags.filter((t) => t !== tagName) : [...selectedTags, tagName]
-      set({ selectedTags: next, videoTempSort: '', page: 1 })
+      get().updateQuery({ selectedTags: next, videoTempSort: '', page: 1 })
     },
     clearFilters: () =>
       set({
@@ -159,9 +159,9 @@ export function createVideoSlice({ set, get, lists }) {
     setVideoTempSort: (order) => {
       const normalized = normalizeVideoSort(order, '')
       if (normalized) writeSortPreference(SORT_SCOPES.video, normalized)
-      set({ videoTempSort: normalized, randomMode: false, randomSeed: null })
+      get().updateQuery({ videoTempSort: normalized, randomMode: false, randomSeed: null })
     },
-    clearRandomMode: () => set({ randomMode: false, randomSeed: null }),
+    clearRandomMode: () => get().updateQuery({ randomMode: false, randomSeed: null }),
     loadVideos: lists.video.load,
     loadMoreVideos: lists.video.loadMore,
     goToLastPage: async () => {
@@ -169,13 +169,13 @@ export function createVideoSlice({ set, get, lists }) {
       if (!get().total) await lists.video.load({ force: true })
       if (queryKey !== videoQueryKey(get())) return
       const state = get()
-      set({ page: Math.max(1, Math.ceil((state.total || 0) / state.pageSize)) })
+      get().updateQuery({ page: Math.max(1, Math.ceil((state.total || 0) / state.pageSize)) })
       return lists.video.load()
     },
     loadRandom: async (seed) => {
       const nextSeed = normalizeSeed(seed) ?? generateSeed()
       const nextPage = 1
-      set({ videoTempSort: '', randomMode: true, randomSeed: nextSeed, page: nextPage })
+      get().updateQuery({ videoTempSort: '', randomMode: true, randomSeed: nextSeed, page: nextPage })
     },
   }
 }
