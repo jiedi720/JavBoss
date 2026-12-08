@@ -21,6 +21,11 @@ import SideTabs from '@/app/layout/SideTabs'
 import TopBar from '@/app/layout/TopBar'
 import JavVideoDuplicatesModal from '@/features/jav/components/JavVideoDuplicatesModal'
 import {
+  readFilterPresets,
+  upsertFilterPreset,
+  removeFilterPreset,
+} from '@/features/jav/filterPresets'
+import {
   createDefaultIdolProfileFilters,
   normalizeIdolProfileFilters,
   isUserJavTag,
@@ -154,6 +159,40 @@ export default function App() {
   const [searchInput, setSearchInput] = useState('')
   const [javSearchInput, setJavSearchInput] = useState('')
   const [videoDuplicatesOpen, setVideoDuplicatesOpen] = useState(false)
+  const [javFilterPresets, setJavFilterPresets] = useState(() => readFilterPresets())
+
+  const buildJavFilterPresetQuery = useCallback(() => {
+    const s = useStore.getState()
+    return {
+      search: s.javSearchTerm,
+      prefix: s.javPrefix,
+      idolIds: s.javIdolIds,
+      tagIds: s.javTags,
+      studio: s.javStudioId == null ? null : { id: s.javStudioId, name: s.javStudioName || '' },
+      series: s.javSeriesId ? { id: s.javSeriesId, name: s.javSeriesName || '' } : null,
+      soloOnly: s.javSoloOnly,
+      watched: s.javWatched,
+      favoriteRatingEnabled: s.javFavoriteRatingEnabled,
+      favoriteRatingMin: s.javFavoriteRatingMin,
+      favoriteRatingMax: s.javFavoriteRatingMax,
+      favoriteOnly: Boolean(s.javFavoriteOnly),
+      favoriteActress: Boolean(s.javFavoriteActress),
+      favoriteGroupId: Number(s.javFavoriteGroupId) > 0 ? Number(s.javFavoriteGroupId) : null,
+    }
+  }, [])
+
+  const handleSaveJavFilterPreset = useCallback(
+    (name, query) => {
+      setJavFilterPresets((current) =>
+        upsertFilterPreset(current, name, query || buildJavFilterPresetQuery())
+      )
+    },
+    [buildJavFilterPresetQuery]
+  )
+
+  const handleDeleteJavFilterPreset = useCallback((id) => {
+    setJavFilterPresets((current) => removeFilterPreset(current, id))
+  }, [])
 
   const { configLoaded, directoryStateKey } = useApplicationData()
 
@@ -676,6 +715,12 @@ export default function App() {
         searchInput={searchInput}
         javSearchInput={javSearchInput}
         onOpenVideoDuplicates={() => setVideoDuplicatesOpen(true)}
+        javFilterPresets={isJavMode ? javFilterPresets : []}
+        onApplyJavFilterPreset={
+          isJavMode && javTab === 'list'
+            ? (preset) => preset?.query && handleApplyJavQuery(preset.query)
+            : null
+        }
         selectedCount={isJavMode ? javSelection.count : selectedCount}
         selectedFavoriteGroupId={activeSelectedFavoriteGroupId}
       />
@@ -802,6 +847,9 @@ export default function App() {
         open={javQueryEditorOpen}
         onClose={() => setJavQueryEditorOpen(false)}
         onApply={handleApplyJavQuery}
+        presets={javFilterPresets}
+        onSavePreset={handleSaveJavFilterPreset}
+        onDeletePreset={handleDeleteJavFilterPreset}
         search={javSearchTerm}
         idolIds={javIdolIds}
         idolOptions={javIdolFilterOptions}
