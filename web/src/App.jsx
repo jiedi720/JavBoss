@@ -23,6 +23,10 @@ import TopBar from '@/app/layout/TopBar'
 import JavVideoDuplicatesModal from '@/features/jav/components/JavVideoDuplicatesModal'
 import BackToTopButton from '@/shared/ui/BackToTopButton'
 import JavTagFilter from '@/features/jav/components/JavTagFilter'
+import GlobalSearchModal from '@/app/layout/GlobalSearchModal'
+import JavHistoryView from '@/features/jav/components/JavHistoryView'
+import JavStatsPage from '@/features/jav/components/JavStatsPage'
+import { IdolDetailNavigationContext } from '@/navigation/idolDetailNavigation'
 import {
   readFilterPresets,
   upsertFilterPreset,
@@ -164,6 +168,11 @@ export default function App() {
   const [searchInput, setSearchInput] = useState('')
   const [javSearchInput, setJavSearchInput] = useState('')
   const [videoDuplicatesOpen, setVideoDuplicatesOpen] = useState(false)
+  const [globalSearchOpen, setGlobalSearchOpen] = useState(false)
+  const [historyOpen, setHistoryOpen] = useState(false)
+  const [historyQuery, setHistoryQuery] = useState('')
+  const [statsOpen, setStatsOpen] = useState(false)
+  const [statsQuery, setStatsQuery] = useState('')
   const [javFilterPresets, setJavFilterPresets] = useState(() => readFilterPresets())
   const pinnedJavItems = useStore(useShallow((state) => pinnedList(state, 'jav')))
 
@@ -621,7 +630,7 @@ export default function App() {
   return (
     <div className="app-shell min-h-screen">
       <SideTabs
-        activeTab={isJavMode ? javTab : 'video'}
+        activeTab={historyOpen ? 'history' : statsOpen ? 'stats' : isJavMode ? javTab : 'video'}
         buildJavPrefixUrl={(item) =>
           buildJavUrl({
             page: 1,
@@ -649,11 +658,18 @@ export default function App() {
         onBrowserBack={handleBrowserBack}
         onBrowserForward={handleBrowserForward}
         onOpenDownload={() => setDownloadOpen(true)}
+        onOpenGlobalSearch={() => setGlobalSearchOpen(true)}
+        onOpenHistory={() => setHistoryOpen(true)}
+        onOpenStats={() => setStatsOpen(true)}
         onOpenGlobalSettings={() => setGlobalSettingsOpen(true)}
         onOpenDisplaySettings={openDisplaySettings}
         onOpenJavTagModal={handleOpenJavTagModal}
         onJavPrefixClick={(prefix) => handleSelectJavPrefix(prefix, { reset: true })}
-        onSelectTab={handleSelectSideTab}
+        onSelectTab={(tab) => {
+          setHistoryOpen(false)
+          setStatsOpen(false)
+          handleSelectSideTab(tab)
+        }}
         showDirectorySetupHint={showDirectorySetupHint}
       />
       <TopBar
@@ -785,6 +801,15 @@ export default function App() {
       />
 
       <JavVideoDuplicatesModal open={videoDuplicatesOpen} onClose={() => setVideoDuplicatesOpen(false)} />
+      <GlobalSearchModal
+        open={globalSearchOpen}
+        onClose={() => setGlobalSearchOpen(false)}
+        onOpenJav={(item) => openJavDetail(item)}
+        onOpenIdol={(idol) => handleSelectIdol(idol)}
+        onOpenStudio={(studio) => handleSelectStudio(studio)}
+        onOpenSeries={(series) => handleSelectSeries(series)}
+        onOpenTag={(tag) => handleJavTagClick(tag)}
+      />
       <BackToTopButton enabled={!javDetailId} />
 
       <main className="page-main w-full pb-6 pt-0">
@@ -799,7 +824,58 @@ export default function App() {
               </div>
             )}
 
-            {isJavMode ? (
+            {historyOpen ? (
+              <JavHistoryView
+                query={historyQuery}
+                cardActions={javCardActions}
+                onOpenItem={openJavDetail}
+                onOpenIdol={(idol) => {
+                  setHistoryOpen(false)
+                  handleSelectIdol(idol)
+                }}
+                onOpenStudio={(studio) => {
+                  setHistoryOpen(false)
+                  handleSelectStudio(studio)
+                }}
+                onOpenSeries={(series) => {
+                  setHistoryOpen(false)
+                  handleSelectSeries(series)
+                }}
+                onOpenTag={(tag) => {
+                  setHistoryOpen(false)
+                  handleJavTagClick(tag)
+                }}
+                onPlayItem={(entry) => {
+                  const videos = Array.isArray(entry?.videos) ? entry.videos : []
+                  if (videos.length === 0) return
+                  playVideos(videos).catch((err) => showCenterToast(getErrorMessage(err)))
+                }}
+              />
+            ) : statsOpen ? (
+              <IdolDetailNavigationContext.Provider
+                value={(idol) => {
+                  setStatsOpen(false)
+                  handleSelectIdol(idol)
+                }}
+              >
+                <JavStatsPage
+                  query={statsQuery}
+                  cardActions={javCardActions}
+                  onOpenStudio={(studio) => {
+                    setStatsOpen(false)
+                    handleSelectStudio(studio)
+                  }}
+                  onOpenSeries={(series) => {
+                    setStatsOpen(false)
+                    handleSelectSeries(series)
+                  }}
+                  onOpenTag={(tag) => {
+                    setStatsOpen(false)
+                    handleJavTagClick(tag)
+                  }}
+                />
+              </IdolDetailNavigationContext.Provider>
+            ) : isJavMode ? (
               <JavRoute
                 hydrated={hydrated}
                 configLoaded={configLoaded}
