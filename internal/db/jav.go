@@ -408,7 +408,13 @@ func (store *Store) attachVisibleJavTags(ctx context.Context, items []models.Jav
 		Scan(&rows).Error; err != nil {
 		return fmt.Errorf("load jav tags: %w", err)
 	}
+	seen := make(map[[2]int64]struct{}, len(rows))
 	for _, r := range rows {
+		key := [2]int64{r.JavID, r.ID}
+		if _, dup := seen[key]; dup {
+			continue
+		}
+		seen[key] = struct{}{}
 		i, ok := indexByID[r.JavID]
 		if !ok {
 			continue
