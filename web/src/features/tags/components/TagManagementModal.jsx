@@ -100,6 +100,7 @@ export default function TagManagementModal({
   onDeleteAlias,
   onSetTagColor,
   onSetTagColors,
+  tagAliases = [],
   onSetCategoryLocked,
   onListSnapshots,
   onCreateSnapshot,
@@ -272,6 +273,18 @@ export default function TagManagementModal({
 
   const [tagQuery, setTagQuery] = useState('')
 
+  const aliasIndex = useMemo(() => {
+    const map = new Map()
+    for (const entry of tagAliases || []) {
+      const tagId = Number(entry?.canonical_tag_id)
+      const alias = String(entry?.alias || '').trim().toLowerCase()
+      if (!tagId || !alias) continue
+      if (!map.has(tagId)) map.set(tagId, [])
+      map.get(tagId).push(alias)
+    }
+    return map
+  }, [tagAliases])
+
   const displayTags = useMemo(() => {
     const needle = tagQuery.trim().toLowerCase()
     const visibleTags = tags.filter((tag) => {
@@ -283,7 +296,9 @@ export default function TagManagementModal({
           Boolean(tag?.is_user)
       if (!useful) return false
       if (!needle) return true
-      return String(tag?.name || '').toLowerCase().includes(needle)
+      if (String(tag?.name || '').toLowerCase().includes(needle)) return true
+      const aliases = aliasIndex.get(Number(tag?.id)) || []
+      return aliases.some((alias) => alias.includes(needle))
     })
     return [...visibleTags].sort((a, b) => {
       const editableA = Boolean(isTagEditable(a))
@@ -306,7 +321,7 @@ export default function TagManagementModal({
       if (nameOrder !== 0) return nameOrder
       return Number(a?.id || 0) - Number(b?.id || 0)
     })
-  }, [isTagEditable, tagQuery, tags])
+  }, [aliasIndex, isTagEditable, tagQuery, tags])
 
   const categoryGroups = useMemo(
     () => groupTagsByCategory(displayTags, categoriesWithDefault),

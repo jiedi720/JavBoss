@@ -32,6 +32,7 @@ import JavTagModal from '@/features/tags/components/JavTagModal'
 export default function JavTagManager({ open, onClose, displayJavTagOptions, applyJavTagFilter }) {
   const { loadJavTags } = useStore(useShallow((s) => ({ loadJavTags: s.loadJavTags })))
   const [javTagCategories, setJavTagCategories] = useState([])
+  const [javTagAliases, setJavTagAliases] = useState([])
   const loadJavTagCategories = useCallback(async () => {
     const categories = await fetchJavTagCategories()
     setJavTagCategories(Array.isArray(categories) ? categories : [])
@@ -40,12 +41,18 @@ export default function JavTagManager({ open, onClose, displayJavTagOptions, app
   useEffect(() => {
     loadJavTagCategories().catch(() => setJavTagCategories([]))
   }, [loadJavTagCategories])
+  useEffect(() => {
+    listJavTagAliases()
+      .then((rows) => setJavTagAliases(Array.isArray(rows) ? rows : []))
+      .catch(() => setJavTagAliases([]))
+  }, [open, javTagCategories])
   return (
     <JavTagModal
       open={open}
       onClose={onClose}
       tags={displayJavTagOptions}
       categories={javTagCategories}
+      tagAliases={javTagAliases}
       onApplyTagFilter={applyJavTagFilter}
       onCreateTag={async (name, categoryId) => {
         const tag = await createJavTag(name)
