@@ -20,6 +20,7 @@ import useJavSelection from '@/features/jav/hooks/useJavSelection'
 import SideTabs from '@/app/layout/SideTabs'
 import TopBar from '@/app/layout/TopBar'
 import JavVideoDuplicatesModal from '@/features/jav/components/JavVideoDuplicatesModal'
+import BackToTopButton from '@/shared/ui/BackToTopButton'
 import {
   readFilterPresets,
   upsertFilterPreset,
@@ -726,6 +727,7 @@ export default function App() {
       />
 
       <JavVideoDuplicatesModal open={videoDuplicatesOpen} onClose={() => setVideoDuplicatesOpen(false)} />
+      <BackToTopButton enabled={!javDetailId} />
 
       <main className="page-main w-full pb-6 pt-0">
         <StudioDetailNavigationContext.Provider value={openStudioDetail}>
