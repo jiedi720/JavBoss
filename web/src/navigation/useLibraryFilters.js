@@ -128,7 +128,7 @@ export default function useLibraryFilters({
         )
       )
       saveScrollBeforeUrlStateChange()
-      useStore.setState({
+      useStore.getState().updateQuery({
         viewMode: 'jav',
         videoTempSort: '',
         javTab: 'list',
@@ -255,7 +255,7 @@ export default function useLibraryFilters({
 
   const handleJavRandomClick = useCallback(() => {
     const nextSeed = generateRandomSeed()
-    useStore.setState({
+    useStore.getState().updateQuery({
       viewMode: 'jav',
       videoTempSort: '',
       javTab: 'list',
@@ -270,14 +270,14 @@ export default function useLibraryFilters({
 
   const handleVideoRandomClick = useCallback(() => {
     const nextSeed = generateRandomSeed()
-    useStore.setState({ viewMode: 'video' })
+    useStore.getState().updateQuery({ viewMode: 'video' })
     useStore.getState().loadRandom(nextSeed)
   }, [])
 
   const updateVideoFilters = useCallback(
     (updates) => {
       saveScrollBeforeUrlStateChange()
-      useStore.setState({
+      useStore.getState().updateQuery({
         videoTempSort: '',
         page: 1,
         ...updates,
@@ -289,7 +289,7 @@ export default function useLibraryFilters({
   const updateJavFilters = useCallback(
     (updates) => {
       saveScrollBeforeUrlStateChange()
-      useStore.setState({
+      useStore.getState().updateQuery({
         javTempSort: '',
         idolTempSort: '',
         javPage: 1,
@@ -704,7 +704,7 @@ export default function useLibraryFilters({
   const submitSearch = (e) => {
     e?.preventDefault()
     const nextSearch = (searchInput || '').trim()
-    useStore.setState({
+    useStore.getState().updateQuery({
       viewMode: 'video',
       searchTerm: nextSearch,
       videoTempSort: '',
@@ -714,7 +714,7 @@ export default function useLibraryFilters({
 
   const submitJavSearch = (e) => {
     e?.preventDefault()
-    useStore.setState({
+    useStore.getState().updateQuery({
       viewMode: 'jav',
       videoTempSort: '',
       javTempSort: '',
@@ -735,7 +735,7 @@ export default function useLibraryFilters({
     if (nextSearch === currentSearch) return undefined
     const timer = window.setTimeout(() => {
       if (isJavMode) {
-        useStore.setState({
+        useStore.getState().updateQuery({
           viewMode: 'jav',
           videoTempSort: '',
           javTempSort: '',
@@ -747,7 +747,7 @@ export default function useLibraryFilters({
           seriesPage: 1,
         })
       } else {
-        useStore.setState({
+        useStore.getState().updateQuery({
           viewMode: 'video',
           searchTerm: nextSearch,
           videoTempSort: '',
@@ -806,7 +806,7 @@ export default function useLibraryFilters({
           : null
         : currentState.javFavoriteGroupId ?? null
       saveScrollBeforeUrlStateChange()
-      useStore.setState({
+      useStore.getState().updateQuery({
         viewMode: 'jav',
         videoTempSort: '',
         javTab: 'list',

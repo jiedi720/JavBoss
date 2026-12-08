@@ -81,7 +81,7 @@ export default function VideoTagManager({ open, onClose, tagModalApplyMode }) {
       onRenameTag={async (id, name) => {
         const oldName = tags.find((t) => t.id === id)?.name || ''
         await renameTag(id, name)
-        useStore.setState((state) => {
+        useStore.getState().updateQuery((state) => {
           const nextTags = Array.isArray(state.tags)
             ? state.tags.map((tag) => (tag.id === id ? { ...tag, name } : tag))
             : state.tags
@@ -109,7 +109,7 @@ export default function VideoTagManager({ open, onClose, tagModalApplyMode }) {
           typeof tag === 'object' ? tag?.name : tags.find((item) => item.id === id)?.name || ''
         await deleteTag(id)
         if (name) {
-          useStore.setState((state) => ({
+          useStore.getState().updateQuery((state) => ({
             selectedTags: state.selectedTags.filter((tagName) => tagName !== name),
           }))
         }

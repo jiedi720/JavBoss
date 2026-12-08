@@ -106,28 +106,28 @@ export default function GlobalSettings({ onToast, open, onClose }) {
           proxy_mode: mode,
           ...(mode === 'manual' ? { proxy_host: host, proxy_port: port } : {}),
         })
-        useStore.setState({ config: cfg })
+        useStore.getState().updateQuery({ config: cfg })
       }}
       allowLANAccess={configFlag(config?.allow_lan_access)}
       onSaveAllowLANAccess={async (enabled) => {
         const cfg = await updateConfig({ allow_lan_access: Boolean(enabled) })
-        useStore.setState({ config: cfg })
+        useStore.getState().updateQuery({ config: cfg })
       }}
       subtitleEnabled={configFlag(config?.subtitle_auto_download)}
       subtitleLanguage={config?.subtitle_language || 'zh-CN'}
       onSaveSubtitleSettings={async (payload) => {
         const cfg = await updateConfig(payload)
-        useStore.setState({ config: cfg })
+        useStore.getState().updateQuery({ config: cfg })
       }}
       defaultPlayer={defaultPlayer}
       onSaveDefaultPlayer={async (player) => {
         const cfg = await updateConfig({ default_player: normalizeDefaultPlayer(player) })
-        useStore.setState({ config: cfg })
+        useStore.getState().updateQuery({ config: cfg })
       }}
       initialViewMode={initialViewMode}
       onSaveInitialViewMode={async (mode) => {
         const cfg = await updateConfig({ initial_view_mode: normalizeInitialViewMode(mode) })
-        useStore.setState({ config: cfg })
+        useStore.getState().updateQuery({ config: cfg })
       }}
       playerWindowWidth={
         Number.parseInt(config?.player_window_width, 10) ||
@@ -170,23 +170,23 @@ export default function GlobalSettings({ onToast, open, onClose }) {
       }
       onSavePlayerBasicSettings={async (payload) => {
         const cfg = await updateConfig(payload)
-        useStore.setState({ config: cfg })
+        useStore.getState().updateQuery({ config: cfg })
       }}
       browserPlayerResumePlayback={configFlag(config?.browser_player_resume_playback, true)}
       browserPlayerShowHotkeyHint={configFlag(config?.browser_player_show_hotkey_hint, true)}
       onSaveBrowserPlayerSettings={async (payload) => {
         const cfg = await updateConfig(payload)
-        useStore.setState({ config: cfg })
+        useStore.getState().updateQuery({ config: cfg })
       }}
       playerHotkeys={config?.player_hotkeys}
       onSavePlayerHotkeys={async (hotkeys) => {
         const cfg = await updateConfig({ player_hotkeys: hotkeys })
-        useStore.setState({ config: cfg })
+        useStore.getState().updateQuery({ config: cfg })
       }}
       webHotkeys={config?.web_hotkeys}
       onSaveWebHotkeys={async (hotkeys) => {
         const cfg = await updateConfig({ web_hotkeys: hotkeys })
-        useStore.setState({ config: cfg })
+        useStore.getState().updateQuery({ config: cfg })
       }}
       onChangePassword={changePassword}
       onLogout={logout}

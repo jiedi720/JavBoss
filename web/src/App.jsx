@@ -8,7 +8,7 @@ import useListDisplay from '@/query/useListDisplay'
 import useWebHotkeys from '@/navigation/useWebHotkeys'
 import BackToTopButton from '@/shared/ui/BackToTopButton'
 import JavTagFilter from '@/features/jav/components/JavTagFilter'
-import { pinnedList } from '@/state/createPinnedFilterSlice'
+import { pinnedList } from '@/state/pinnedBridge'
 import useLibraryFilters from '@/navigation/useLibraryFilters'
 import useNotifications from '@/features/notifications/hooks/useNotifications'
 import useVideoTagEditor from '@/features/tags/hooks/useVideoTagEditor'
@@ -71,7 +71,24 @@ import JavTagManager from '@/features/tags/components/JavTagManager'
 import GlobalSettings from '@/features/settings/components/GlobalSettings'
 import Toast from '@/shared/ui/Toast'
 
+// 清空搜索时把 URL 里的 search 参数一并去掉，避免导航恢复时又把它写回状态。
+function stripSearchParam(navigate) {
+  try {
+    const url = new URL(window.location.href)
+    if (!url.searchParams.has('search')) return
+    url.searchParams.delete('search')
+    const next = `${url.pathname}${url.search}`
+    if (typeof navigate === 'function') navigate(next, { replace: true })
+    else window.history.replaceState(window.history.state, '', next)
+  } catch {
+    /* 忽略 */
+  }
+}
+
+import { useNavigate } from 'react-router-dom'
+
 export default function App() {
+  const navigate = useNavigate()
   useDescriptionBackfill()
   const {
     config,
@@ -924,9 +941,24 @@ export default function App() {
           !isJavMode ? handleVideoRandomClick : javTab === 'list' ? handleJavRandomClick : null
         }
         historyOpen={historyOpen}
-        onSearchInputChange={
-          historyOpen ? setHistoryQuery : statsOpen ? setStatsQuery : isJavMode ? setJavSearchInput : setSearchInput
-        }
+        onSearchInputChange={(value) => {
+          if (historyOpen) return setHistoryQuery(value)
+          if (statsOpen) return setStatsQuery(value)
+          // 清空输入框时必须同时清掉导航里的搜索字段，否则固定项会把旧条件一直带着。
+          if (useStore.getState().viewMode === 'jav') {
+            setJavSearchInput(value)
+            if (value === '') {
+              useStore.getState().setJavSearchTerm('')
+              stripSearchParam(navigate)
+            }
+            return
+          }
+          setSearchInput(value)
+          if (value === '') {
+            useStore.getState().updateQuery({ searchTerm: '' })
+            stripSearchParam(navigate)
+          }
+        }}
         onSubmitSearch={historyOpen || statsOpen ? () => {} : isJavMode ? submitJavSearch : submitSearch}
         searchHref={searchHref}
         searchInput={historyOpen ? historyQuery : statsOpen ? statsQuery : searchInput}

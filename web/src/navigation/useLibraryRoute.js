@@ -141,7 +141,7 @@ export default function useLibraryRoute({ setJavSearchInput, setSearchInput, con
           Number(jav.favoriteGroupId || 0) > 0 &&
           isActorListTab(current.javTab) &&
           Number(current.idolFavoriteGroupId || 0) === Number(jav.favoriteGroupId || 0)
-        useStore.setState({
+        useStore.getState().updateQuery({
           viewMode: 'jav',
           videoTempSort: '',
           javTab: jav.tab,
@@ -197,7 +197,7 @@ export default function useLibraryRoute({ setJavSearchInput, setSearchInput, con
       }
 
       const { video } = parsed
-      useStore.setState({
+      useStore.getState().updateQuery({
         viewMode: 'video',
         javTempSort: '',
         idolTempSort: '',
@@ -330,7 +330,7 @@ export default function useLibraryRoute({ setJavSearchInput, setSearchInput, con
   )
 
   const handleParsedUrlView = useCallback((parsedView) => {
-    useStore.setState({ viewMode: parsedView === 'jav' ? 'jav' : 'video' })
+    useStore.getState().updateQuery({ viewMode: parsedView === 'jav' ? 'jav' : 'video' })
   }, [])
 
   const {

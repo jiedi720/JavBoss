@@ -99,27 +99,27 @@ export function createFavoriteSlice({ set, get }) {
     setIdolFavoriteGroupId: (id) => {
       const parsed = Number(id)
       const next = Number.isFinite(parsed) && parsed > 0 ? parsed : null
-      set({ idolFavoriteGroupId: next, idolTempSort: '', idolPage: 1 })
+      get().updateQuery({ idolFavoriteGroupId: next, idolTempSort: '', idolPage: 1 })
     },
     setJavFavoriteGroupId: (id) => {
       const parsed = Number(id)
       const next = Number.isFinite(parsed) && parsed > 0 ? parsed : null
-      set({ javFavoriteGroupId: next, javPage: 1, javRandomMode: false, javRandomSeed: null })
+      get().updateQuery({ javFavoriteGroupId: next, javPage: 1, javRandomMode: false, javRandomSeed: null })
     },
     setStudioFavoriteGroupId: (id) => {
       const parsed = Number(id)
       const next = Number.isFinite(parsed) && parsed > 0 ? parsed : null
-      set({ studioFavoriteGroupId: next, studioPage: 1 })
+      get().updateQuery({ studioFavoriteGroupId: next, studioPage: 1 })
     },
     setSeriesFavoriteGroupId: (id) => {
       const parsed = Number(id)
       const next = Number.isFinite(parsed) && parsed > 0 ? parsed : null
-      set({ seriesFavoriteGroupId: next, seriesPage: 1 })
+      get().updateQuery({ seriesFavoriteGroupId: next, seriesPage: 1 })
     },
     setVideoFavoriteGroupId: (id) => {
       const parsed = Number(id)
       const next = Number.isFinite(parsed) && parsed > 0 ? parsed : null
-      set({
+      get().updateQuery({
         videoFavoriteGroupId: next,
         page: 1,
         videoTempSort: '',

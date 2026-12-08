@@ -548,7 +548,7 @@ export default function usePlayback({ showCenterToast, showToast }) {
             : current
         )
       }
-      useStore.setState((state) => ({
+      useStore.getState().updateQuery((state) => ({
         videos: Array.isArray(state.videos)
           ? state.videos.map((video) =>
               video?.id === targetID

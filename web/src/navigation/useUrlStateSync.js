@@ -20,6 +20,9 @@ import {
   HISTORY_INDEX_KEY,
 } from '@/navigation/historyState'
 import { parseUrlState, buildUrlFromState } from '@/utils/urlState'
+import { useStore } from '@/store'
+import { navigationRoute } from '@/navigation/queryState'
+import { useLayoutEffect } from 'react'
 
 const tabKey = (state) => (state.view === 'video' ? 'video' : state.jav.tab)
 
@@ -203,6 +206,15 @@ export default function useUrlStateSync({
     rememberTabPage,
     setBrowserNavigationFromIndex,
   ])
+
+  // 导航层是 URL 的唯一写入者：navigation 变了就直接把地址栏同步过去。
+  useLayoutEffect(() => {
+    return useStore.getState().attachNavigation((navigation, options = {}) => {
+      const nextUrl = buildUrlFromState(navigationRoute(navigation), location.pathname)
+      if (nextUrl === `${location.pathname}${location.search}`) return
+      navigate(nextUrl, { replace: options.history === 'replace' })
+    })
+  }, [location.pathname, location.search, navigate])
 
   useEffect(() => {
     if (!hydrated) return

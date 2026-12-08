@@ -37,7 +37,7 @@ export default function useVideoOperations({ showCenterToast, showToast }) {
       if (!filename || filename === currentName) return
       try {
         const updated = await renameVideoLocation(video.id, locationId, filename)
-        useStore.setState((state) => {
+        useStore.getState().updateQuery((state) => {
           const targetKey = videoSelectionKey(video)
           const nextVideos = Array.isArray(state.videos)
             ? state.videos.map((item) =>
@@ -112,7 +112,7 @@ export default function useVideoOperations({ showCenterToast, showToast }) {
             .trim()
             .toUpperCase()
         }
-        useStore.setState((state) => ({
+        useStore.getState().updateQuery((state) => ({
           videos: Array.isArray(state.videos)
             ? state.videos.map((item) =>
                 item?.id === video.id ? applyScrapeOverrideToVideo(item, override) : item
@@ -153,7 +153,7 @@ export default function useVideoOperations({ showCenterToast, showToast }) {
           .trim()
           .toUpperCase()
         const targetKey = videoSelectionKey(video)
-        useStore.setState((state) => ({
+        useStore.getState().updateQuery((state) => ({
           videos: Array.isArray(state.videos)
             ? state.videos.map((item) =>
                 videoSelectionKey(item) === targetKey && updated
@@ -189,7 +189,7 @@ export default function useVideoOperations({ showCenterToast, showToast }) {
           .trim()
           .toUpperCase()
         const targetKey = videoSelectionKey(video)
-        useStore.setState((state) => ({
+        useStore.getState().updateQuery((state) => ({
           videos: Array.isArray(state.videos)
             ? state.videos.map((item) =>
                 videoSelectionKey(item) === targetKey && updated

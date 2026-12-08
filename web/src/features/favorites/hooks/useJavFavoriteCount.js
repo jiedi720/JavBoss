@@ -13,7 +13,7 @@ export default function useJavFavoriteCount(type, item) {
     fetchJavFavoriteSelection(type, id)
       .then((groups) => {
         if (cancelled) return
-        useStore.setState((state) => {
+        useStore.getState().updateQuery((state) => {
           // A later mutation/save takes precedence over an older request.
           if (
             state.favoriteCountsRevision[type] !== revision ||

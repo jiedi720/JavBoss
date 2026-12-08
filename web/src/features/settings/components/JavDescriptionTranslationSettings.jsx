@@ -61,7 +61,7 @@ export default function JavDescriptionTranslationSettings() {
     setSaved(false)
     try {
       const cfg = await updateConfig(patch)
-      useStore.setState((state) => ({ config: { ...state.config, ...cfg } }))
+      useStore.getState().updateQuery((state) => ({ config: { ...state.config, ...cfg } }))
       setSaved(true)
       window.setTimeout(() => setSaved(false), 2500)
     } catch (err) {
@@ -151,7 +151,7 @@ export default function JavDescriptionTranslationSettings() {
     setError('')
     try {
       const cfg = await updateConfig({ jav_title_translation_profiles: { [id]: { name } } })
-      useStore.setState((state) => ({ config: { ...state.config, ...cfg } }))
+      useStore.getState().updateQuery((state) => ({ config: { ...state.config, ...cfg } }))
     } catch (err) {
       setError(getErrorMessage(err))
     } finally {

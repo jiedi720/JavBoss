@@ -38,7 +38,7 @@ export async function saveVideoSettings(draft, onWaterfallChange) {
 
   onWaterfallChange('video', waterfallDefault)
 
-  useStore.setState((state) => ({
+  useStore.getState().updateQuery((state) => ({
     pageSize: size,
     sortOrder: normalizedSort,
     videoHideJav: videoHideJavInput,
@@ -206,7 +206,7 @@ export async function saveJavSettings(draft, onWaterfallChange, tab) {
   Object.entries(waterfallDefaults).forEach(([key, enabled]) => {
     if (!tab || key === tab) onWaterfallChange(key, enabled)
   })
-  useStore.setState((state) => ({
+  useStore.getState().updateQuery((state) => ({
     ...updates,
     // A different tab may have finished saving while this request was in flight.
     config: tab
@@ -224,19 +224,19 @@ export async function saveTitleTranslationSettings(draft) {
     jav_title_translation_profiles: translationProfiles(draft),
     jav_title_translation_prompt: draft.prompt,
   })
-  useStore.setState({ config: cfg })
+  useStore.getState().updateQuery({ config: cfg })
 }
 
 export async function saveTitleTranslationEnabled(enabled, target = 'title', automatic = false) {
   const key = `jav_${target}_translation_${automatic ? 'auto_' : ''}enabled`
   const cfg = await updateConfig({ [key]: Boolean(enabled) })
   // Other switches may have saved while this response was in flight.
-  useStore.setState((state) => ({ config: { ...state.config, [key]: cfg[key] } }))
+  useStore.getState().updateQuery((state) => ({ config: { ...state.config, [key]: cfg[key] } }))
 }
 
 export async function saveExternalLinkSettings(value) {
   const config = await updateConfig({ jav_external_links: value })
-  useStore.setState((state) => ({
+  useStore.getState().updateQuery((state) => ({
     config: { ...state.config, jav_external_links: config.jav_external_links },
   }))
 }

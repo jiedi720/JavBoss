@@ -132,7 +132,7 @@ export default function useVideoSelection({
 
   const handleRemoveSelectedVideo = useCallback((key) => {
     if (!key) return
-    useStore.setState((state) => {
+    useStore.getState().updateQuery((state) => {
       const normalizedKey = String(key)
       const nextIds = new Set(state.selectedVideoIds || [])
       const nextMeta = { ...(state.selectedVideoMeta || {}) }
@@ -283,7 +283,7 @@ export default function useVideoSelection({
       if (selectionTagAction === 'remove') {
         await Promise.all(ids.map((tid) => removeTagFromVideos(tid, vidIds)))
         const removedIds = new Set(ids)
-        useStore.setState(({ videos }) => {
+        useStore.getState().updateQuery(({ videos }) => {
           const next = videos.map((v) => {
             if (!vidIds.includes(v.id)) return v
             const existing = Array.isArray(v.tags) ? v.tags : []
@@ -295,7 +295,7 @@ export default function useVideoSelection({
       } else {
         await Promise.all(ids.map((tid) => addTagToVideos(tid, vidIds)))
         const addedTags = tags.filter((t) => ids.includes(t.id))
-        useStore.setState(({ videos }) => {
+        useStore.getState().updateQuery(({ videos }) => {
           const next = videos.map((v) => {
             if (!vidIds.includes(v.id)) return v
             const existing = Array.isArray(v.tags) ? v.tags : []
@@ -388,7 +388,7 @@ export default function useVideoSelection({
       .filter(Boolean)
 
     if (entries.length === 0) return 0
-    useStore.setState((state) => {
+    useStore.getState().updateQuery((state) => {
       const nextIds = new Set(state.selectedVideoIds)
       const nextMeta = { ...state.selectedVideoMeta }
       entries.forEach(({ key, meta }) => {
@@ -456,7 +456,7 @@ export default function useVideoSelection({
 
   const removeVideosFromSelection = useCallback((items) => {
     const keys = items.map(videoSelectionKey).filter(Boolean)
-    useStore.setState((state) => {
+    useStore.getState().updateQuery((state) => {
       const selectedVideoIds = new Set(state.selectedVideoIds)
       const selectedVideoMeta = { ...state.selectedVideoMeta }
       for (const key of keys) {

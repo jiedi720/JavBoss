@@ -9,7 +9,7 @@ import {
 } from '@/constants/jav'
 import { SORT_SCOPES, clearSortPreference, writeSortPreference } from '@/utils/sortPreference'
 
-export function createCatalogSlice({ set, lists }) {
+export function createCatalogSlice({ set, get, lists }) {
   return {
     idolPage: 1,
     idolPageSize: JAV_PAGE_SIZE,
@@ -54,20 +54,20 @@ export function createCatalogSlice({ set, lists }) {
     seriesError: null,
     setIdolPageSize: (size) => {
       const next = Math.max(1, Math.floor(Number(size) || JAV_PAGE_SIZE))
-      set({ idolPageSize: next, idolPage: 1, studioPage: 1, seriesPage: 1 })
+      get().updateQuery({ idolPageSize: next, idolPage: 1, studioPage: 1, seriesPage: 1 })
     },
     setStudioPageSize: (size) => {
       const next = Math.max(1, Math.floor(Number(size) || JAV_STUDIO_PAGE_SIZE))
-      set({ studioPageSize: next, studioPage: 1 })
+      get().updateQuery({ studioPageSize: next, studioPage: 1 })
     },
     setSeriesPageSize: (size) => {
       const next = Math.max(1, Math.floor(Number(size) || JAV_SERIES_PAGE_SIZE))
-      set({ seriesPageSize: next, seriesPage: 1 })
+      get().updateQuery({ seriesPageSize: next, seriesPage: 1 })
     },
     setIdolSort: (sort) => {
       const normalized = normalizeIdolSort(sort)
       clearSortPreference(SORT_SCOPES.idol)
-      set({ idolSort: normalized, idolTempSort: '', idolPage: 1 })
+      get().updateQuery({ idolSort: normalized, idolTempSort: '', idolPage: 1 })
     },
     setIdolTempSort: (sort, gender) => {
       const normalized = normalizeIdolSort(sort, '')
@@ -75,15 +75,15 @@ export function createCatalogSlice({ set, lists }) {
         // Male and female lists offer different orders, so each keeps its own.
         writeSortPreference(gender === 'male' ? SORT_SCOPES.idolMale : SORT_SCOPES.idol, normalized)
       }
-      set({ idolTempSort: normalized })
+      get().updateQuery({ idolTempSort: normalized })
     },
     setIdolProfileFilters: (value) => {
-      set({ idolProfileFilters: normalizeIdolProfileFilters(value), idolPage: 1 })
+      get().updateQuery({ idolProfileFilters: normalizeIdolProfileFilters(value), idolPage: 1 })
     },
-    setIdolPage: (p) => set({ idolPage: p }),
+    setIdolPage: (p) => get().updateQuery({ idolPage: p }),
     setStudioSort: (sort) => {
       clearSortPreference(SORT_SCOPES.studio)
-      set({ studioSort: normalizeStudioSort(sort), studioTempSort: '', studioPage: 1 })
+      get().updateQuery({ studioSort: normalizeStudioSort(sort), studioTempSort: '', studioPage: 1 })
     },
     setStudioTempSort: (sort) => {
       const normalized = normalizeStudioSort(sort, '')
@@ -92,15 +92,15 @@ export function createCatalogSlice({ set, lists }) {
     },
     setSeriesSort: (sort) => {
       clearSortPreference(SORT_SCOPES.series)
-      set({ seriesSort: normalizeSeriesSort(sort), seriesTempSort: '', seriesPage: 1 })
+      get().updateQuery({ seriesSort: normalizeSeriesSort(sort), seriesTempSort: '', seriesPage: 1 })
     },
     setSeriesTempSort: (sort) => {
       const normalized = normalizeSeriesSort(sort, '')
       if (normalized) writeSortPreference(SORT_SCOPES.series, normalized)
       set({ seriesTempSort: normalized })
     },
-    setStudioPage: (p) => set({ studioPage: p }),
-    setSeriesPage: (p) => set({ seriesPage: p }),
+    setStudioPage: (p) => get().updateQuery({ studioPage: p }),
+    setSeriesPage: (p) => get().updateQuery({ seriesPage: p }),
     loadJavIdols: lists.idol.load,
     loadMoreJavIdols: lists.idol.loadMore,
     loadJavStudios: lists.studio.load,

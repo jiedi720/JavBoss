@@ -241,7 +241,7 @@ export default function useFavoriteGroups({
       setJavSearchInput('')
       setSearchInput?.('')
       if (type === 'video') {
-        useStore.setState({
+        useStore.getState().updateQuery({
           searchTerm: '',
           selectedTags: [],
           videoDirectoryId: null,
@@ -252,7 +252,7 @@ export default function useFavoriteGroups({
           page: 1,
         })
       } else {
-        useStore.setState({
+        useStore.getState().updateQuery({
           javSearchTerm: '',
           javIdolIds: [],
           javTags: [],
@@ -301,7 +301,7 @@ export default function useFavoriteGroups({
         ? entityType
         : 'idol'
       const group = await createJavFavoriteGroup(type, name)
-      useStore.setState((state) => {
+      useStore.getState().updateQuery((state) => {
         const current = Array.isArray(state.favoriteGroupsByType?.[type])
           ? state.favoriteGroupsByType[type]
           : []
@@ -366,7 +366,7 @@ export default function useFavoriteGroups({
     async (groupId, name) => {
       const type = favoriteManageEntityType || 'idol'
       await renameJavFavoriteGroup(type, groupId, name)
-      useStore.setState((state) => ({
+      useStore.getState().updateQuery((state) => ({
         favoriteGroupsByType: {
           ...(state.favoriteGroupsByType || {}),
           [type]: (state.favoriteGroupsByType?.[type] || []).map((group) =>

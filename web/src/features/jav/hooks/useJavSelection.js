@@ -179,7 +179,7 @@ export default function useJavSelection({
             if (tags.some((current) => Number(current.id) === Number(tag.id))) return item
             return { ...item, tags: [...tags, tag] }
           }
-          useStore.setState((state) => ({ javItems: state.javItems.map(updateItem) }))
+          useStore.getState().updateQuery((state) => ({ javItems: state.javItems.map(updateItem) }))
           setSelection(
             (current) => new Map(Array.from(current, ([id, item]) => [id, updateItem(item)]))
           )
@@ -205,7 +205,7 @@ export default function useJavSelection({
         const counts = new Map(
           (result.items || []).map((item) => [Number(item.id), item.favorite_count])
         )
-        useStore.setState((state) => ({
+        useStore.getState().updateQuery((state) => ({
           javItems: state.javItems.map((item) =>
             counts.has(Number(item.id))
               ? { ...item, favorite_count: counts.get(Number(item.id)) }

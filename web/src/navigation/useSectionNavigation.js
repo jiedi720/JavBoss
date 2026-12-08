@@ -56,11 +56,11 @@ export default function useSectionNavigation({
       else if (javTab === 'studio') updates.studioFavoriteGroupId = null
       else if (javTab === 'series') updates.seriesFavoriteGroupId = null
       else updates.javFavoriteGroupId = null
-      useStore.setState(updates)
+      useStore.getState().updateQuery(updates)
       setJavSearchInput('')
       forceReloadJavByTab(javTab)
     } else {
-      useStore.setState({
+      useStore.getState().updateQuery({
         viewMode: 'video',
         videoTempSort: '',
         randomMode: false,
@@ -99,7 +99,7 @@ export default function useSectionNavigation({
       idolFavoriteGroupId: before.idolFavoriteGroupId,
       idolProfileFilters: before.idolProfileFilters,
     })
-    useStore.setState({
+    useStore.getState().updateQuery({
       viewMode: 'jav',
       videoTempSort: '',
       javTab: 'list',
@@ -144,7 +144,7 @@ export default function useSectionNavigation({
     if (!Number.isFinite(id) || id <= 0) return
     saveScrollBeforeUrlStateChange()
     clearIdolJumpOrigin()
-    useStore.setState({
+    useStore.getState().updateQuery({
       viewMode: 'jav',
       videoTempSort: '',
       javTab: 'list',
@@ -177,7 +177,7 @@ export default function useSectionNavigation({
     if (!Number.isFinite(id) || id <= 0) return
     saveScrollBeforeUrlStateChange()
     clearIdolJumpOrigin()
-    useStore.setState({
+    useStore.getState().updateQuery({
       viewMode: 'jav',
       videoTempSort: '',
       javTab: 'list',
@@ -215,7 +215,7 @@ export default function useSectionNavigation({
     const studioId = shouldIncludeStudio ? Number(prefixItem?.studio_id) : null
     const hasStudio = Number.isFinite(studioId) && studioId > 0
     saveScrollBeforeUrlStateChange()
-    useStore.setState({
+    useStore.getState().updateQuery({
       viewMode: 'jav',
       videoTempSort: '',
       javTab: 'list',

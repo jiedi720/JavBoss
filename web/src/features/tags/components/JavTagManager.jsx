@@ -125,7 +125,7 @@ export default function JavTagManager({ open, onClose, displayJavTagOptions, app
       }}
       onRenameTag={async (id, name) => {
         await renameJavTag(id, name)
-        useStore.setState((state) => {
+        useStore.getState().updateQuery((state) => {
           const options = Array.isArray(state.javTagOptions) ? state.javTagOptions : []
           const items = Array.isArray(state.javItems) ? state.javItems : []
           const nextOptions = options.map((tag) => (tag.id === id ? { ...tag, name } : tag))
@@ -142,7 +142,7 @@ export default function JavTagManager({ open, onClose, displayJavTagOptions, app
         const id = typeof tag === 'object' ? tag?.id : tag
         if (!id) return
         await deleteJavTag(id)
-        useStore.setState((state) => {
+        useStore.getState().updateQuery((state) => {
           const nextOptions = Array.isArray(state.javTagOptions)
             ? state.javTagOptions.filter((item) => item.id !== id)
             : state.javTagOptions
