@@ -6,14 +6,17 @@ import { createFavoriteSlice } from '@/state/createFavoriteSlice'
 import { createCatalogSlice } from '@/state/createCatalogSlice'
 import { createConfigSlice } from '@/state/createConfigSlice'
 import { createTagSlice } from '@/state/createTagSlice'
-import { createPinnedFilterSlice } from '@/state/createPinnedFilterSlice'
 import { createDirectorySlice } from '@/state/createDirectorySlice'
 import { create } from 'zustand'
+import { persist, createJSONStorage } from 'zustand/middleware'
+import { withNavigation } from '@/navigation/createNavigationState'
+import { normalizePinnedFilters } from '@/state/pinnedFilters'
 import { createWatchedTimeSlice } from '@/state/createWatchedTimeSlice'
+import { createPinnedFilterBridge } from '@/state/pinnedBridge'
 
 export { videoSelectionKey } from '@/state/model'
 
-export function createAppState(set, get) {
+function createBaseAppState(set, get) {
   const lists = createListResources({ set, get })
   const invalidateDirectoryScopedRequests = () => {
     Object.values(lists).forEach((list) => list.invalidate())
@@ -29,8 +32,27 @@ export function createAppState(set, get) {
     ...createCatalogSlice({ set, lists }),
     ...createConfigSlice({ get, set }),
     ...createTagSlice({ get, set }),
-    ...createPinnedFilterSlice({ set, get }),
+    ...createPinnedFilterBridge({ set, get }),
     ...createDirectorySlice({ set, get, invalidateDirectoryScopedRequests }),
   }
 }
-export const useStore = create(createAppState)
+export const createAppState = withNavigation(createBaseAppState)
+export const useStore = create(
+  typeof window === 'undefined'
+    ? createAppState
+    : persist(createAppState, {
+        name: 'javboss-filter-pins',
+        storage: createJSONStorage(() => sessionStorage),
+        merge: (saved, current) => ({
+          ...current,
+          navigation: { ...current.navigation, pins: normalizePinnedFilters(saved?.pinnedFilters) },
+          tagFilterMutations: saved?.tagFilterMutations || [],
+          deletedFavoriteGroups: saved?.deletedFavoriteGroups || {},
+        }),
+        partialize: (state) => ({
+          pinnedFilters: state.navigation?.pins,
+          tagFilterMutations: state.tagFilterMutations,
+          deletedFavoriteGroups: state.deletedFavoriteGroups,
+        }),
+      })
+)

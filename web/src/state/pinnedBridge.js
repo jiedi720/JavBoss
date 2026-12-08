@@ -1,15 +1,21 @@
-// 固定筛选（pins）适配层。
-// 真正的状态由导航层的 pinnedFilters 查询字段承载（形状：{ scope: { key: {field: value} } }），
-// 这里只负责把 UI 用的 { field, value, label } 描述翻译成上游的 pin key，并保留展示用的 label。
+// 固定筛选的 UI 适配层：把界面用的 { field, value, label } 翻译成上游 pin key，
+// 真正的状态是导航层的 pinnedFilters 查询字段（{ scope: { key: {field: value} } }）。
 
 const LABEL_KEY = 'jb_pin_labels_v1'
 const SCOPES = { video: 'video', jav: 'jav-list' }
 
+const KEY_BY_FIELD = {
+  javSearchTerm: 'jav-search',
+  javPrefix: 'jav-prefix',
+  javMovieType: 'jav-movie-type',
+  javActorCounts: 'jav-actor-counts',
+  javSoloOnly: 'jav-solo',
+  favoriteGroupId: 'favorite-group',
+}
+
 function readLabels() {
   try {
-    const raw = window.localStorage.getItem(LABEL_KEY)
-    const parsed = raw ? JSON.parse(raw) : {}
-    return parsed && typeof parsed === 'object' ? parsed : {}
+    return JSON.parse(window.localStorage.getItem(LABEL_KEY) || '{}') || {}
   } catch {
     return {}
   }
@@ -39,10 +45,8 @@ export function pinKeyFor(scope, pin) {
     case 'series':
     case 'javSeriesId':
       return 'jav-series'
-    case 'favoriteGroupId':
-      return 'favorite-group'
     default:
-      return null
+      return KEY_BY_FIELD[pin.field] || null
   }
 }
 
@@ -51,10 +55,8 @@ export function createPinnedFilterBridge({ set, get }) {
     const load = scope === 'jav' ? get().loadJavs : get().loadVideos
     if (typeof load === 'function') load({ force: true })
   }
-
   return {
     pinLabels: {},
-
     togglePinnedFilter: (scope, pin) => {
       const key = pinKeyFor(scope, pin)
       if (!key || typeof get().toggleFilterPin !== 'function') return
@@ -66,15 +68,12 @@ export function createPinnedFilterBridge({ set, get }) {
       get().toggleFilterPin(key)
       refreshList(scope)
     },
-
     clearPinnedFilters: (scope) => {
       const navScope = SCOPES[scope]
-      if (!navScope) return
+      if (!navScope || typeof get().updateQuery !== 'function') return
       const pins = get().pinnedFilters || {}
-      if (typeof get().updateQuery === 'function') {
-        get().updateQuery({ pinnedFilters: { ...pins, [navScope]: {} } })
-        refreshList(scope)
-      }
+      get().updateQuery({ pinnedFilters: { ...pins, [navScope]: {} } })
+      refreshList(scope)
     },
   }
 }
@@ -84,7 +83,7 @@ export function pinnedList(state, scope) {
   const labels = state?.pinLabels || readLabels()
   return Object.entries(pins).map(([key, values]) => {
     const field = Object.keys(values || {})[0] || ''
-    const value = field ? values[field] : ''
-    return { key, field, value: Array.isArray(value) ? value[0] : value, label: labels[key] || '' }
+    const raw = field ? values[field] : ''
+    return { key, field, value: Array.isArray(raw) ? raw[0] : raw, label: labels[key] || '' }
   })
 }
