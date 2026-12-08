@@ -659,8 +659,14 @@ export default function App() {
         onBrowserForward={handleBrowserForward}
         onOpenDownload={() => setDownloadOpen(true)}
         onOpenGlobalSearch={() => setGlobalSearchOpen(true)}
-        onOpenHistory={() => setHistoryOpen(true)}
-        onOpenStats={() => setStatsOpen(true)}
+        onOpenHistory={() => {
+          setStatsOpen(false)
+          setHistoryOpen(true)
+        }}
+        onOpenStats={() => {
+          setHistoryOpen(false)
+          setStatsOpen(true)
+        }}
         onOpenGlobalSettings={() => setGlobalSettingsOpen(true)}
         onOpenDisplaySettings={openDisplaySettings}
         onOpenJavTagModal={handleOpenJavTagModal}

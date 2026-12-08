@@ -160,9 +160,10 @@ export default function GlobalSearchModal({
           type="button"
           onClick={onClose}
           aria-label={zh('关闭', 'Close')}
+          title={zh('关闭（也可以按 Esc）', 'Close (or press Esc)')}
           className="rounded px-2 py-1 text-xs text-slate-400 hover:bg-slate-100 dark:text-ui-faint dark:hover:bg-ui-hover"
         >
-          Esc
+          {zh('关闭', 'Close')}
         </button>
       </div>
 
