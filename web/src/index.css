@@ -557,6 +557,8 @@ body.has-page-scroll .sticky-pagination {
 }
 
 .filter-chip {
+  /* 上游 theme-action-blue，仅作用于筛选胶囊，不改全局主题 */
+  --theme-accent: rgb(59 130 246);
   display: inline-flex;
   height: 28px;
   max-width: 13rem;
@@ -1635,11 +1637,4 @@ html.jb-cover-blur [data-jb-cover] {
 }
 
 /* 固定筛选：chip 上的图钉与固定态 */
-.filter-chip.filter-chip--pinned {
-  /* 与上游实际观感一致：固定后边框不变，只多一个图钉图标 */
-  border-color: var(--theme-filter-chip-border, #dbeafe);
-}
 
-.filter-chip.filter-chip--pinned .MuiSvgIcon-root {
-  color: #1d4ed8;
-}
