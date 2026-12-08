@@ -1,14 +1,11 @@
-import { isActorListTab } from '@/utils/actorTabs'
 import { useShallow } from 'zustand/react/shallow'
 import { useStore, videoSelectionKey } from '@/store'
+import { pinnedList } from '@/state/pinnedBridge'
 import { useState, useEffect, useCallback } from 'react'
 import useApplicationData from '@/query/useApplicationData'
 import useLibraryRoute from '@/navigation/useLibraryRoute'
 import useListDisplay from '@/query/useListDisplay'
 import useWebHotkeys from '@/navigation/useWebHotkeys'
-import BackToTopButton from '@/shared/ui/BackToTopButton'
-import JavTagFilter from '@/features/jav/components/JavTagFilter'
-import { pinnedList } from '@/state/pinnedBridge'
 import useLibraryFilters from '@/navigation/useLibraryFilters'
 import useNotifications from '@/features/notifications/hooks/useNotifications'
 import useVideoTagEditor from '@/features/tags/hooks/useVideoTagEditor'
@@ -21,14 +18,18 @@ import useSectionNavigation from '@/navigation/useSectionNavigation'
 import useDocumentTitle from '@/shared/hooks/useDocumentTitle'
 import { buildLibraryPageTitle, formatPageTitle } from '@/navigation/pageTitle'
 import useJavSelection from '@/features/jav/hooks/useJavSelection'
-import useDescriptionBackfill from '@/features/jav/hooks/useDescriptionBackfill'
-import JavVideoDuplicatesModal from '@/features/jav/components/JavVideoDuplicatesModal'
 import SideTabs from '@/app/layout/SideTabs'
-import GlobalSearchModal from '@/app/layout/GlobalSearchModal'
-import JavStatsPage from '@/features/jav/components/JavStatsPage'
-import JavHistoryView from '@/features/jav/components/JavHistoryView'
-import { JavVideoManagerModal } from '@/features/jav/components/JavVideoManagerModal'
 import TopBar from '@/app/layout/TopBar'
+import JavVideoDuplicatesModal from '@/features/jav/components/JavVideoDuplicatesModal'
+import BackToTopButton from '@/shared/ui/BackToTopButton'
+import JavTagFilter from '@/features/jav/components/JavTagFilter'
+import {
+  readFilterPresets,
+  upsertFilterPreset,
+  removeFilterPreset,
+  fetchServerPresets,
+  pushServerPresets,
+} from '@/features/jav/filterPresets'
 import {
   createDefaultIdolProfileFilters,
   normalizeIdolProfileFilters,
@@ -36,20 +37,13 @@ import {
 } from '@/constants/jav'
 import { StudioDetailNavigationContext } from '@/navigation/studioDetailNavigation'
 import { JavDetailNavigationContext } from '@/navigation/javDetailNavigation'
-import { IdolDetailNavigationContext } from '@/navigation/idolDetailNavigation'
 import JavRoute from '@/routes/JavRoute'
 import VideoRoute from '@/routes/VideoRoute'
 import JavDetailRoute from '@/features/jav/components/JavDetailRoute'
 import JavStudioDetailModal from '@/features/jav/components/JavStudioDetailModal'
 import DownloadView from '@/features/downloads/components/DownloadView'
 import JavQueryEditorModal from '@/features/jav/components/JavQueryEditorModal'
-import {
-  readFilterPresets,
-  upsertFilterPreset,
-  removeFilterPreset,
-} from '@/features/jav/filterPresets'
 import { configFlag } from '@/utils/config'
-import { getErrorMessage } from '@/utils/errors'
 import VideoScreenshotsModal from '@/features/video/components/VideoScreenshotsModal'
 import PlayerModal from '@/features/playback/components/PlayerModal'
 import VideoScrapeSettingsModal from '@/features/video/components/VideoScrapeSettingsModal'
@@ -65,31 +59,14 @@ import JavSelectionTagsModal from '@/features/tags/components/JavSelectionTagsMo
 import SelectionOpsModal from '@/features/video/components/SelectionOpsModal'
 import SelectionTagsModal from '@/features/tags/components/SelectionTagsModal'
 import SelectionJavTagsModal from '@/features/tags/components/SelectionJavTagsModal'
-import { createJavTag, fetchJavItem } from '@/features/jav/api'
+import { createJavTag } from '@/features/jav/api'
 import TagPickerModal from '@/features/tags/components/TagPickerModal'
+import VideoTagManager from '@/features/tags/components/VideoTagManager'
 import JavTagManager from '@/features/tags/components/JavTagManager'
 import GlobalSettings from '@/features/settings/components/GlobalSettings'
 import Toast from '@/shared/ui/Toast'
 
-// 清空搜索时把 URL 里的 search 参数一并去掉，避免导航恢复时又把它写回状态。
-function stripSearchParam(navigate) {
-  try {
-    const url = new URL(window.location.href)
-    if (!url.searchParams.has('search')) return
-    url.searchParams.delete('search')
-    const next = `${url.pathname}${url.search}`
-    if (typeof navigate === 'function') navigate(next, { replace: true })
-    else window.history.replaceState(window.history.state, '', next)
-  } catch {
-    /* 忽略 */
-  }
-}
-
-import { useNavigate } from 'react-router-dom'
-
 export default function App() {
-  const navigate = useNavigate()
-  useDescriptionBackfill()
   const {
     config,
     selectionPageAvailable,
@@ -111,26 +88,15 @@ export default function App() {
     javSeriesName,
     javPrefix,
     javSoloOnly,
-    javWatched,
     javActorCounts,
     javMovieType,
     javFavoriteRatingEnabled,
     javFavoriteRatingMin,
     javFavoriteRatingMax,
-    videoFavoriteRatingEnabled,
-    videoFavoriteRatingMin,
-    videoFavoriteRatingMax,
     javFavoriteGroupId,
     javItems,
     loadJavTags,
     idolProfileFilters,
-    idolRetired: javIdolRetired,
-    idolFavorite: javIdolFavorite,
-    javFavoriteOnly: javFavoriteOnlyState,
-    javFavoriteActress: javFavoriteActressState,
-    javWorkAgeEnabled: javWorkAgeEnabledState,
-    javWorkAgeMin: javWorkAgeMinState,
-    javWorkAgeMax: javWorkAgeMaxState,
     favoriteGroupsByType,
     favoriteGroupsLoadingByType,
     favoriteGroupsErrorByType,
@@ -169,26 +135,15 @@ export default function App() {
       javSeriesName: s.javSeriesName,
       javPrefix: s.javPrefix,
       javSoloOnly: s.javSoloOnly,
-      javWatched: s.javWatched,
       javActorCounts: s.javActorCounts,
       javMovieType: s.javMovieType,
       javFavoriteRatingEnabled: s.javFavoriteRatingEnabled,
       javFavoriteRatingMin: s.javFavoriteRatingMin,
       javFavoriteRatingMax: s.javFavoriteRatingMax,
-      videoFavoriteRatingEnabled: s.videoFavoriteRatingEnabled,
-      videoFavoriteRatingMin: s.videoFavoriteRatingMin,
-      videoFavoriteRatingMax: s.videoFavoriteRatingMax,
       javFavoriteGroupId: s.javFavoriteGroupId,
       javItems: s.javItems,
       loadJavTags: s.loadJavTags,
       idolProfileFilters: s.idolProfileFilters,
-      idolRetired: s.idolRetired || '',
-      idolFavorite: Boolean(s.idolFavorite),
-      javFavoriteOnly: Boolean(s.javFavoriteOnly),
-      javFavoriteActress: Boolean(s.javFavoriteActress),
-      javWorkAgeEnabled: Boolean(s.javWorkAgeEnabled),
-      javWorkAgeMin: s.javWorkAgeMin,
-      javWorkAgeMax: s.javWorkAgeMax,
       favoriteGroupsByType: s.favoriteGroupsByType,
       favoriteGroupsLoadingByType: s.favoriteGroupsLoadingByType,
       favoriteGroupsErrorByType: s.favoriteGroupsErrorByType,
@@ -197,75 +152,81 @@ export default function App() {
   )
 
   const [tagModalOpen, setTagModalOpen] = useState(false)
+  const [tagModalApplyMode, setTagModalApplyMode] = useState('replace')
 
   const [displaySettingsTab, setDisplaySettingsTab] = useState(null)
   const [globalSettingsOpen, setGlobalSettingsOpen] = useState(false)
   const [downloadOpen, setDownloadOpen] = useState(false)
-  const [videoDuplicatesOpen, setVideoDuplicatesOpen] = useState(false)
-  const [historyOpen, setHistoryOpen] = useState(false)
-  const [globalSearchOpen, setGlobalSearchOpen] = useState(false)
-  // 历史页 / 统计页各自的搜索词（顶部搜索框在这两页只搜本页内容）
-  const [historyQuery, setHistoryQuery] = useState('')
-  const [statsQuery, setStatsQuery] = useState('')
-  const [statsOpen, setStatsOpen] = useState(() => {
-    try {
-      return window.localStorage.getItem('javboss.statsOpen') === '1'
-    } catch {
-      return false
-    }
-  })
-  // Remember the stats view only when the user switches in or out of it, so a
-  // reload lands back on the same page instead of always the JAV list.
-  const rememberStatsOpen = (open) => {
-    setStatsOpen(open)
-    try {
-      window.localStorage.setItem('javboss.statsOpen', open ? '1' : '0')
-    } catch {
-      // Private mode: the flag simply is not remembered.
-    }
-  }
   const [javTagModalOpen, setJavTagModalOpen] = useState(false)
 
   const [javQueryEditorOpen, setJavQueryEditorOpen] = useState(false)
-  // 固定筛选：只影响请求参数，不动筛选状态
-  const pinnedJavFilters = useStore(useShallow((state) => pinnedList(state, 'jav')))
-  const togglePinnedFilter = useStore((state) => state.togglePinnedFilter)
-  const pinnedJavItems = pinnedJavFilters.map((pin) => ({
-    key: `pin-${pin.field}-${pin.value}`,
-    field: pin.field,
-    value: pin.value,
-    label: pin.label || `${pin.field}: ${pin.value}`,
-    onRemove: () => togglePinnedFilter('jav', pin),
-  }))
-  const [javFilterPresets, setJavFilterPresets] = useState(() => readFilterPresets())
-  // 悬浮卡里的「视频管理」：在 App 层弹管理弹层，播放历史/统计页也能用
-  const [hoverVideoManagerItem, setHoverVideoManagerItem] = useState(null)
-  // 删除视频后 store 里的 javItems 已经同步，弹层里这份是打开时的快照，重新拉一次
-  useEffect(() => {
-    const id = Number(hoverVideoManagerItem?.id)
-    if (!id) return undefined
-    let cancelled = false
-    const unsubscribe = useStore.subscribe((state, prev) => {
-      if (state.javContentVersion === prev.javContentVersion) return
-      fetchJavItem(id)
-        .then((fresh) => {
-          if (!cancelled) setHoverVideoManagerItem(fresh)
-        })
-        .catch(() => {})
-    })
-    return () => {
-      cancelled = true
-      unsubscribe()
-    }
-  }, [hoverVideoManagerItem?.id])
 
   const [searchInput, setSearchInput] = useState('')
   const [javSearchInput, setJavSearchInput] = useState('')
+  const [videoDuplicatesOpen, setVideoDuplicatesOpen] = useState(false)
+  const [javFilterPresets, setJavFilterPresets] = useState(() => readFilterPresets())
+  const pinnedJavItems = useStore(useShallow((state) => pinnedList(state, 'jav')))
+
+  // 预设以后端为准：服务端有就用服务端的；服务端为空则把本地已有的推上去（一次性迁移）。
+  useEffect(() => {
+    let cancelled = false
+    fetchServerPresets().then((list) => {
+      if (cancelled || list === null) return
+      if (list.length > 0) setJavFilterPresets(list)
+      else if (javFilterPresets.length > 0) pushServerPresets(javFilterPresets)
+    })
+    return () => {
+      cancelled = true
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+  const togglePinnedFilter = useStore((state) => state.togglePinnedFilter)
+
+  const buildJavFilterPresetQuery = useCallback(() => {
+    const s = useStore.getState()
+    return {
+      search: s.javSearchTerm,
+      prefix: s.javPrefix,
+      idolIds: s.javIdolIds,
+      tagIds: s.javTags,
+      studio: s.javStudioId == null ? null : { id: s.javStudioId, name: s.javStudioName || '' },
+      series: s.javSeriesId ? { id: s.javSeriesId, name: s.javSeriesName || '' } : null,
+      soloOnly: s.javSoloOnly,
+      watched: s.javWatched,
+      favoriteRatingEnabled: s.javFavoriteRatingEnabled,
+      favoriteRatingMin: s.javFavoriteRatingMin,
+      favoriteRatingMax: s.javFavoriteRatingMax,
+      favoriteOnly: Boolean(s.javFavoriteOnly),
+      favoriteActress: Boolean(s.javFavoriteActress),
+      favoriteGroupId: Number(s.javFavoriteGroupId) > 0 ? Number(s.javFavoriteGroupId) : null,
+    }
+  }, [])
+
+  const handleSaveJavFilterPreset = useCallback(
+    (name, query) => {
+      setJavFilterPresets((current) => {
+        const next = upsertFilterPreset(current, name, query || buildJavFilterPresetQuery())
+        pushServerPresets(next)
+        return next
+      })
+    },
+    [buildJavFilterPresetQuery]
+  )
+
+  const handleDeleteJavFilterPreset = useCallback((id) => {
+    setJavFilterPresets((current) => {
+      const next = removeFilterPreset(current, id)
+      pushServerPresets(next)
+      return next
+    })
+  }, [])
 
   const { configLoaded, directoryStateKey } = useApplicationData()
 
   const {
     hydrated,
+    migration,
+    retryMigration,
     javDetailId,
     javDetailItem,
     javDetailState,
@@ -292,7 +253,7 @@ export default function App() {
     switchLibraryTab,
     buildVideoUrl,
     buildJavUrl,
-  } = useLibraryRoute({ setJavSearchInput, setSearchInput, configLoaded })
+  } = useLibraryRoute({ configLoaded })
   const { waterfallModes, forceReloadVideos, forceReloadJavByTab, setWaterfallMode } =
     useListDisplay({ configLoaded, hydrated })
 
@@ -308,6 +269,7 @@ export default function App() {
   const {
     handleVideoTagClick,
     applyJavTagFilter,
+    handleApplyJavTags,
     displayJavTagOptions,
     javIdolFilterOptions,
     searchHref,
@@ -317,10 +279,6 @@ export default function App() {
     handleFavoriteRatingEnabledChange,
     handleFavoriteRatingRangeChange,
     handleIdolProfileFilterChange,
-    handleIdolRetiredChange,
-    handleIdolFavoriteChange,
-    handleJavFavoriteChange,
-    handleJavFavoriteActressChange,
     activeFilterItems,
     handleClearActiveFilters,
     submitSearch,
@@ -338,69 +296,6 @@ export default function App() {
     javSearchInput,
     setJavQueryEditorOpen,
   })
-
-  const buildJavFilterPresetQuery = useCallback(
-    () => ({
-      search: javSearchTerm,
-      prefix: javPrefix,
-      idolIds: javIdolIds,
-      tagIds: javTags,
-      studio:
-        javStudioId === null || javStudioId === undefined
-          ? null
-          : { id: javStudioId, name: javStudioName },
-      series: javSeriesId ? { id: javSeriesId, name: javSeriesName } : null,
-      soloOnly: javSoloOnly,
-      watched: javWatched,
-      favoriteRatingEnabled: javFavoriteRatingEnabled,
-      favoriteRatingMin: javFavoriteRatingMin,
-      favoriteRatingMax: javFavoriteRatingMax,
-      favoriteOnly: Boolean(javFavoriteOnlyState),
-      favoriteActress: Boolean(javFavoriteActressState),
-      favoriteGroupId: Number(javFavoriteGroupId) > 0 ? Number(javFavoriteGroupId) : null,
-    }),
-    [
-      javFavoriteOnlyState,
-      javFavoriteActressState,
-      javFavoriteGroupId,
-      javFavoriteRatingEnabled,
-      javFavoriteRatingMax,
-      javFavoriteRatingMin,
-      javIdolIds,
-      javPrefix,
-      javSearchTerm,
-      javSeriesId,
-      javSeriesName,
-      javSoloOnly,
-      javStudioId,
-      javStudioName,
-      javTags,
-      javWatched,
-    ]
-  )
-
-  const handleSaveJavFilterPreset = useCallback(
-    (name, query) => {
-      setJavFilterPresets((current) =>
-        upsertFilterPreset(current, name, query || buildJavFilterPresetQuery())
-      )
-    },
-    [buildJavFilterPresetQuery]
-  )
-
-  const handleDeleteJavFilterPreset = useCallback((id) => {
-    setJavFilterPresets((current) => removeFilterPreset(current, id))
-  }, [])
-
-  const handleApplyJavFilterPreset = useCallback(
-    (preset) => {
-      if (!preset?.query) return
-      // Reuse the query-editor apply path so presets and manual edits end up in
-      // exactly the same store/URL state.
-      handleApplyJavQuery(preset.query)
-    },
-    [handleApplyJavQuery]
-  )
 
   const {
     toastMessage,
@@ -537,8 +432,10 @@ export default function App() {
   }, [])
 
   const handleOpenTagModal = useCallback(() => {
+    loadTags()
+    setTagModalApplyMode('replace')
     setTagModalOpen(true)
-  }, [])
+  }, [loadTags])
 
   const {
     idolFavoriteModalOpen,
@@ -572,12 +469,7 @@ export default function App() {
     activeFavoriteGroupsLoading,
     activeFavoriteGroupsError,
     activeSelectedFavoriteGroupId,
-  } = useFavoriteGroups({
-    isJavMode,
-    saveScrollBeforeUrlStateChange,
-    setJavSearchInput,
-    setSearchInput,
-  })
+  } = useFavoriteGroups({ isJavMode, saveScrollBeforeUrlStateChange, setJavSearchInput })
 
   useDocumentTitle(
     buildLibraryPageTitle({
@@ -632,26 +524,6 @@ export default function App() {
     switchLibraryTab,
   })
 
-  // 检查重复视频弹窗里的「重复」按钮：等同于点自定义标签「重复」
-  const handleShowDuplicateTag = useCallback(() => {
-    const tag = (displayJavTagOptions || []).find(
-      (item) => String(item?.name || '').trim() === '重复'
-    )
-    setVideoDuplicatesOpen(false)
-    if (tag) {
-      handleJavTagClick(tag)
-      return
-    }
-    loadJavTags()
-      .then(() => {
-        const next = (useStore.getState().javTagOptions || []).find(
-          (item) => String(item?.name || '').trim() === '重复'
-        )
-        if (next) handleJavTagClick(next)
-      })
-      .catch(() => {})
-  }, [displayJavTagOptions, handleJavTagClick, loadJavTags])
-
   const handleOpenJavTagModal = useCallback(() => {
     loadJavTags()
     setJavTagModalOpen(true)
@@ -665,6 +537,10 @@ export default function App() {
     showToast,
     showError: showCenterToast,
   })
+
+  // The background view stays mounted while its studio detail is open.
+  const resetStudioDetailFilters =
+    isJavMode && ['idol', 'studio', 'series'].includes(javTab) && !javDetailId
 
   const javCardActions = {
     onPlay: handleJavPlay,
@@ -694,34 +570,38 @@ export default function App() {
     onTagClick: handleJavTagClick,
   }
 
+  if (migration)
+    return (
+      <main className="page-main p-6" aria-busy={!migration.error}>
+        {migration.error ? (
+          <div role="alert">
+            <p>
+              {zh('恢复固定条件失败，请重试。', 'Could not restore pinned filters. Please retry.')}{' '}
+              {migration.error}
+            </p>
+            <button
+              type="button"
+              className="mt-3 rounded border px-3 py-1"
+              onClick={retryMigration}
+            >
+              {zh('重试', 'Retry')}
+            </button>
+          </div>
+        ) : (
+          <p role="status">{zh('正在恢复固定条件…', 'Restoring pinned filters…')}</p>
+        )}
+      </main>
+    )
+
   return (
     <div className="app-shell min-h-screen">
-      <JavVideoDuplicatesModal
-        open={videoDuplicatesOpen}
-        onClose={() => setVideoDuplicatesOpen(false)}
-        onShowDuplicateTag={handleShowDuplicateTag}
-      />
-      <JavVideoManagerModal
-        open={Boolean(hoverVideoManagerItem)}
-        item={hoverVideoManagerItem}
-        openFileLabel={alternatePlayerLabel}
-        onClose={() => setHoverVideoManagerItem(null)}
-        onPlay={handleOpenPlayer}
-        onOpenFile={handleOpenAlternatePlayer}
-        onRevealFile={handleRevealVideoFile}
-        onOpenTagPicker={openTagEditor}
-        onOpenScreenshots={openJavScreenshots}
-        onOpenScrapeSettings={handleOpenScrapeSettings}
-        onRenameVideo={handleRenameVideo}
-        onDeleteVideo={handleDeleteVideo}
-        onTagClick={handleVideoTagClick}
-      />
       <SideTabs
-        activeTab={historyOpen ? 'history' : statsOpen ? 'stats' : isJavMode ? javTab : 'video'}
+        activeTab={isJavMode ? javTab : 'video'}
         buildJavPrefixUrl={(item) =>
           buildJavUrl({
             page: 1,
             tab: 'list',
+            reset: true,
             search: '',
             idolIds: [],
             tagIds: [],
@@ -730,7 +610,6 @@ export default function App() {
             seriesId: null,
             prefix: item?.prefix || '',
             soloOnly: false,
-            watched: '',
             actorCounts: [],
             movieType: '',
             favoriteRatingEnabled: false,
@@ -744,28 +623,17 @@ export default function App() {
         javPrefix={javPrefix}
         onBrowserBack={handleBrowserBack}
         onBrowserForward={handleBrowserForward}
-        onOpenGlobalSearch={() => setGlobalSearchOpen(true)}
         onOpenDownload={() => setDownloadOpen(true)}
-        onOpenStats={() => {
-          setHistoryOpen(false)
-          rememberStatsOpen(true)
-        }}
-        onOpenHistory={() => {
-          rememberStatsOpen(false)
-          setHistoryOpen(true)
-        }}
         onOpenGlobalSettings={() => setGlobalSettingsOpen(true)}
         onOpenDisplaySettings={openDisplaySettings}
-        onOpenJavTagModal={isJavMode ? handleOpenJavTagModal : handleOpenTagModal}
-        onJavPrefixClick={handleSelectJavPrefix}
-        onSelectTab={(tab) => {
-          setHistoryOpen(false)
-          rememberStatsOpen(false)
-          handleSelectSideTab(tab)
-        }}
+        onOpenJavTagModal={handleOpenJavTagModal}
+        onJavPrefixClick={(prefix) => handleSelectJavPrefix(prefix, { reset: true })}
+        onSelectTab={handleSelectSideTab}
         showDirectorySetupHint={showDirectorySetupHint}
       />
       <TopBar
+        onOpenVideoTags={handleOpenTagModal}
+        onApplyJavTags={handleApplyJavTags}
         buildFavoriteGroupUrl={(groupId) => {
           const parsedGroupId = Number(groupId)
           const targetGroupId =
@@ -775,28 +643,11 @@ export default function App() {
             Number.isFinite(parsedCurrentGroupId) && parsedCurrentGroupId > 0
               ? parsedCurrentGroupId
               : null
-          if (!isJavMode) {
-            if (targetGroupId === currentGroupId) {
-              return buildVideoUrl({ page: 1 })
-            }
-            return buildVideoUrl({
-              page: 1,
-              search: '',
-              tagIds: [],
-              directoryId: null,
-              subdirectory: '',
-              random: false,
-              tempSort: '',
-              favoriteGroupId: targetGroupId,
-              favoriteRatingEnabled: false,
-            })
-          }
           if (targetGroupId === currentGroupId) {
-            // 再点一次已选中的收藏夹 = 取消筛选
             return buildJavUrl({
               page: 1,
               tab: javTab,
-              favoriteGroupId: null,
+              favoriteGroupId: targetGroupId,
             })
           }
           return buildJavUrl({
@@ -811,14 +662,10 @@ export default function App() {
             seriesName: '',
             prefix: '',
             soloOnly: false,
-            watched: '',
             actorCounts: [],
             movieType: '',
             favoriteRatingEnabled: false,
             idolProfileFilters: createDefaultIdolProfileFilters(),
-            idolRetired: '',
-            idolFavorite: false,
-            favoriteOnly: false,
             favoriteGroupId: targetGroupId,
             random: false,
             tempSort: '',
@@ -829,64 +676,24 @@ export default function App() {
         favoriteGroupsLoading={activeFavoriteGroupsLoading}
         favoriteGroupsError={activeFavoriteGroupsError}
         favoriteManagerOpen={idolFavoriteManageOpen}
-        favoriteRatingEnabled={isJavMode ? javFavoriteRatingEnabled : videoFavoriteRatingEnabled}
-        favoriteRatingMin={isJavMode ? javFavoriteRatingMin : videoFavoriteRatingMin}
-        favoriteRatingMax={isJavMode ? javFavoriteRatingMax : videoFavoriteRatingMax}
+        favoriteRatingEnabled={javFavoriteRatingEnabled}
+        favoriteRatingMin={javFavoriteRatingMin}
+        favoriteRatingMax={javFavoriteRatingMax}
         idolProfileFilters={idolProfileFilters}
-        filterItems={
-          activeSelectedFavoriteGroupId && activeFavoriteGroups.find((g) => Number(g.id) === Number(activeSelectedFavoriteGroupId))
-            ? [
-                ...activeFilterItems,
-                {
-                  key: 'jav-favorite-group',
-                  label: `收藏夹: ${
-                    activeFavoriteGroups.find((g) => Number(g.id) === Number(activeSelectedFavoriteGroupId))?.name || ''
-                  }`,
-                  pin: {
-                    field: 'favoriteGroupId',
-                    value: Number(activeSelectedFavoriteGroupId),
-                    label:
-                      activeFavoriteGroups.find((g) => Number(g.id) === Number(activeSelectedFavoriteGroupId))
-                        ?.name || '',
-                  },
-                  onRemove: () => handleFavoriteGroupSelect(activeFavoriteEntityType, null),
-                },
-              ]
-            : activeFilterItems
-        }
+        filterItems={activeFilterItems}
         hasActiveControlFilter={
-          (!isJavMode && videoFavoriteRatingEnabled) ||
-          (isJavMode &&
-            ((javTab === 'list' &&
-              (javFavoriteRatingEnabled ||
-                javFavoriteActressState ||
-                javFavoriteOnlyState ||
-                Boolean(activeSelectedFavoriteGroupId))) ||
-              (isActorListTab(javTab) &&
-                (Boolean(String(javSearchTerm || '').trim()) ||
-                  // 只在收藏夹 / 只看收藏 时也要能一键清空，否则上方不出现「清空」。
-                  Boolean(javIdolFavorite) ||
-                  Boolean(activeSelectedFavoriteGroupId) ||
-                  Object.values(normalizeIdolProfileFilters(idolProfileFilters)).some(
-                    (value) => value.enabled
-                  ))) ||
-              ((javTab === 'studio' || javTab === 'series') &&
-                Boolean(activeSelectedFavoriteGroupId))))
+          isJavMode &&
+          ((javTab === 'list' && javFavoriteRatingEnabled) ||
+            (javTab === 'idol' &&
+              (Boolean(String(javSearchTerm || '').trim()) ||
+                Object.values(normalizeIdolProfileFilters(idolProfileFilters)).some(
+                  (value) => value.enabled
+                ))))
         }
         isJavMode={isJavMode}
-        javFilterPresets={isJavMode ? javFilterPresets : []}
         javSearchHref={javSearchHref}
-        javSearchInput={historyOpen ? historyQuery : statsOpen ? statsQuery : javSearchInput}
+        javSearchInput={javSearchInput}
         javTab={javTab}
-        statsOpen={statsOpen}
-        onOpenVideoDuplicates={() => setVideoDuplicatesOpen(true)}
-        pinnedItems={isJavMode && javTab === 'list' ? pinnedJavItems : []}
-        onTogglePin={(pin, label) => togglePinnedFilter('jav', { ...pin, label })}
-        javTagFilter={
-          isJavMode && javTab === 'list' ? (
-            <JavTagFilter onApply={applyJavTagFilter} />
-          ) : null
-        }
         onClearFilters={handleClearActiveFilters}
         onFavoriteGroupSelect={(groupId) =>
           handleFavoriteGroupSelect(activeFavoriteEntityType, groupId)
@@ -894,14 +701,6 @@ export default function App() {
         onFavoriteRatingEnabledChange={handleFavoriteRatingEnabledChange}
         onFavoriteRatingRangeChange={handleFavoriteRatingRangeChange}
         onIdolProfileFilterChange={handleIdolProfileFilterChange}
-        idolRetired={javIdolRetired}
-        onIdolRetiredChange={handleIdolRetiredChange}
-        idolFavorite={javIdolFavorite}
-        onIdolFavoriteChange={handleIdolFavoriteChange}
-        javFavorite={javFavoriteOnlyState}
-        javFavoriteActress={javFavoriteActressState}
-        onJavFavoriteActressChange={handleJavFavoriteActressChange}
-        onJavFavoriteChange={handleJavFavoriteChange}
         onHome={handleHomeClick}
         onOpenFavoriteGroups={() =>
           loadJavFavoriteGroups(activeFavoriteEntityType, { force: true })
@@ -920,9 +719,6 @@ export default function App() {
               }
             : null
         }
-        onApplyJavFilterPreset={
-          isJavMode && javTab === 'list' ? handleApplyJavFilterPreset : null
-        }
         onOpenSelectionOps={isJavMode ? javSelection.openOps : () => setSelectionOpsOpen(true)}
         onClearSelection={isJavMode ? javSelection.clear : clearSelection}
         onSelectPage={isJavMode ? javSelection.selectPage : handleSelectVideoPage}
@@ -940,31 +736,31 @@ export default function App() {
         onRandomClick={
           !isJavMode ? handleVideoRandomClick : javTab === 'list' ? handleJavRandomClick : null
         }
-        historyOpen={historyOpen}
-        onSearchInputChange={(value) => {
-          if (historyOpen) return setHistoryQuery(value)
-          if (statsOpen) return setStatsQuery(value)
-          // 清空输入框时必须同时清掉导航里的搜索字段，否则固定项会把旧条件一直带着。
-          if (useStore.getState().viewMode === 'jav') {
-            setJavSearchInput(value)
-            if (value === '') {
-              useStore.getState().setJavSearchTerm('')
-              stripSearchParam(navigate)
-            }
-            return
-          }
-          setSearchInput(value)
-          if (value === '') {
-            useStore.getState().updateQuery({ searchTerm: '' })
-            stripSearchParam(navigate)
-          }
-        }}
-        onSubmitSearch={historyOpen || statsOpen ? () => {} : isJavMode ? submitJavSearch : submitSearch}
+        onSearchInputChange={isJavMode ? setJavSearchInput : setSearchInput}
+        onSubmitSearch={isJavMode ? submitJavSearch : submitSearch}
         searchHref={searchHref}
-        searchInput={historyOpen ? historyQuery : statsOpen ? statsQuery : searchInput}
+        searchInput={searchInput}
+        javSearchInput={javSearchInput}
+        onOpenVideoDuplicates={() => setVideoDuplicatesOpen(true)}
+        pinnedItems={isJavMode && javTab === 'list' ? pinnedJavItems : []}
+        javTagFilter={
+          isJavMode && javTab === 'list' ? (
+            <JavTagFilter onApply={(tagIds) => applyJavTagFilter(tagIds, { reset: true })} />
+          ) : null
+        }
+        onTogglePin={(pin, label) => togglePinnedFilter('jav', { ...pin, label })}
+        javFilterPresets={isJavMode ? javFilterPresets : []}
+        onApplyJavFilterPreset={
+          isJavMode && javTab === 'list'
+            ? (preset) => preset?.query && handleApplyJavQuery(preset.query)
+            : null
+        }
         selectedCount={isJavMode ? javSelection.count : selectedCount}
         selectedFavoriteGroupId={activeSelectedFavoriteGroupId}
       />
+
+      <JavVideoDuplicatesModal open={videoDuplicatesOpen} onClose={() => setVideoDuplicatesOpen(false)} />
+      <BackToTopButton enabled={!javDetailId} />
 
       <main className="page-main w-full pb-6 pt-0">
         <StudioDetailNavigationContext.Provider value={openStudioDetail}>
@@ -978,58 +774,7 @@ export default function App() {
               </div>
             )}
 
-            {historyOpen ? (
-              <JavHistoryView
-                query={historyQuery}
-                cardActions={{ ...javCardActions, onOpenVideoManager: setHoverVideoManagerItem }}
-                onOpenItem={openJavDetail}
-                onOpenIdol={(idol) => {
-                  setHistoryOpen(false)
-                  handleSelectIdol(idol)
-                }}
-                onOpenStudio={(studio) => {
-                  setHistoryOpen(false)
-                  handleSelectStudio(studio)
-                }}
-                onOpenSeries={(series) => {
-                  setHistoryOpen(false)
-                  handleSelectSeries(series)
-                }}
-                onOpenTag={(tag) => {
-                  setHistoryOpen(false)
-                  handleJavTagClick(tag)
-                }}
-                onPlayItem={(entry) => {
-                  const videos = Array.isArray(entry?.videos) ? entry.videos : []
-                  if (videos.length === 0) return
-                  playVideos(videos).catch((err) => showCenterToast(getErrorMessage(err)))
-                }}
-              />
-            ) : statsOpen ? (
-              <IdolDetailNavigationContext.Provider
-                value={(idol) => {
-                  rememberStatsOpen(false)
-                  handleSelectIdol(idol)
-                }}
-              >
-                <JavStatsPage
-                  query={statsQuery}
-                  cardActions={{ ...javCardActions, onOpenVideoManager: setHoverVideoManagerItem }}
-                  onOpenStudio={(studio) => {
-                    rememberStatsOpen(false)
-                    handleSelectStudio(studio)
-                  }}
-                  onOpenSeries={(series) => {
-                    rememberStatsOpen(false)
-                    handleSelectSeries(series)
-                  }}
-                  onOpenTag={(tag) => {
-                    rememberStatsOpen(false)
-                    handleJavTagClick(tag)
-                  }}
-                />
-              </IdolDetailNavigationContext.Provider>
-            ) : isJavMode ? (
+            {isJavMode ? (
               <JavRoute
                 hydrated={hydrated}
                 configLoaded={configLoaded}
@@ -1076,15 +821,6 @@ export default function App() {
           </JavDetailNavigationContext.Provider>
         </StudioDetailNavigationContext.Provider>
       </main>
-      <BackToTopButton
-        enabled={
-          !historyOpen &&
-          !statsOpen &&
-          !globalSettingsOpen &&
-          !downloadOpen &&
-          !javDetailId
-        }
-      />
       {configLoaded && hydrated && javDetailId ? (
         <StudioDetailNavigationContext.Provider value={openStudioDetail}>
           <JavDetailRoute
@@ -1116,11 +852,23 @@ export default function App() {
           initialState={studioDetailState}
           onStateChange={saveStudioDetailState}
           onClose={closeStudioDetail}
-          onSelectStudio={(studio) => navigateFromStudioDetail(() => handleSelectStudio(studio))}
-          onSelectSeries={(series) => navigateFromStudioDetail(() => handleSelectSeries(series))}
-          onSelectPrefix={(prefix) => navigateFromStudioDetail(() => handleSelectJavPrefix(prefix))}
+          onSelectStudio={(studio) =>
+            navigateFromStudioDetail(() =>
+              handleSelectStudio(studio, { reset: resetStudioDetailFilters })
+            )
+          }
+          onSelectSeries={(series) =>
+            navigateFromStudioDetail(() =>
+              handleSelectSeries(series, { reset: resetStudioDetailFilters })
+            )
+          }
+          onSelectPrefix={(prefix) =>
+            navigateFromStudioDetail(() =>
+              handleSelectJavPrefix(prefix, { reset: resetStudioDetailFilters })
+            )
+          }
           onOpenSeriesFavorites={(series) => handleOpenFavoriteModal('series', series)}
-          buildJavUrl={buildJavUrl}
+          buildJavUrl={(options) => buildJavUrl({ ...options, reset: resetStudioDetailFilters })}
         />
       ) : null}
 
@@ -1134,6 +882,9 @@ export default function App() {
         open={javQueryEditorOpen}
         onClose={() => setJavQueryEditorOpen(false)}
         onApply={handleApplyJavQuery}
+        presets={javFilterPresets}
+        onSavePreset={handleSaveJavFilterPreset}
+        onDeletePreset={handleDeleteJavFilterPreset}
         search={javSearchTerm}
         idolIds={javIdolIds}
         idolOptions={javIdolFilterOptions}
@@ -1145,23 +896,14 @@ export default function App() {
         seriesName={javSeriesName}
         prefix={javPrefix}
         soloOnly={javSoloOnly}
-        watched={javWatched}
         actorCounts={javActorCounts}
         movieType={javMovieType}
         preferChineseName={configFlag(config?.jav_idol_prefer_chinese_name)}
         showSimplifiedTags={configFlag(config?.jav_tag_show_simplified)}
         favoriteGroupId={javFavoriteGroupId}
-        favoriteOnly={javFavoriteOnlyState}
-        favoriteActress={javFavoriteActressState}
         favoriteRatingEnabled={javFavoriteRatingEnabled}
         favoriteRatingMin={javFavoriteRatingMin}
         favoriteRatingMax={javFavoriteRatingMax}
-        workAgeEnabled={javWorkAgeEnabledState}
-        workAgeMin={javWorkAgeMinState}
-        workAgeMax={javWorkAgeMaxState}
-        presets={javFilterPresets}
-        onSavePreset={handleSaveJavFilterPreset}
-        onDeletePreset={handleDeleteJavFilterPreset}
       />
 
       <VideoScreenshotsModal
@@ -1171,19 +913,6 @@ export default function App() {
         onClose={() => setScreenshotsVideo(null)}
         onPlayAtTime={playVideoFromTime}
         onCoverChanged={handleVideoCoverChanged}
-      />
-
-      <GlobalSearchModal
-        open={globalSearchOpen}
-        onClose={() => setGlobalSearchOpen(false)}
-        onOpenJav={(item) => openJavDetail(item)}
-        onOpenIdol={(idol) => {
-          setHistoryOpen(false)
-          handleSelectIdol(idol)
-        }}
-        onOpenStudio={(studio) => handleSelectStudio(studio)}
-        onOpenSeries={(series) => handleSelectSeries(series)}
-        onOpenTag={(tag) => handleJavTagClick(tag)}
       />
 
       <PlayerModal
@@ -1409,23 +1138,16 @@ export default function App() {
         saveDisabled={!tagPickerDirty}
       />
 
-      <JavTagManager
+      <VideoTagManager
         open={tagModalOpen}
         onClose={() => setTagModalOpen(false)}
-        displayJavTagOptions={displayJavTagOptions}
-        applyJavTagFilter={(tagIds) => {
-          const ids = new Set((tagIds || []).map(Number))
-          const names = (displayJavTagOptions || [])
-            .filter((tag) => ids.has(Number(tag.id)))
-            .map((tag) => tag.name)
-          useStore.getState().setSelectedTags(names)
-        }}
+        tagModalApplyMode={tagModalApplyMode}
       />
       <JavTagManager
         open={javTagModalOpen}
         onClose={() => setJavTagModalOpen(false)}
         displayJavTagOptions={displayJavTagOptions}
-        applyJavTagFilter={applyJavTagFilter}
+        applyJavTagFilter={(ids) => applyJavTagFilter(ids, { reset: true })}
       />
       <GlobalSettings
         onToast={showToast}

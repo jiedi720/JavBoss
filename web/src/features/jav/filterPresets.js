@@ -1,3 +1,5 @@
+import { apiFetch } from '@/api/client'
+
 // Saved JAV filter presets. Filters are a purely client-side convenience, so the
 // list lives in localStorage (same approach as the sort/theme preferences) and
 // never touches the server config.
@@ -124,6 +126,44 @@ export function readFilterPresets() {
       .slice(0, MAX_PRESETS)
   } catch {
     return []
+  }
+}
+
+export async function fetchServerPresets() {
+  try {
+    const res = await apiFetch('/jav-filter-presets')
+    if (!res.ok) return null
+    const data = await res.json()
+    const list = Array.isArray(data.presets) ? data.presets : []
+    const normalized = list
+      .filter((preset) => preset && typeof preset === 'object')
+      .map((preset) => ({
+        id: String(preset.id || makeId()),
+        name: String(preset.name || '').trim().slice(0, MAX_NAME_LENGTH),
+        query: normalizePresetQuery(preset.query),
+        createdAt: Number(preset.createdAt) || 0,
+        updatedAt: Number(preset.updatedAt) || 0,
+      }))
+      .filter((preset) => preset.name)
+      .slice(0, MAX_PRESETS)
+    writeFilterPresets(normalized)
+    return normalized
+  } catch {
+    return null
+  }
+}
+
+export async function pushServerPresets(list) {
+  try {
+    const presets = (list || []).slice(0, MAX_PRESETS).map(({ id, name, query }) => ({ id, name, query }))
+    const res = await apiFetch('/jav-filter-presets', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ presets }),
+    })
+    return res.ok
+  } catch {
+    return false
   }
 }
 
