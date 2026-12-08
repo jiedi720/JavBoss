@@ -1,8 +1,6 @@
-import { isActorListTab } from '@/utils/actorTabs'
 import { getSeriesDisplayName, preferChineseSeries } from '@/features/jav/titleTranslation'
 import { useStore } from '@/store'
 import { createDefaultIdolProfileFilters } from '@/constants/jav'
-import { clearIdolJumpOrigin, rememberIdolJumpOrigin } from '@/navigation/idolJumpOrigin'
 import { useCallback } from 'react'
 
 export default function useSectionNavigation({
@@ -23,7 +21,6 @@ export default function useSectionNavigation({
     setTagModalOpen(false)
     setDisplaySettingsTab(null)
     setGlobalSettingsOpen(false)
-    clearIdolJumpOrigin()
     if (isJavMode) {
       const updates = {
         viewMode: 'jav',
@@ -41,7 +38,8 @@ export default function useSectionNavigation({
         javSeriesName: '',
         javPrefix: '',
         javSoloOnly: false,
-        javWatched: '',
+        javActorCounts: [],
+        javMovieType: '',
         javFavoriteRatingEnabled: false,
         javFavoriteRatingMin: 0.5,
         javFavoriteRatingMax: 5,
@@ -52,12 +50,12 @@ export default function useSectionNavigation({
         studioPage: 1,
         seriesPage: 1,
       }
-      if (isActorListTab(javTab)) updates.idolFavoriteGroupId = null
+      if (javTab === 'idol') updates.idolFavoriteGroupId = null
       else if (javTab === 'studio') updates.studioFavoriteGroupId = null
       else if (javTab === 'series') updates.seriesFavoriteGroupId = null
       else updates.javFavoriteGroupId = null
       useStore.getState().updateQuery(updates)
-      setJavSearchInput('')
+      setJavSearchInput(useStore.getState().javSearchTerm)
       forceReloadJavByTab(javTab)
     } else {
       useStore.getState().updateQuery({
@@ -65,13 +63,13 @@ export default function useSectionNavigation({
         videoTempSort: '',
         randomMode: false,
         randomSeed: null,
-        selectedTags: [],
+        videoTagIds: [],
         searchTerm: '',
         videoDirectoryId: null,
         videoSubdirectory: '',
         page: 1,
       })
-      setSearchInput('')
+      setSearchInput(useStore.getState().searchTerm)
       forceReloadVideos()
     }
     window.scrollTo({ top: 0, behavior: 'smooth' })
@@ -79,52 +77,48 @@ export default function useSectionNavigation({
 
   const handleSelectSideTab = (tab) => {
     if (!switchLibraryTab(tab)) return
-    clearIdolJumpOrigin()
     // Enter the existing loading view before mounting a potentially large cached grid.
     if (tab === 'video') forceReloadVideos()
     else forceReloadJavByTab(tab)
   }
 
-  const handleSelectIdol = (idol) => {
+  const handleSelectIdol = (idol, { reset = false } = {}) => {
     const id = Number(idol?.id)
     if (!Number.isFinite(id) || id <= 0) return
     saveScrollBeforeUrlStateChange()
-    // Remember the actor list we are leaving, together with the filters it was
-    // showing, so clearing the actor filter can restore that exact view.
-    const before = useStore.getState()
-    rememberIdolJumpOrigin(isActorListTab(javTab) ? javTab : '', {
-      javSearchTerm: before.javSearchTerm,
-      idolPage: before.idolPage,
-      idolTempSort: before.idolTempSort,
-      idolFavoriteGroupId: before.idolFavoriteGroupId,
-      idolProfileFilters: before.idolProfileFilters,
-    })
-    useStore.getState().updateQuery({
-      viewMode: 'jav',
-      videoTempSort: '',
-      javTab: 'list',
-      javTempSort: '',
-      idolTempSort: '',
-      javRandomMode: false,
-      javRandomSeed: null,
-      javIdolIds: [id],
-      javTags: [],
-      javStudioId: null,
-      javStudioName: '',
-      javSeriesId: null,
-      javSeriesName: '',
-      javSoloOnly: false,
-      javFavoriteRatingEnabled: false,
-      javFavoriteRatingMin: 0.5,
-      javFavoriteRatingMax: 5,
-      idolFavoriteGroupId: null,
-      idolProfileFilters: createDefaultIdolProfileFilters(),
-      javSearchTerm: '',
-      javPage: 1,
-      idolPage: 1,
-      studioPage: 1,
-      seriesPage: 1,
-    })
+    useStore.getState().applyFilterSelection(
+      {
+        viewMode: 'jav',
+        videoTempSort: '',
+        javTab: 'list',
+        ...(reset ? { javFavoriteGroupId: null } : {}),
+        javTempSort: '',
+        idolTempSort: '',
+        javRandomMode: false,
+        javRandomSeed: null,
+        javIdolIds: [id],
+        javTags: [],
+        javStudioId: null,
+        javStudioName: '',
+        javSeriesId: null,
+        javSeriesName: '',
+        javPrefix: '',
+        javSoloOnly: false,
+        javActorCounts: [],
+        javMovieType: '',
+        javFavoriteRatingEnabled: false,
+        javFavoriteRatingMin: 0.5,
+        javFavoriteRatingMax: 5,
+        idolFavoriteGroupId: null,
+        idolProfileFilters: createDefaultIdolProfileFilters(),
+        javSearchTerm: '',
+        javPage: 1,
+        idolPage: 1,
+        studioPage: 1,
+        seriesPage: 1,
+      },
+      { resetPins: reset }
+    )
   }
 
   const handleJavIdolClick = useCallback(
@@ -132,80 +126,91 @@ export default function useSectionNavigation({
       const id = Number(idol?.id ?? idol)
       if (!Number.isFinite(id) || id <= 0) return
       saveScrollBeforeUrlStateChange()
-      // Filtering from inside the JAV grid must not inherit the actor-list origin.
-      clearIdolJumpOrigin()
       useStore.getState().selectJavIdol(id)
     },
     [saveScrollBeforeUrlStateChange]
   )
 
-  const handleSelectStudio = (studio) => {
+  const handleSelectStudio = (studio, { reset = false } = {}) => {
     const id = Number(studio?.id)
     if (!Number.isFinite(id) || id <= 0) return
     saveScrollBeforeUrlStateChange()
-    clearIdolJumpOrigin()
-    useStore.getState().updateQuery({
-      viewMode: 'jav',
-      videoTempSort: '',
-      javTab: 'list',
-      javTempSort: '',
-      idolTempSort: '',
-      javRandomMode: false,
-      javRandomSeed: null,
-      javIdolIds: [],
-      javTags: [],
-      javStudioId: id,
-      javStudioName: String(studio?.name || '').trim(),
-      javSeriesId: null,
-      javSeriesName: '',
-      javPrefix: '',
-      javSoloOnly: false,
-      javFavoriteRatingEnabled: false,
-      javFavoriteRatingMin: 0.5,
-      javFavoriteRatingMax: 5,
-      idolFavoriteGroupId: null,
-      javSearchTerm: '',
-      javPage: 1,
-      idolPage: 1,
-      studioPage: 1,
-      seriesPage: 1,
-    })
+    useStore.getState().applyFilterSelection(
+      {
+        viewMode: 'jav',
+        videoTempSort: '',
+        javTab: 'list',
+        ...(reset ? { javFavoriteGroupId: null } : {}),
+        javTempSort: '',
+        idolTempSort: '',
+        javRandomMode: false,
+        javRandomSeed: null,
+        javIdolIds: [],
+        javTags: [],
+        javStudioId: id,
+        javStudioName: String(studio?.name || '').trim(),
+        javSeriesId: null,
+        javSeriesName: '',
+        javPrefix: '',
+        javSoloOnly: false,
+        javActorCounts: [],
+        javMovieType: '',
+        javFavoriteRatingEnabled: false,
+        javFavoriteRatingMin: 0.5,
+        javFavoriteRatingMax: 5,
+        idolFavoriteGroupId: null,
+        javSearchTerm: '',
+        javPage: 1,
+        idolPage: 1,
+        studioPage: 1,
+        seriesPage: 1,
+      },
+      { resetPins: reset }
+    )
   }
 
-  const handleSelectSeries = (series) => {
+  const handleSelectSeries = (series, { reset = false } = {}) => {
     const id = Number(series?.id)
     if (!Number.isFinite(id) || id <= 0) return
     saveScrollBeforeUrlStateChange()
-    clearIdolJumpOrigin()
-    useStore.getState().updateQuery({
-      viewMode: 'jav',
-      videoTempSort: '',
-      javTab: 'list',
-      javTempSort: '',
-      idolTempSort: '',
-      javRandomMode: false,
-      javRandomSeed: null,
-      javIdolIds: [],
-      javTags: [],
-      javStudioId: null,
-      javStudioName: '',
-      javSeriesId: id,
-      javSeriesName: getSeriesDisplayName(series, preferChineseSeries(useStore.getState().config)),
-      javPrefix: '',
-      javSoloOnly: false,
-      javFavoriteRatingEnabled: false,
-      javFavoriteRatingMin: 0.5,
-      javFavoriteRatingMax: 5,
-      idolFavoriteGroupId: null,
-      javSearchTerm: '',
-      javPage: 1,
-      idolPage: 1,
-      studioPage: 1,
-      seriesPage: 1,
-    })
+    useStore.getState().applyFilterSelection(
+      {
+        viewMode: 'jav',
+        videoTempSort: '',
+        javTab: 'list',
+        ...(reset ? { javFavoriteGroupId: null } : {}),
+        javTempSort: '',
+        idolTempSort: '',
+        javRandomMode: false,
+        javRandomSeed: null,
+        javIdolIds: [],
+        javTags: [],
+        javStudioId: null,
+        javStudioName: '',
+        javSeriesId: id,
+        javSeriesName: getSeriesDisplayName(
+          series,
+          preferChineseSeries(useStore.getState().config)
+        ),
+        javPrefix: '',
+        javSoloOnly: false,
+        javActorCounts: [],
+        javMovieType: '',
+        javFavoriteRatingEnabled: false,
+        javFavoriteRatingMin: 0.5,
+        javFavoriteRatingMax: 5,
+        idolFavoriteGroupId: null,
+        javSearchTerm: '',
+        javPage: 1,
+        idolPage: 1,
+        studioPage: 1,
+        seriesPage: 1,
+      },
+      { resetPins: reset }
+    )
   }
 
-  const handleSelectJavPrefix = (prefixItem) => {
+  const handleSelectJavPrefix = (prefixItem, { reset = false } = {}) => {
     const prefix = String(prefixItem?.prefix || prefixItem || '')
       .trim()
       .toUpperCase()
@@ -215,33 +220,38 @@ export default function useSectionNavigation({
     const studioId = shouldIncludeStudio ? Number(prefixItem?.studio_id) : null
     const hasStudio = Number.isFinite(studioId) && studioId > 0
     saveScrollBeforeUrlStateChange()
-    useStore.getState().updateQuery({
-      viewMode: 'jav',
-      videoTempSort: '',
-      javTab: 'list',
-      javTempSort: '',
-      idolTempSort: '',
-      javRandomMode: false,
-      javRandomSeed: null,
-      javIdolIds: [],
-      javTags: [],
-      javStudioId: hasStudio ? studioId : shouldIncludeStudio ? 0 : null,
-      javStudioName: shouldIncludeStudio ? String(prefixItem?.studio_name || '').trim() : '',
-      javSeriesId: null,
-      javSeriesName: '',
-      javPrefix: prefix,
-      javSoloOnly: false,
-      javFavoriteRatingEnabled: false,
-      javFavoriteRatingMin: 0.5,
-      javFavoriteRatingMax: 5,
-      javFavoriteGroupId: null,
-      idolFavoriteGroupId: null,
-      javSearchTerm: '',
-      javPage: 1,
-      idolPage: 1,
-      studioPage: 1,
-      seriesPage: 1,
-    })
+    useStore.getState().applyFilterSelection(
+      {
+        viewMode: 'jav',
+        videoTempSort: '',
+        javTab: 'list',
+        javTempSort: '',
+        idolTempSort: '',
+        javRandomMode: false,
+        javRandomSeed: null,
+        javIdolIds: [],
+        javTags: [],
+        javStudioId: hasStudio ? studioId : shouldIncludeStudio ? 0 : null,
+        javStudioName: shouldIncludeStudio ? String(prefixItem?.studio_name || '').trim() : '',
+        javSeriesId: null,
+        javSeriesName: '',
+        javPrefix: prefix,
+        javSoloOnly: false,
+        javActorCounts: [],
+        javMovieType: '',
+        javFavoriteRatingEnabled: false,
+        javFavoriteRatingMin: 0.5,
+        javFavoriteRatingMax: 5,
+        javFavoriteGroupId: null,
+        idolFavoriteGroupId: null,
+        javSearchTerm: '',
+        javPage: 1,
+        idolPage: 1,
+        studioPage: 1,
+        seriesPage: 1,
+      },
+      { resetPins: reset }
+    )
   }
 
   const handleJavTagClick = useCallback(
