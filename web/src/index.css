@@ -1648,3 +1648,13 @@ html.jb-cover-blur [data-jb-cover] {
   opacity: 1;
   color: var(--theme-filter-chip-pinned, #2563eb);
 }
+
+
+/* 固定筛选胶囊：与上游一致的强调色（本仓库未覆盖 --theme-accent，直接给定值） */
+.filter-chip.filter-chip--pinned {
+  border-color: #1d4ed8;
+}
+
+.filter-chip.filter-chip--pinned .MuiSvgIcon-root {
+  color: #1d4ed8;
+}
