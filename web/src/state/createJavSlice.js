@@ -74,7 +74,7 @@ export function createJavSlice({ set, get, lists }) {
     },
     setJavPageSize: (size) => {
       const next = Math.max(1, Math.floor(Number(size) || JAV_PAGE_SIZE))
-      set({
+      get().updateQuery({
         javPageSize: next,
         javTempSort: '',
         javRandomMode: false,
@@ -108,7 +108,7 @@ export function createJavSlice({ set, get, lists }) {
     javLoadingMore: false,
     javError: null,
     selectJavIdol: (id) =>
-      set({
+      get().updateQuery({
         viewMode: 'jav',
         videoTempSort: '',
         javTab: 'list',
@@ -146,7 +146,7 @@ export function createJavSlice({ set, get, lists }) {
       const normalized = normalizeJavSort(order)
       // A new configured default replaces whatever was remembered last time.
       clearSortPreference(SORT_SCOPES.jav)
-      set({
+      get().updateQuery({
         javSort: normalized,
         javTempSort: '',
         javRandomMode: false,
@@ -169,7 +169,7 @@ export function createJavSlice({ set, get, lists }) {
             .filter((id) => Number.isFinite(id) && id > 0)
         )
       )
-      set({
+      get().updateQuery({
         javIdolIds: clean,
         javStudioId: null,
         javStudioName: '',
@@ -188,7 +188,7 @@ export function createJavSlice({ set, get, lists }) {
             .filter((id) => Number.isFinite(id) && id > 0)
         )
       )
-      set({
+      get().updateQuery({
         javTags: clean,
         javStudioId: null,
         javStudioName: '',
@@ -205,7 +205,7 @@ export function createJavSlice({ set, get, lists }) {
         get().updateQuery({ javStudioId: null, javStudioName: '', javPage: 1 })
         return
       }
-      set({
+      get().updateQuery({
         javStudioId: id,
         javStudioName: String(studio?.name || '').trim(),
         javSeriesId: null,
@@ -228,7 +228,7 @@ export function createJavSlice({ set, get, lists }) {
         get().updateQuery({ javSeriesId: null, javSeriesName: '', javPage: 1 })
         return
       }
-      set({
+      get().updateQuery({
         javSeriesId: id,
         javSeriesName: getSeriesDisplayName(series, preferChineseSeries(get().config)),
         javSoloOnly: false,
@@ -255,7 +255,7 @@ export function createJavSlice({ set, get, lists }) {
       const state = get()
       if (trimmed === state.javSearchTerm) {
         if (resetPage && state.javPage !== 1) {
-          set({
+          get().updateQuery({
             javTempSort: '',
             idolTempSort: '',
             javPage: 1,
@@ -273,7 +273,7 @@ export function createJavSlice({ set, get, lists }) {
         next.studioPage = 1
         next.seriesPage = 1
       }
-      set(next)
+      get().updateQuery(next)
     },
     loadJavs: lists.jav.load,
     loadMoreJavs: lists.jav.loadMore,

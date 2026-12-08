@@ -119,7 +119,7 @@ export function createFavoriteSlice({ set, get }) {
     setVideoFavoriteGroupId: (id) => {
       const parsed = Number(id)
       const next = Number.isFinite(parsed) && parsed > 0 ? parsed : null
-      set({
+      get().updateQuery({
         videoFavoriteGroupId: next,
         page: 1,
         videoTempSort: '',

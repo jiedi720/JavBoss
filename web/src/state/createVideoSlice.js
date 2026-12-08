@@ -58,7 +58,7 @@ export function createVideoSlice({ set, get, lists }) {
     videoFavoriteRatingMin: 0.5,
     videoFavoriteRatingMax: 5,
     setVideoDirectoryFilter: (directory) =>
-      set({
+      get().updateQuery({
         videoDirectoryId: directory?.directory_id || null,
         videoSubdirectory: directory?.path || '',
         searchTerm: '',
@@ -109,7 +109,7 @@ export function createVideoSlice({ set, get, lists }) {
       if (resetPage) {
         next.page = 1
       }
-      set(next)
+      get().updateQuery(next)
     },
     toggleTagFilter: (tagName) => {
       const { selectedTags } = get()
@@ -118,7 +118,7 @@ export function createVideoSlice({ set, get, lists }) {
       get().updateQuery({ selectedTags: next, videoTempSort: '', page: 1 })
     },
     clearFilters: () =>
-      set({
+      get().updateQuery({
         selectedTags: [],
         videoTempSort: '',
         page: 1,
@@ -148,7 +148,7 @@ export function createVideoSlice({ set, get, lists }) {
     setSortOrder: (order) => {
       const normalized = normalizeVideoSort(order)
       clearSortPreference(SORT_SCOPES.video)
-      set({
+      get().updateQuery({
         sortOrder: normalized,
         videoTempSort: '',
         randomMode: false,
