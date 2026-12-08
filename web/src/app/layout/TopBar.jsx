@@ -38,28 +38,28 @@ function isModifiedClick(event) {
   )
 }
 
-function FilterChip({ label, onRemove, pinned = false, onTogglePin }) {
+function FilterChip({ label, onRemove, pinned, onTogglePin }) {
   return (
-    <span className={`filter-chip${pinned ? ' filter-chip--pinned' : ''}`} title={label}>
-      <span className="filter-chip__label">{label}</span>
+    <span className={`filter-chip ${pinned ? 'filter-chip--pinned' : ''}`}>
       {onTogglePin ? (
         <button
           type="button"
+          className="filter-chip__toggle"
+          title={pinned ? zh('点击取消固定', 'Click to unpin') : zh('点击固定', 'Click to pin')}
           onClick={onTogglePin}
-          className="filter-chip__pin"
-          aria-pressed={pinned}
-          aria-label={
-            pinned ? zh(`取消固定 ${label}`, `Unpin ${label}`) : zh(`固定 ${label}`, `Pin ${label}`)
-          }
-          title={
-            pinned
-              ? zh('取消固定：清空筛选后不再保留', 'Unpin: this filter stops sticky')
-              : zh('固定：清空筛选后仍保留', 'Pin: keep this filter after clearing')
-          }
+          onKeyDown={(event) => {
+            // Keep native button activation from triggering page-wide shortcuts.
+            if (event.key === ' ' || event.key === 'Enter') event.stopPropagation()
+          }}
+          aria-label={zh(`固定筛选条件 ${label}`, `Pin filter ${label}`)}
+          aria-pressed={Boolean(pinned)}
         >
-          <PushPinOutlinedIcon fontSize="inherit" />
+          <span className="filter-chip__label">{label}</span>
+          {pinned ? <PushPinOutlinedIcon sx={{ fontSize: 16, flexShrink: 0 }} /> : null}
         </button>
-      ) : null}
+      ) : (
+        <span className="filter-chip__label filter-chip__static">{label}</span>
+      )}
       {onRemove ? (
         <button
           type="button"
@@ -843,44 +843,23 @@ export default function TopBar({
 
           {showFilterCluster ? (
             <div className="filter-topbar__filter-cluster">
-              {pinnedItems.length > 0 ? (
-                <div
-                  className="filter-topbar__conditions"
-                  aria-label={zh('固定的筛选条件', 'Pinned filters')}
-                >
-                  {pinnedItems.map((item) => (
-                    <FilterChip
-                      key={item.key}
-                      label={item.label}
-                      pinned
-                      onTogglePin={item.onRemove}
-                    />
-                  ))}
-                </div>
-              ) : null}
               {filterItems.length > 0 ? (
                 <div
                   className="filter-topbar__conditions"
                   aria-label={zh('当前筛选条件', 'Active filters')}
                 >
                   {filterItems.map((item) => {
-                    const pinnedKey = item.pin ? `${item.pin.field}:${item.pin.value}` : ''
-                    const isPinned =
-                      Boolean(pinnedKey) &&
-                      pinnedItems.some((pin) => `${pin.field}:${pin.value}` === pinnedKey)
-                    // 已固定的条件只在上面的固定行显示一次，避免同一个 chip 出现两遍。
-                    if (isPinned) return null
                     return (
                       <FilterChip
                         key={item.key}
                         label={item.label}
                         onRemove={item.onRemove}
-                        pinned={isPinned || Boolean(item.pinned)}
+                        pinned={Boolean(item.pinned)}
                         onTogglePin={
-                          item.pin && onTogglePin
-                            ? () => onTogglePin(item.pin, item.label)
-                            : typeof item.onTogglePin === 'function'
-                              ? item.onTogglePin
+                          typeof item.onTogglePin === 'function'
+                            ? item.onTogglePin
+                            : item.pin && onTogglePin
+                              ? () => onTogglePin(item.pin, item.label)
                               : undefined
                         }
                       />
