@@ -19,6 +19,7 @@ import { buildLibraryPageTitle, formatPageTitle } from '@/navigation/pageTitle'
 import useJavSelection from '@/features/jav/hooks/useJavSelection'
 import SideTabs from '@/app/layout/SideTabs'
 import TopBar from '@/app/layout/TopBar'
+import JavVideoDuplicatesModal from '@/features/jav/components/JavVideoDuplicatesModal'
 import {
   createDefaultIdolProfileFilters,
   normalizeIdolProfileFilters,
@@ -152,6 +153,7 @@ export default function App() {
 
   const [searchInput, setSearchInput] = useState('')
   const [javSearchInput, setJavSearchInput] = useState('')
+  const [videoDuplicatesOpen, setVideoDuplicatesOpen] = useState(false)
 
   const { configLoaded, directoryStateKey } = useApplicationData()
 
@@ -672,9 +674,13 @@ export default function App() {
         onSubmitSearch={isJavMode ? submitJavSearch : submitSearch}
         searchHref={searchHref}
         searchInput={searchInput}
+        javSearchInput={javSearchInput}
+        onOpenVideoDuplicates={() => setVideoDuplicatesOpen(true)}
         selectedCount={isJavMode ? javSelection.count : selectedCount}
         selectedFavoriteGroupId={activeSelectedFavoriteGroupId}
       />
+
+      <JavVideoDuplicatesModal open={videoDuplicatesOpen} onClose={() => setVideoDuplicatesOpen(false)} />
 
       <main className="page-main w-full pb-6 pt-0">
         <StudioDetailNavigationContext.Provider value={openStudioDetail}>
