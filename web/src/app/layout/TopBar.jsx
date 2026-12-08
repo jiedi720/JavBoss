@@ -869,7 +869,7 @@ export default function TopBar({
                       Boolean(pinnedKey) &&
                       pinnedItems.some((pin) => `${pin.field}:${pin.value}` === pinnedKey)
                     // 已固定的条件只在上面的固定行显示一次，避免同一个 chip 出现两遍。
-                    if (isPinned) return null
+                    if (isPinned || item.pinned) return null
                     return (
                       <FilterChip
                         key={item.key}
