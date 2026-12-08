@@ -440,7 +440,7 @@ export default function JavCard(props) {
           </div>
           {externalLinks.length > 0 ? (
             <div
-              className={`jav-card-cover-action card-hover-focus-visible group/external-links absolute bottom-3 left-2 z-10 flex max-w-[calc(100%-1rem)] items-center transition-opacity ${
+              className={`jav-card-cover-action card-hover-focus-visible group/external-links absolute bottom-2 left-2 z-10 flex max-w-[calc(100%-1rem)] items-center transition-opacity ${
                 externalLinksOpen ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'
               }`}
               onMouseEnter={openExternalLinks}
@@ -460,7 +460,7 @@ export default function JavCard(props) {
                 onMouseLeave={portrait ? closeExternalLinks : undefined}
                 className={
                   portrait
-                    ? `absolute bottom-[calc(100%-6px)] left-0 flex max-w-full flex-col items-start gap-1 rounded bg-transparent p-1 transition-opacity ${
+                    ? `absolute bottom-full left-0 mb-1 flex max-w-full flex-col items-start gap-1 rounded bg-transparent p-1 pb-2 transition-opacity ${
                         externalLinksOpen ? 'visible opacity-100' : 'pointer-events-none invisible opacity-0'
                       }`
                     : 'flex min-w-0 max-w-full flex-col items-start gap-1.5'
