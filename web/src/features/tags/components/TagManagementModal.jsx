@@ -760,12 +760,52 @@ export default function TagManagementModal({
                   handleDropOnCategory(group.category)
                 }}
               >
-                <div className="text-base font-semibold text-slate-800 dark:text-ui-text">
+                <div className="flex items-center gap-1.5 text-base font-semibold text-slate-800 dark:text-ui-text">
                   <span>
                     {group.category
                       ? zh(group.category, categoryEnglishLabels[group.category] || group.category)
                       : zh('默认分类', 'Default')}
                   </span>
+                  {onSetCategoryLocked
+                    ? (() => {
+                        const matched = categoriesWithDefault.find(
+                          (item) =>
+                            (item?.is_default ? '' : String(item?.name || '').trim()) === group.category
+                        )
+                        if (!matched) return null
+                        const busy = categoryBusyId === matched.id
+                        return (
+                          <IconButton
+                            size="small"
+                            disabled={busy}
+                            aria-label={
+                              matched.locked
+                                ? zh(`解锁分类：${matched.name}`, `Unlock category: ${matched.name}`)
+                                : zh(`锁定分类：${matched.name}`, `Lock category: ${matched.name}`)
+                            }
+                            title={
+                              matched.locked
+                                ? zh('已锁定：自动整理不会改这里的标签', 'Locked: auto organize leaves these tags alone')
+                                : zh('锁定后自动整理不会改这里的标签', 'Lock: auto organize leaves these tags alone')
+                            }
+                            onClick={async () => {
+                              setCategoryBusyId(matched.id)
+                              try {
+                                await onSetCategoryLocked(matched.id, !matched.locked)
+                              } finally {
+                                setCategoryBusyId(null)
+                              }
+                            }}
+                          >
+                            {matched.locked ? (
+                              <LockOutlinedIcon fontSize="small" />
+                            ) : (
+                              <LockOpenOutlinedIcon fontSize="small" />
+                            )}
+                          </IconButton>
+                        )
+                      })()
+                    : null}
                 </div>
                 {renderTagGroup(group.tags)}
               </div>
