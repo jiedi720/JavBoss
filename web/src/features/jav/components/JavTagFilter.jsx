@@ -19,15 +19,14 @@ import { getErrorMessage } from '@/utils/errors'
 import { zh } from '@/utils/i18n'
 
 function TagPicker({ queryKey, scopeKey, showSimplified, onApply, onClose }) {
-  const pins = useStore((state) => state.pinnedFilters?.jav || [])
-  const pinnedTagIds = useMemo(
-    () =>
-      pins
-        .filter((pin) => pin.field === 'tagIds')
-        .map((pin) => Number(pin.value))
-        .filter((id) => Number.isFinite(id)),
-    [pins]
-  )
+  const pins = useStore((state) => state.pinnedFilters?.jav || {})
+  const pinnedTagIds = useMemo(() => {
+    const ids = []
+    for (const values of Object.values(pins)) {
+      for (const tagId of values?.tagIds || []) ids.push(Number(tagId))
+    }
+    return ids.filter((id) => Number.isFinite(id))
+  }, [pins])
   const query = useMemo(() => JSON.parse(queryKey), [queryKey])
   const [selectedIds, setSelectedIds] = useState(query.tagIds)
   const [tags, setTags] = useState([])

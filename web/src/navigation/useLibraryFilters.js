@@ -430,6 +430,7 @@ export default function useLibraryFilters({
       items.push({
         key: 'jav-search',
         label: zh(`搜索: ${activeSearch}`, `Search: ${activeSearch}`),
+        pin: { field: 'javSearchTerm', value: activeSearch, label: zh(`搜索: ${activeSearch}`, `Search: ${activeSearch}`) },
         onRemove: () => {
           setJavSearchInput('')
           updateJavFilters({
@@ -513,6 +514,7 @@ export default function useLibraryFilters({
       items.push({
         key: 'jav-prefix',
         label: zh(`番号: ${javPrefix}`, `Code: ${javPrefix}`),
+        pin: { field: 'javPrefix', value: javPrefix, label: zh(`番号: ${javPrefix}`, `Code: ${javPrefix}`) },
         onRemove: () => updateJavFilters({ javPrefix: '' }),
       })
     }
@@ -525,12 +527,14 @@ export default function useLibraryFilters({
       items.push({
         key: 'jav-movie-type',
         label: zh(`影片类型: ${labels[javMovieType]}`, `Movie type: ${labels[javMovieType]}`),
+        pin: { field: 'javMovieType', value: javMovieType, label: zh(`影片类型: ${labels[javMovieType]}`, `Movie type: ${labels[javMovieType]}`) },
         onRemove: () => updateJavFilters({ javMovieType: '' }),
       })
     }
     if (javActorCounts?.length) {
       items.push({
         key: 'jav-actor-counts',
+        pin: { field: 'javActorCounts', value: javActorCounts, label: zh(`女优数量: ${javActorCounts.join('、')}`, `Actress count: ${javActorCounts.join(',')}`) },
         label: zh(
           `女优数量: ${javActorCounts.map((count) => (count === 0 ? '无女优' : `${count} 人`)).join('、')}`,
           `Actress count: ${javActorCounts.map((count) => (count === 0 ? 'No actresses' : count)).join(', ')}`
@@ -541,6 +545,7 @@ export default function useLibraryFilters({
       items.push({
         key: 'jav-solo',
         label: zh('单体作品', 'Solo works'),
+        pin: { field: 'javSoloOnly', value: true, label: zh('单体作品', 'Solo works') },
         onRemove: () => updateJavFilters({ javSoloOnly: false }),
       })
     }

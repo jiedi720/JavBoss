@@ -8,6 +8,7 @@ import useListDisplay from '@/query/useListDisplay'
 import useWebHotkeys from '@/navigation/useWebHotkeys'
 import BackToTopButton from '@/shared/ui/BackToTopButton'
 import JavTagFilter from '@/features/jav/components/JavTagFilter'
+import { pinnedList } from '@/state/createPinnedFilterSlice'
 import useLibraryFilters from '@/navigation/useLibraryFilters'
 import useNotifications from '@/features/notifications/hooks/useNotifications'
 import useVideoTagEditor from '@/features/tags/hooks/useVideoTagEditor'
@@ -210,7 +211,7 @@ export default function App() {
 
   const [javQueryEditorOpen, setJavQueryEditorOpen] = useState(false)
   // 固定筛选：只影响请求参数，不动筛选状态
-  const pinnedJavFilters = useStore((state) => state.pinnedFilters?.jav || [])
+  const pinnedJavFilters = useStore(useShallow((state) => pinnedList(state, 'jav')))
   const togglePinnedFilter = useStore((state) => state.togglePinnedFilter)
   const pinnedJavItems = pinnedJavFilters.map((pin) => ({
     key: `pin-${pin.field}-${pin.value}`,
