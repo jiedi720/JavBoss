@@ -924,9 +924,18 @@ export default function App() {
           !isJavMode ? handleVideoRandomClick : javTab === 'list' ? handleJavRandomClick : null
         }
         historyOpen={historyOpen}
-        onSearchInputChange={
-          historyOpen ? setHistoryQuery : statsOpen ? setStatsQuery : isJavMode ? setJavSearchInput : setSearchInput
-        }
+        onSearchInputChange={(value) => {
+          if (historyOpen) return setHistoryQuery(value)
+          if (statsOpen) return setStatsQuery(value)
+          // 清空输入框时必须同时清掉导航里的搜索字段，否则固定项会把旧条件一直带着。
+          if (isJavMode) {
+            setJavSearchInput(value)
+            if (value === '') useStore.getState().updateQuery({ javSearchTerm: '' })
+            return
+          }
+          setSearchInput(value)
+          if (value === '') useStore.getState().updateQuery({ searchTerm: '' })
+        }}
         onSubmitSearch={historyOpen || statsOpen ? () => {} : isJavMode ? submitJavSearch : submitSearch}
         searchHref={searchHref}
         searchInput={historyOpen ? historyQuery : statsOpen ? statsQuery : searchInput}
