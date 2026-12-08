@@ -14,7 +14,7 @@ import FavoriteBorderRoundedIcon from '@mui/icons-material/FavoriteBorderRounded
 import FavoriteRoundedIcon from '@mui/icons-material/FavoriteRounded'
 import LibraryAddCheckOutlinedIcon from '@mui/icons-material/LibraryAddCheckOutlined'
 import CloseRoundedIcon from '@mui/icons-material/CloseRounded'
-import PushPinOutlinedIcon from '@mui/icons-material/PushPinOutlined'
+import PushPinRoundedIcon from '@mui/icons-material/PushPinRounded'
 import EditRoundedIcon from '@mui/icons-material/EditRounded'
 import ExpandMoreRoundedIcon from '@mui/icons-material/ExpandMoreRounded'
 import FolderOutlinedIcon from '@mui/icons-material/FolderOutlined'
@@ -55,7 +55,7 @@ function FilterChip({ label, onRemove, pinned, onTogglePin }) {
           aria-pressed={Boolean(pinned)}
         >
           <span className="filter-chip__label">{label}</span>
-          {pinned ? <PushPinOutlinedIcon sx={{ fontSize: 16, flexShrink: 0 }} /> : null}
+          {pinned ? <PushPinRoundedIcon sx={{ fontSize: 16, flexShrink: 0 }} /> : null}
         </button>
       ) : (
         <span className="filter-chip__label filter-chip__static">{label}</span>

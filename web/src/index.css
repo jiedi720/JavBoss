@@ -557,13 +557,11 @@ body.has-page-scroll .sticky-pagination {
 }
 
 .filter-chip {
-  position: relative;
   display: inline-flex;
   height: 28px;
   max-width: 13rem;
   flex-shrink: 0;
   align-items: center;
-  padding-right: 0;
   overflow: hidden;
   border: 1px solid var(--theme-filter-chip-border, #dbeafe);
   border-radius: 999px;
