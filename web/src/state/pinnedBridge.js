@@ -81,9 +81,26 @@ export function createPinnedFilterBridge({ set, get }) {
 export function pinnedList(state, scope) {
   const pins = state?.pinnedFilters?.[SCOPES[scope]] || {}
   const labels = state?.pinLabels || readLabels()
+  const fallback = (field, value) => {
+    const name = {
+      javSearchTerm: '搜索',
+      javPrefix: '番号',
+      javMovieType: '影片类型',
+      javActorCounts: '女优数量',
+      javSoloOnly: '单体作品',
+      tagIds: '标签',
+      idolIds: '女优',
+      studio: '片商',
+      series: '系列',
+      favoriteGroupId: '收藏夹',
+    }[field]
+    if (!name) return ''
+    return Array.isArray(value) ? `${name}: ${value.join('、')}` : `${name}: ${value}`
+  }
   return Object.entries(pins).map(([key, values]) => {
     const field = Object.keys(values || {})[0] || ''
     const raw = field ? values[field] : ''
-    return { key, field, value: Array.isArray(raw) ? raw[0] : raw, label: labels[key] || '' }
+    const value = Array.isArray(raw) ? raw[0] : raw
+    return { key, field, value, label: labels[key] || fallback(field, raw) }
   })
 }
