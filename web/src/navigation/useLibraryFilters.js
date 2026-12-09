@@ -670,6 +670,15 @@ export default function useLibraryFilters({
         nextFavoriteRatingMin = 0.5
         nextFavoriteRatingMax = 5
       }
+      // A preset saved before a filter existed must not silently clear it, so
+      // fields the query does not carry keep the current value.
+      const currentState = useStore.getState()
+      const hasOwn = (key) => Object.prototype.hasOwnProperty.call(query || {}, key)
+      const nextFavoriteGroupId = hasOwn('favoriteGroupId')
+        ? Number(query?.favoriteGroupId) > 0
+          ? Number(query.favoriteGroupId)
+          : null
+        : currentState.javFavoriteGroupId ?? null
       saveScrollBeforeUrlStateChange()
       useStore.getState().updateQuery({
         viewMode: 'jav',
@@ -685,12 +694,17 @@ export default function useLibraryFilters({
         javSeriesId: hasSeries ? nextSeriesId : null,
         javSeriesName: nextSeriesName,
         javPrefix: nextPrefix,
-        javSoloOnly: false,
+        javSoloOnly: hasOwn('soloOnly') ? Boolean(query?.soloOnly) : currentState.javSoloOnly,
         javActorCounts: normalizeJavActorCounts(query?.actorCounts),
         javMovieType: normalizeJavMovieType(query?.movieType),
         javWatched: normalizeJavWatched(query?.watched),
-        javFavoriteOnly: Boolean(query?.favoriteOnly),
-        javFavoriteActress: Boolean(query?.favoriteActress),
+        javFavoriteOnly: hasOwn('favoriteOnly')
+          ? Boolean(query?.favoriteOnly)
+          : currentState.javFavoriteOnly,
+        javFavoriteActress: hasOwn('favoriteActress')
+          ? Boolean(query?.favoriteActress)
+          : currentState.javFavoriteActress,
+        javFavoriteGroupId: nextFavoriteGroupId,
         javWorkAgeEnabled: Boolean(query?.workAge?.enabled ?? query?.workAgeEnabled),
         javWorkAgeMin: normalizeWorkAge(query?.workAge?.min ?? query?.workAgeMin, 18),
         javWorkAgeMax: normalizeWorkAge(query?.workAge?.max ?? query?.workAgeMax, 60),
