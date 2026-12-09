@@ -5,6 +5,7 @@ import AppModal from '@/shared/ui/AppModal'
 import { fetchJavs, fetchJavIdols, fetchJavStudios, fetchJavSeries, fetchJavTags } from '@/features/jav/api'
 import { zh } from '@/utils/i18n'
 import { getErrorMessage } from '@/utils/errors'
+import { javTagMatchedAlias, javTagMatchesQuery } from '@/utils/javTag'
 
 const EMPTY = { jav: [], idols: [], studios: [], series: [], tags: [] }
 
@@ -85,8 +86,9 @@ export default function GlobalSearchModal({
         const tags = await tagsRef.current
         const lower = term.toLowerCase()
         return (Array.isArray(tags) ? tags : [])
-          .filter((tag) => `${tag?.name || ''} ${tag?.simplified_name || ''}`.toLowerCase().includes(lower))
+          .filter((tag) => javTagMatchesQuery(tag, lower))
           .slice(0, 8)
+          .map((tag) => ({ ...tag, matched_alias: javTagMatchedAlias(tag, lower) }))
       }
       Promise.all([
         fetchJavs({ limit: 8, search: term }),
@@ -238,7 +240,14 @@ export default function GlobalSearchModal({
         <Section title={zh('标签', 'Tags')} count={results.tags.length}>
           {results.tags.map((item) => (
             <Row key={`tag-${item.id}`} onClick={() => pick(onOpenTag)(item)}>
-              <span className="min-w-0 flex-1 truncate text-xs text-slate-800 dark:text-ui-text">{item.name}</span>
+              <span className="flex min-w-0 flex-1 items-baseline gap-1.5">
+                <span className="truncate text-xs text-slate-800 dark:text-ui-text">{item.name}</span>
+                {item.matched_alias ? (
+                  <span className="shrink-0 truncate text-[10px] text-slate-400 dark:text-ui-faint">
+                    {zh(`含「${item.matched_alias}」`, `incl. “${item.matched_alias}”`)}
+                  </span>
+                ) : null}
+              </span>
               <span className="shrink-0 text-[11px] text-slate-400 dark:text-ui-faint">
                 {item.count ? zh(`${item.count} 部`, `${item.count}`) : ''}
               </span>

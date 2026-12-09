@@ -24,6 +24,7 @@ import SortableList from '@/shared/ui/SortableList'
 import TagBar from '@/features/tags/components/TagBar'
 import { withDefaultTagCategory, groupTagsByCategory } from '@/features/tags/tagCategories'
 import { zh } from '@/utils/i18n'
+import { javTagSearchText } from '@/utils/javTag'
 import { getErrorMessage } from '@/utils/errors'
 
 const compactButtonSx = {
@@ -296,9 +297,9 @@ export default function TagManagementModal({
           Boolean(tag?.is_user)
       if (!useful) return false
       if (!needle) return true
-      if (String(tag?.name || '').toLowerCase().includes(needle)) return true
-      const aliases = aliasIndex.get(Number(tag?.id)) || []
-      return aliases.some((alias) => alias.includes(needle))
+      if (javTagSearchText(tag).includes(needle)) return true
+      // Older payloads may not carry tag.aliases yet; fall back to the alias list.
+      return (aliasIndex.get(Number(tag?.id)) || []).some((alias) => alias.includes(needle))
     })
     return [...visibleTags].sort((a, b) => {
       const editableA = Boolean(isTagEditable(a))

@@ -33,6 +33,11 @@ type JavTagCount struct {
 	Count          int64  `json:"count"`
 	SortOrder      int    `json:"sort_order"`
 	Color          string `json:"color,omitempty"`
+	// Aliases carries every merged-away spelling of the tag in both the original
+	// and simplified form, so any tag search box (global search, tag manager,
+	// filter editor) can resolve "内衣" to the surviving "ランジェリーナ" without
+	// each caller re-implementing the traditional/simplified fold.
+	Aliases []string `json:"aliases,omitempty"`
 }
 
 // JavTagOrganizeResult summarizes a JavBus category import.
@@ -648,7 +653,74 @@ func (store *Store) ListJavTags(ctx context.Context, directoryIDs []int64) ([]Ja
 	for i := range tags {
 		tags[i].SimplifiedName = util.SimplifyChineseName(tags[i].Name)
 	}
+	if err := store.attachJavTagAliases(ctx, tags); err != nil {
+		logging.Error("%v", err)
+	}
 	return tags, nil
+}
+
+// javTagAliasMatchIDs lists the surviving tags whose merged-away spellings
+// contain the folded needle, so a tag search can resolve them.
+func (store *Store) javTagAliasMatchIDs(ctx context.Context, needle string) []int64 {
+	key, ok := JavTagAliasKey(needle)
+	if !ok {
+		return nil
+	}
+	var aliases []models.JavTagAlias
+	if err := store.conn.WithContext(ctx).Find(&aliases).Error; err != nil {
+		return nil
+	}
+	ids := []int64{}
+	for _, alias := range aliases {
+		if alias.CanonicalTagID <= 0 {
+			continue
+		}
+		if strings.Contains(alias.AliasNorm, key) {
+			ids = append(ids, alias.CanonicalTagID)
+		}
+	}
+	return ids
+}
+
+// attachJavTagAliases fills every tag row with its merged-away spellings, both
+// as stored and simplified, for client-side tag search boxes.
+func (store *Store) attachJavTagAliases(ctx context.Context, tags []JavTagCount) error {
+	if len(tags) == 0 {
+		return nil
+	}
+	var aliases []models.JavTagAlias
+	if err := store.conn.WithContext(ctx).Find(&aliases).Error; err != nil {
+		return fmt.Errorf("list jav tag aliases: %w", err)
+	}
+	byTag := make(map[int64][]string, len(aliases))
+	for _, alias := range aliases {
+		name := strings.TrimSpace(alias.Alias)
+		if name == "" {
+			continue
+		}
+		forms := []string{name}
+		if simplified := strings.TrimSpace(util.SimplifyChineseName(name)); simplified != "" && simplified != name {
+			forms = append(forms, simplified)
+		}
+		byTag[alias.CanonicalTagID] = append(byTag[alias.CanonicalTagID], forms...)
+	}
+	for i := range tags {
+		extra := byTag[tags[i].ID]
+		if len(extra) == 0 {
+			continue
+		}
+		seen := map[string]bool{strings.ToLower(tags[i].Name): true}
+		names := make([]string, 0, len(extra))
+		for _, value := range extra {
+			if seen[strings.ToLower(value)] {
+				continue
+			}
+			seen[strings.ToLower(value)] = true
+			names = append(names, value)
+		}
+		tags[i].Aliases = names
+	}
+	return nil
 }
 
 func (store *Store) listJavTagsForProviders(ctx context.Context, directoryIDs []int64, providers []int, outputProvider int) ([]JavTagCount, error) {
@@ -704,6 +776,9 @@ func (store *Store) ListJavTagFilterOptions(ctx context.Context, idolIDs, tagIDs
 	tags := append(scrapedTags, userTags...)
 	for i := range tags {
 		tags[i].SimplifiedName = util.SimplifyChineseName(tags[i].Name)
+	}
+	if err := store.attachJavTagAliases(ctx, tags); err != nil {
+		logging.Error("%v", err)
 	}
 	return tags, nil
 }
@@ -1850,7 +1925,15 @@ func (store *Store) ListJavFilterOptions(ctx context.Context, idolIDs []int64, t
 		Joins("JOIN jav_tag_map jtm_option ON jtm_option.jav_id = matched.id AND jtm_option.provider IN ?", visibleProviders).
 		Joins("JOIN jav_tag jt ON jt.id = jtm_option.jav_tag_id")
 	if tagSearch := strings.TrimSpace(optionSearches.Tag); tagSearch != "" {
-		tagQuery = tagQuery.Where("jt.name LIKE ?", fmt.Sprintf("%%%s%%", tagSearch))
+		// A merged-away spelling must still find the surviving tag: LIKE alone
+		// misses it (the old row is gone, and 内/內 differ), so also match rows
+		// whose alias key contains the folded search term.
+		like := fmt.Sprintf("%%%s%%", tagSearch)
+		if aliasIDs := store.javTagAliasMatchIDs(ctx, tagSearch); len(aliasIDs) > 0 {
+			tagQuery = tagQuery.Where("jt.name LIKE ? OR jt.id IN ?", like, aliasIDs)
+		} else {
+			tagQuery = tagQuery.Where("jt.name LIKE ?", like)
+		}
 	}
 	if err := tagQuery.
 		Select("jt.id, jt.name, CASE WHEN COALESCE(jt.is_user, 0) = 1 THEN ? ELSE ? END AS provider, COUNT(DISTINCT matched.id) AS count", int(metadata.ProviderUser), int(metadata.ProviderJavBus)).
@@ -1862,6 +1945,9 @@ func (store *Store) ListJavFilterOptions(ctx context.Context, idolIDs []int64, t
 	}
 	for i := range result.Tags {
 		result.Tags[i].SimplifiedName = util.SimplifyChineseName(result.Tags[i].Name)
+	}
+	if err := store.attachJavTagAliases(ctx, result.Tags); err != nil {
+		logging.Error("%v", err)
 	}
 
 	studioQuery := store.conn.WithContext(ctx).

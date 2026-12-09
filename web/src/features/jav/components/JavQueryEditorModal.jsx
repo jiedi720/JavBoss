@@ -22,7 +22,7 @@ import {
 import { zh } from '@/utils/i18n'
 import { getErrorMessage } from '@/utils/errors'
 import { getIdolDisplayName } from '@/utils/javIdol'
-import { withJavTagDisplayName } from '@/utils/javTag'
+import { javTagMatchesQuery, withJavTagDisplayName } from '@/utils/javTag'
 
 const EMPTY_FILTER_OPTIONS = {
   total: 0,
@@ -462,11 +462,7 @@ export default function JavQueryEditorModal({
       .filter((tag) => {
         if (selected.has(Number(tag?.id))) return false
         if (!query) return true
-        return [tag?.name, tag?.original_name, tag?.simplified_name]
-          .filter(Boolean)
-          .join(' ')
-          .toLowerCase()
-          .includes(query)
+        return javTagMatchesQuery(tag, query)
       })
       .sort((a, b) => {
         const typeOrder = Number(isUserJavTag(b)) - Number(isUserJavTag(a))
