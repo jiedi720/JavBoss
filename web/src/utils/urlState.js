@@ -160,21 +160,17 @@ export const parseUrlState = (searchString = window.location.search, options = {
     watched: parseJavWatched(sp.get('watched')),
     favoriteOnly: sp.get('favorite_only') === '1',
     favoriteActress: sp.get('favorite_actress') === '1',
-    // One parse for the work-age range, published in every shape the app reads:
-    // the flat trio for the navigation layer, the object for legacy callers.
+    // Only the flat trio is published. A stale `workAge` object survives the
+    // page-state spread, and the URL builder would then keep re-emitting the
+    // old range — which made the chip impossible to switch off.
     ...(() => {
       const min = Number(sp.get('work_age_min'))
       const max = Number(sp.get('work_age_max'))
       const valid =
         Number.isFinite(min) && Number.isFinite(max) && min >= 18 && max <= 90 && min <= max
       return valid
-        ? { workAgeEnabled: true, workAgeMin: min, workAgeMax: max, workAge: { enabled: true, min, max } }
-        : {
-            workAgeEnabled: false,
-            workAgeMin: 18,
-            workAgeMax: 60,
-            workAge: { enabled: false, min: 18, max: 60 },
-          }
+        ? { workAgeEnabled: true, workAgeMin: min, workAgeMax: max }
+        : { workAgeEnabled: false, workAgeMin: 18, workAgeMax: 60 }
     })(),
     actorCounts: normalizeJavActorCounts((sp.get('actor_counts') || '').split(',')),
     movieType: normalizeJavMovieType(sp.get('movie_type')),
@@ -249,11 +245,14 @@ export const buildUrlFromState = (state, basePath = window.location.pathname) =>
     }
     // The navigation layer keeps flat query fields; older callers pass a
     // workAge object. Accept either so the range survives a URL round trip.
-    const workAgeDraft = state.jav.workAge?.enabled
-      ? state.jav.workAge
-      : state.jav.workAgeEnabled
-        ? { min: state.jav.workAgeMin, max: state.jav.workAgeMax }
-        : null
+    const workAgeDraft =
+      state.jav.workAgeEnabled !== undefined
+        ? state.jav.workAgeEnabled
+          ? { min: state.jav.workAgeMin, max: state.jav.workAgeMax }
+          : null
+        : state.jav.workAge?.enabled
+          ? state.jav.workAge
+          : null
     if (state.jav.tab === 'list' && workAgeDraft) {
       sp.set('work_age_min', String(workAgeDraft.min))
       sp.set('work_age_max', String(workAgeDraft.max))
