@@ -68,7 +68,10 @@ export default function ExternalLinkGroup({ group, label, sites, references, onC
       <div className="mb-3 flex items-center justify-between gap-2">
         <span className="text-sm font-medium">{label}</span>
         <span className="text-xs tabular-nums text-slate-500 dark:text-ui-faint">
-          {zh(`已添加 ${references.length} 个`, `${references.length} added`)}
+          {zh(
+            `已添加 ${references.filter((id) => id !== '').length} 个`,
+            `${references.filter((id) => id !== '').length} added`
+          )}
         </span>
       </div>
       <ol
@@ -90,23 +93,13 @@ export default function ExternalLinkGroup({ group, label, sites, references, onC
       >
         {selected.map((site, index) => {
           if (site.hole) {
+            // 换行标记：只是这一行到此为止，不再显示成一条「空位」记录。
             return (
               <li
                 key={`hole-${index}`}
-                className="flex min-w-0 items-center gap-2 rounded-lg border border-dashed border-slate-300 bg-transparent px-2 py-1 text-xs text-slate-400 dark:border-ui-border dark:text-ui-faint"
-              >
-                <span className="w-4 text-center tabular-nums">{index + 1}</span>
-                <span className="flex-1">{zh('空位', 'Empty slot')}</span>
-                <button
-                  type="button"
-                  aria-label={zh('移除这个空位', 'Remove this empty slot')}
-                  title={zh('移除空位', 'Remove slot')}
-                  className="flex h-6 w-6 items-center justify-center rounded text-slate-400 hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-500/10"
-                  onClick={() => onChange(references.filter((_, i) => i !== index))}
-                >
-                  <CloseRoundedIcon sx={{ fontSize: 14 }} />
-                </button>
-              </li>
+                aria-hidden="true"
+                className="my-0.5 border-t border-dashed border-slate-300 dark:border-ui-border"
+              />
             )
           }
           const details = externalSiteDetails(site)
@@ -147,7 +140,7 @@ export default function ExternalLinkGroup({ group, label, sites, references, onC
                 aria-hidden="true"
                 className="w-4 shrink-0 text-center text-xs tabular-nums text-slate-400"
               >
-                {index + 1}
+                {references.slice(0, index).filter((id) => id !== '').length + 1}
               </span>
               <img
                 src={details.icon}

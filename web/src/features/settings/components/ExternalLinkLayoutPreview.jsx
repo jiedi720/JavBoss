@@ -37,10 +37,11 @@ export default function ExternalLinkLayoutPreview({
   // 插入：把图标放到竖线所在的位置，后面的依次后移。
   const insertAt = (sourceKey, targetKey, side = 'before') => {
     if (!sourceKey || !targetKey || sourceKey === targetKey) return
-    const ids = [...(references || [])].filter((id) => id !== '')
+    const ids = [...(references || [])]
     const from = ids.indexOf(sourceKey)
     if (from === -1) return
-    ids.splice(from, 1)
+    // 拖走后原位留空：这样第二行可以是 5 个、第三行 4 个，不会互相顶替。
+    ids[from] = ''
     const anchor = ids.indexOf(targetKey)
     if (anchor === -1) return
     ids.splice(side === 'after' ? anchor + 1 : anchor, 0, sourceKey)
@@ -130,7 +131,7 @@ export default function ExternalLinkLayoutPreview({
                         <span
                           key={site.id}
                           aria-hidden="true"
-                          className="h-7 w-7 shrink-0 rounded-full border border-dashed border-white/25"
+                          className="h-7 w-7 shrink-0"
                         />
                       )
                     }

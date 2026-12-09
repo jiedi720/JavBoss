@@ -164,12 +164,12 @@ export function parseExternalLinks(raw) {
             ? [...value.groups[group]]
             : defaultSiteReferences(group)
           const mapped = refs.map((ref) => remap.get(ref) || ref)
-          // 空位（老版本拖拽留下的 ''）不再保留：直接去掉，后面的依次前移。
+          // 空字符串是「换行/留白」：保留它的位置，去掉重复的真实站点 id。
           const seenIds = new Set()
           return [
             group,
             mapped.filter((ref) => {
-              if (ref === '') return false
+              if (ref === '') return true
               if (seenIds.has(ref)) return false
               seenIds.add(ref)
               return true
