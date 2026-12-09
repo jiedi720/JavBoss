@@ -714,7 +714,12 @@ export default function JavRescrapeModal({ open, item, onClose, onApplied }) {
   // whatever the sources have already reported.
   const rows = useMemo(() => {
     if (Array.isArray(data?.fields) && data.fields.length > 0) {
-      return data.fields
+      // 后端只回它这次拿到的字段；缺的（比如入库时没刮到男优）补齐成空行，
+      // 这样每一行都能单独「只刮削当前项」。
+      const byKey = new Map(data.fields.map((field) => [field.key, field]))
+      return FIELD_ORDER.map(
+        (key) => byKey.get(key) || { key, source: '', value: null, has_data: false }
+      )
     }
     return FIELD_ORDER.map((key) => {
       const hit = liveFields[key]
