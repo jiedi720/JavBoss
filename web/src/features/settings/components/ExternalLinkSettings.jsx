@@ -16,6 +16,7 @@ import {
   removeExternalSite,
 } from '@/features/jav/externalLinks'
 import ExternalLinkGroup from '@/features/settings/components/ExternalLinkGroup'
+import ExternalLinkLayoutPreview from '@/features/settings/components/ExternalLinkLayoutPreview'
 import { saveExternalLinkSettings } from '@/features/settings/actions'
 import { useStore } from '@/store'
 import { getErrorMessage } from '@/utils/errors'
@@ -35,6 +36,7 @@ export default function ExternalLinkSettings({ onClose }) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [success, setSuccess] = useState('')
+  const [previewGroup, setPreviewGroup] = useState('censored')
   const errorRef = useRef(null)
   const value = draft || parseExternalLinks(raw)
 
@@ -389,6 +391,38 @@ export default function ExternalLinkSettings({ onClose }) {
                     'Controls how many rows of link icons and how many per row appear on the cover; the order follows the list below.'
                   )}
                 </p>
+              </div>
+              <div className="mb-4 space-y-3">
+                <div className="flex flex-wrap items-center gap-2 text-xs text-slate-600 dark:text-ui-secondary">
+                  <span>{zh('预览分组', 'Preview group')}</span>
+                  {EXTERNAL_LINK_GROUPS.map((group) => (
+                    <button
+                      key={`preview-${group}`}
+                      type="button"
+                      onClick={() => setPreviewGroup(group)}
+                      className={`rounded-lg border px-2 py-1 ${
+                        previewGroup === group
+                          ? 'border-ui-primary text-ui-primary'
+                          : 'border-slate-300 hover:bg-slate-100 dark:border-ui-border dark:hover:bg-ui-hover'
+                      }`}
+                    >
+                      {groupLabel(group)}
+                    </button>
+                  ))}
+                </div>
+                <ExternalLinkLayoutPreview
+                  sites={value.sites}
+                  references={value.groups[previewGroup]}
+                  layout={value.layout}
+                  group={previewGroup}
+                  groupLabel={groupLabel}
+                  onChange={(references) =>
+                    change((entry) => ({
+                      ...entry,
+                      groups: { ...entry.groups, [previewGroup]: references },
+                    }))
+                  }
+                />
               </div>
               <div className="flex flex-wrap items-end gap-4">
                 <label className="flex flex-col gap-1 text-xs text-slate-600 dark:text-ui-secondary">
