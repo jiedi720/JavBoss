@@ -160,18 +160,21 @@ export const parseUrlState = (searchString = window.location.search, options = {
     watched: parseJavWatched(sp.get('watched')),
     favoriteOnly: sp.get('favorite_only') === '1',
     favoriteActress: sp.get('favorite_actress') === '1',
-    workAgeEnabled: (() => {
+    // One parse for the work-age range, published in every shape the app reads:
+    // the flat trio for the navigation layer, the object for legacy callers.
+    ...(() => {
       const min = Number(sp.get('work_age_min'))
       const max = Number(sp.get('work_age_max'))
-      return Number.isFinite(min) && Number.isFinite(max) && min >= 18 && max <= 90 && min <= max
-    })(),
-    workAge: (() => {
-      const min = Number(sp.get('work_age_min'))
-      const max = Number(sp.get('work_age_max'))
-      if (!Number.isFinite(min) || !Number.isFinite(max) || min < 18 || max > 90 || min > max) {
-        return { enabled: false, min: 18, max: 60 }
-      }
-      return { enabled: true, min, max }
+      const valid =
+        Number.isFinite(min) && Number.isFinite(max) && min >= 18 && max <= 90 && min <= max
+      return valid
+        ? { workAgeEnabled: true, workAgeMin: min, workAgeMax: max, workAge: { enabled: true, min, max } }
+        : {
+            workAgeEnabled: false,
+            workAgeMin: 18,
+            workAgeMax: 60,
+            workAge: { enabled: false, min: 18, max: 60 },
+          }
     })(),
     actorCounts: normalizeJavActorCounts((sp.get('actor_counts') || '').split(',')),
     movieType: normalizeJavMovieType(sp.get('movie_type')),
@@ -244,9 +247,16 @@ export const buildUrlFromState = (state, basePath = window.location.pathname) =>
     if (state.jav.tab === 'list' && state.jav.favoriteOnly) {
       sp.set('favorite_only', '1')
     }
-    if (state.jav.tab === 'list' && state.jav.workAge?.enabled) {
-      sp.set('work_age_min', String(state.jav.workAge.min))
-      sp.set('work_age_max', String(state.jav.workAge.max))
+    // The navigation layer keeps flat query fields; older callers pass a
+    // workAge object. Accept either so the range survives a URL round trip.
+    const workAgeDraft = state.jav.workAge?.enabled
+      ? state.jav.workAge
+      : state.jav.workAgeEnabled
+        ? { min: state.jav.workAgeMin, max: state.jav.workAgeMax }
+        : null
+    if (state.jav.tab === 'list' && workAgeDraft) {
+      sp.set('work_age_min', String(workAgeDraft.min))
+      sp.set('work_age_max', String(workAgeDraft.max))
     }
     if (state.jav.tab === 'list' && state.jav.watched) {
       sp.set('watched', state.jav.watched)
@@ -379,9 +389,9 @@ export const normalizeUrlStateFromStore = (store, tagsByName) => {
       watched: store.javWatched || '',
       favoriteOnly: Boolean(store.javFavoriteOnly),
       favoriteActress: Boolean(store.javFavoriteActress),
-      workAge: store.javWorkAgeEnabled
-        ? { enabled: true, min: store.javWorkAgeMin, max: store.javWorkAgeMax }
-        : { enabled: false, min: store.javWorkAgeMin || 18, max: store.javWorkAgeMax || 60 },
+      workAgeEnabled: Boolean(store.javWorkAgeEnabled),
+      workAgeMin: store.javWorkAgeMin || 18,
+      workAgeMax: store.javWorkAgeMax || 60,
       actorCounts: normalizeJavActorCounts(store.javActorCounts),
       movieType: normalizeJavMovieType(store.javMovieType),
       favoriteRatingEnabled: Boolean(store.javFavoriteRatingEnabled),

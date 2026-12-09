@@ -589,6 +589,19 @@ export function normalizeJavMovieType(value) {
 // One favorite-rating normalizer for every entry point (editor, pin apply, URL
 // restore). 0 is a real bound meaning "unrated", so the floor is 0, not 0.5; a
 // range that clamped 0 up to 0.5 silently turned 0–0 into "only half-star works".
+// Watch state is a closed set: '' (any), 'watched', 'unwatched'.
+export function normalizeJavWatched(value) {
+  return value === 'watched' || value === 'unwatched' ? value : ''
+}
+
+// Work age (how old the actress was when the work came out): integer years,
+// 18 = the lowest age the filter exposes, 90 = the ceiling the URL parser accepts.
+export function normalizeWorkAge(value, fallback) {
+  const parsed = Math.round(Number(value))
+  if (!Number.isFinite(parsed)) return fallback
+  return Math.min(90, Math.max(18, parsed))
+}
+
 export function normalizeFavoriteRating(value, fallback) {
   const parsed = Number(value)
   if (!Number.isFinite(parsed)) return fallback

@@ -99,6 +99,12 @@ export default function App() {
     javFavoriteRatingMin,
     javFavoriteRatingMax,
     javFavoriteGroupId,
+    javWatched,
+    javFavoriteOnly,
+    javFavoriteActress,
+    javWorkAgeEnabled,
+    javWorkAgeMin,
+    javWorkAgeMax,
     javItems,
     loadJavTags,
     idolProfileFilters,
@@ -146,6 +152,12 @@ export default function App() {
       javFavoriteRatingMin: s.javFavoriteRatingMin,
       javFavoriteRatingMax: s.javFavoriteRatingMax,
       javFavoriteGroupId: s.javFavoriteGroupId,
+      javWatched: s.javWatched,
+      javFavoriteOnly: s.javFavoriteOnly,
+      javFavoriteActress: s.javFavoriteActress,
+      javWorkAgeEnabled: s.javWorkAgeEnabled,
+      javWorkAgeMin: s.javWorkAgeMin,
+      javWorkAgeMax: s.javWorkAgeMax,
       javItems: s.javItems,
       loadJavTags: s.loadJavTags,
       idolProfileFilters: s.idolProfileFilters,
@@ -208,6 +220,9 @@ export default function App() {
       favoriteRatingMax: s.javFavoriteRatingMax,
       favoriteOnly: Boolean(s.javFavoriteOnly),
       favoriteActress: Boolean(s.javFavoriteActress),
+      workAgeEnabled: Boolean(s.javWorkAgeEnabled),
+      workAgeMin: s.javWorkAgeMin,
+      workAgeMax: s.javWorkAgeMax,
       favoriteGroupId: Number(s.javFavoriteGroupId) > 0 ? Number(s.javFavoriteGroupId) : null,
     }
   }, [])
@@ -1012,6 +1027,12 @@ export default function App() {
         favoriteRatingEnabled={javFavoriteRatingEnabled}
         favoriteRatingMin={javFavoriteRatingMin}
         favoriteRatingMax={javFavoriteRatingMax}
+        watched={javWatched}
+        favoriteOnly={javFavoriteOnly}
+        favoriteActress={javFavoriteActress}
+        workAgeEnabled={javWorkAgeEnabled}
+        workAgeMin={javWorkAgeMin}
+        workAgeMax={javWorkAgeMax}
       />
 
       <VideoScreenshotsModal

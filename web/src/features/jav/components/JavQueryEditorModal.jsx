@@ -17,6 +17,7 @@ import {
   normalizeJavActorCounts,
   normalizeJavMovieType,
   normalizeFavoriteRating,
+  normalizeWorkAge,
 } from '@/constants/jav'
 import { zh } from '@/utils/i18n'
 import { getErrorMessage } from '@/utils/errors'
@@ -610,6 +611,9 @@ export default function JavQueryEditorModal({
     setStudioPickerOpen(false)
     setSelectedSeries(null)
     setSelectedSoloOnly(false)
+    setSelectedWatched('')
+    setSelectedWorkAgeEnabled(false)
+    setSelectedWorkAgeRange([18, 60])
     setSelectedFavoriteOnly(false)
     setSelectedFavoriteActress(false)
     setSelectedFavoriteRatingEnabled(false)
@@ -683,6 +687,12 @@ export default function JavQueryEditorModal({
     setSelectedFavoriteOnly(Boolean(query.favoriteOnly))
     setSelectedFavoriteActress(Boolean(query.favoriteActress))
     setSelectedFavoriteGroupId(Number(query.favoriteGroupId) > 0 ? Number(query.favoriteGroupId) : null)
+    const workAgeEnabled = Boolean(query.workAge?.enabled ?? query.workAgeEnabled)
+    setSelectedWorkAgeEnabled(workAgeEnabled)
+    setSelectedWorkAgeRange([
+      normalizeWorkAge(query.workAge?.min ?? query.workAgeMin, 18),
+      normalizeWorkAge(query.workAge?.max ?? query.workAgeMax, 60),
+    ])
     const min = normalizeFavoriteRating(query.favoriteRatingMin, 0.5)
     const max = normalizeFavoriteRating(query.favoriteRatingMax, 5)
     setSelectedFavoriteRatingRange(min <= max ? [min, max] : [0.5, 5])

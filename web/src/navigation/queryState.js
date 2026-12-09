@@ -32,6 +32,12 @@ const javFields = {
   javFavoriteRatingMin: 'favoriteRatingMin',
   javFavoriteRatingMax: 'favoriteRatingMax',
   javFavoriteGroupId: 'favoriteGroupId',
+  javWatched: 'watched',
+  javFavoriteOnly: 'favoriteOnly',
+  javFavoriteActress: 'favoriteActress',
+  javWorkAgeEnabled: 'workAgeEnabled',
+  javWorkAgeMin: 'workAgeMin',
+  javWorkAgeMax: 'workAgeMax',
   javTempSort: 'tempSort',
   javRandomSeed: 'seed',
 }
