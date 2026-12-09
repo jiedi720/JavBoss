@@ -51,19 +51,24 @@ export default function ExternalLinkLayoutPreview({
     return out
   }
 
-  // 拖动 = 把图标放到某一格：落到空位就把它补上，落到图标上就插到它前面。
-  const moveToCell = (sourceKey, cellIndex) => {
-    if (!sourceKey || cellIndex === null || cellIndex === undefined) return
+  // 拖动有两种落点：
+  //   落在图标中间 → 换成这个位置（两个图标互换，绿色圆圈标记）
+  //   落在两个图标之间（左右边缘）→ 插到那个缝隙里（绿色竖线标记）
+  const moveToCell = (sourceKey, target) => {
+    if (!sourceKey || !target) return
     const ids = [...(references || [])]
     const from = ids.indexOf(sourceKey)
-    if (from === -1 || cellIndex === from) return
-    if (ids[cellIndex] === '') {
-      // 补空位：图标填进这个空位，原来那一格变成空位——每行几个由你摆，空位也能挪走。
-      ids[cellIndex] = sourceKey
-      ids[from] = ''
-    } else {
+    if (from === -1) return
+    if (target.mode === 'insert') {
+      const slot = target.index
+      if (slot === from || slot === from + 1) return
       ids.splice(from, 1)
-      ids.splice(cellIndex > from ? cellIndex - 1 : cellIndex, 0, sourceKey)
+      ids.splice(slot > from ? slot - 1 : slot, 0, sourceKey)
+    } else {
+      if (target.index === from) return
+      const targetID = ids[target.index]
+      ids[target.index] = sourceKey
+      ids[from] = targetID
     }
     onChange(tidy(ids))
   }
@@ -96,10 +101,16 @@ export default function ExternalLinkLayoutPreview({
       .filter((item) => Math.abs(item.rect.top + item.rect.height / 2 - bestRow) < item.rect.height)
       .sort((a, b) => a.rect.left - b.rect.left)
     if (rowCells.length === 0) return null
-    for (const item of rowCells) {
-      if (clientX < item.rect.left + item.rect.width / 2) return item.index
+    for (let i = 0; i < rowCells.length; i += 1) {
+      const item = rowCells[i]
+      const edge = Math.max(4, item.rect.width * 0.3)
+      if (clientX < item.rect.left + edge) return { index: item.index, mode: 'insert' }
+      if (clientX < item.rect.left + item.rect.width - edge) {
+        return { index: item.index, mode: 'replace' }
+      }
+      if (i === rowCells.length - 1) return { index: item.index + 1, mode: 'insert' }
     }
-    return rowCells[rowCells.length - 1].index
+    return null
   }
 
   const handleDragOver = (event) => {
@@ -107,13 +118,16 @@ export default function ExternalLinkLayoutPreview({
     event.preventDefault()
     event.dataTransfer.dropEffect = 'move'
     const next = cellAt(event.clientX, event.clientY)
-    if (next !== dropTarget) setDropTarget(next)
+    const same =
+      (next?.index ?? null) === (dropTarget?.index ?? null) &&
+      (next?.mode ?? '') === (dropTarget?.mode ?? '')
+    if (!same) setDropTarget(next)
   }
 
   const handleDrop = (event) => {
     event.preventDefault()
     const cell = dropTarget === null ? cellAt(event.clientX, event.clientY) : dropTarget
-    if (cell !== null && cell !== undefined) moveToCell(dragKey, cell)
+    if (cell) moveToCell(dragKey, cell)
     setDragKey('')
     setDropTarget(null)
   }
@@ -141,8 +155,12 @@ export default function ExternalLinkLayoutPreview({
                 >
                   {row.map((site, cellIndexInRow) => {
                     const index = rowIndex * cols + cellIndexInRow
+                    const replace = dropTarget?.mode === 'replace' && dropTarget.index === index
+                    const insertLeft = dropTarget?.mode === 'insert' && dropTarget.index === index
+                    const insertLine = insertLeft ? (
+                      <span className="pointer-events-none absolute -left-[5px] top-0 h-7 w-[2px] rounded-full bg-emerald-400" />
+                    ) : null
                     if (site.hole) {
-                      const active = dropTarget === index
                       return (
                         <button
                           key={site.id}
@@ -154,23 +172,25 @@ export default function ExternalLinkLayoutPreview({
                             ids.splice(index, 1)
                             onChange(tidy(ids))
                           }}
-                          className={`h-7 w-7 shrink-0 rounded-full border border-dashed ${
-                            active
+                          className={`relative h-7 w-7 shrink-0 rounded-full border border-dashed ${
+                            replace
                               ? 'border-emerald-400 bg-emerald-400/20'
                               : 'border-white/25 hover:border-white/60'
                           }`}
-                        />
+                        >
+                          {insertLine}
+                        </button>
                       )
                     }
-                    const active = dropTarget === index
                     return (
                       <div
                         key={site.id}
                         data-cell={index}
                         className={`relative rounded-full ${
-                          active ? 'ring-2 ring-emerald-400' : ''
+                          replace ? 'ring-2 ring-emerald-400' : ''
                         }`}
                       >
+                        {insertLine}
                         <button
                           type="button"
                           draggable
@@ -190,6 +210,11 @@ export default function ExternalLinkLayoutPreview({
                       </div>
                     )
                   })}
+                  {dropTarget?.mode === 'insert' &&
+                    (dropTarget.index === (rowIndex + 1) * cols ||
+                      (rowIndex === chunks.length - 1 && dropTarget.index === entries.length)) && (
+                      <span className="pointer-events-none relative -ml-1 h-7 w-[2px] rounded-full bg-emerald-400" />
+                    )}
                 </div>
               ))
             ) : (
