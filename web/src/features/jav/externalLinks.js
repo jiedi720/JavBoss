@@ -78,7 +78,7 @@ const sites = {
     name: 'JavRanking',
     origin: 'https://javranking.cc',
     path: '/zh-hans/search/?q={code}',
-    icon: '/ico/javranking.webp',
+    icon: '/ico/javranking.png',
   },
   jphoo: {
     name: 'JPHoo',
@@ -86,14 +86,20 @@ const sites = {
     path: '/works/{code}',
     icon: '/ico/jphoo.ico',
   },
+  machoav: {
+    name: 'マッチョAV図鑑',
+    origin: 'https://macho-av.net',
+    path: '/{code}',
+    icon: '/ico/machoav.png',
+  },
 }
 
 export const DEFAULT_LINK_LAYOUT = { rows: 0, cols: 6 }
 
 export function defaultSiteReferences(group) {
   return group === 'uncensored'
-    ? ['javbus', 'javdb', 'avsox', 'avbase', 'dmm', 'mgstage', 'njavtv', 'avwiki', 'mteam', 'ltxlib', 'javranking', 'jphoo']
-    : ['javlibrary', 'javbus', 'javdb', 'javmenu', 'avbase', 'missav', 'dmm', 'mgstage', 'njavtv', 'avwiki', 'mteam', 'ltxlib', 'javranking', 'jphoo']
+    ? ['javbus', 'javdb', 'avsox', 'avbase', 'dmm', 'mgstage', 'njavtv', 'avwiki', 'mteam', 'ltxlib', 'javranking', 'jphoo', 'machoav']
+    : ['javlibrary', 'javbus', 'javdb', 'javmenu', 'avbase', 'missav', 'dmm', 'mgstage', 'njavtv', 'avwiki', 'mteam', 'ltxlib', 'javranking', 'jphoo', 'machoav']
 }
 
 export function externalSiteDetails(site) {

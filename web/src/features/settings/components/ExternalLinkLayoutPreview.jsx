@@ -31,15 +31,15 @@ export default function ExternalLinkLayoutPreview({
   const chunks = []
   for (let i = 0; i < entries.length; i += cols) chunks.push(entries.slice(i, i + cols))
 
-  const move = (sourceKey, targetKey, side = 'before') => {
+  // 拖到谁身上就和谁换位：其它图标一个都不动，不做自动补位。
+  const swap = (sourceKey, targetKey) => {
     if (!sourceKey || !targetKey || sourceKey === targetKey) return
     const ids = [...(references || [])]
     const from = ids.indexOf(sourceKey)
-    if (from === -1) return
-    ids.splice(from, 1)
-    const anchor = ids.indexOf(targetKey)
-    if (anchor === -1) return
-    ids.splice(side === 'after' ? anchor + 1 : anchor, 0, sourceKey)
+    const to = ids.indexOf(targetKey)
+    if (from === -1 || to === -1) return
+    ids[from] = targetKey
+    ids[to] = sourceKey
     onChange(ids)
   }
 
@@ -94,7 +94,7 @@ export default function ExternalLinkLayoutPreview({
   const handleDrop = (event) => {
     event.preventDefault()
     const target = dropTarget || hitTest(event.clientX, event.clientY)
-    if (target) move(dragKey, target.key, target.side)
+    if (target) swap(dragKey, target.key)
     setDragKey('')
     setDropTarget(null)
   }
@@ -124,12 +124,6 @@ export default function ExternalLinkLayoutPreview({
                     const active = dropTarget?.key === site.id
                     return (
                       <div key={site.id} className="relative">
-                        {active && dropTarget?.side === 'before' && (
-                          <span className="pointer-events-none absolute -left-[5px] top-0 h-7 w-[2px] rounded-full bg-emerald-400" />
-                        )}
-                        {active && dropTarget?.side === 'after' && (
-                          <span className="pointer-events-none absolute -right-[5px] top-0 h-7 w-[2px] rounded-full bg-emerald-400" />
-                        )}
                         <button
                           type="button"
                           draggable
@@ -142,6 +136,8 @@ export default function ExternalLinkLayoutPreview({
                           title={zh(`拖动调整 ${site.name} 的位置`, `Drag to reorder ${site.name}`)}
                           className={`flex h-7 w-7 cursor-grab items-center justify-center rounded-full bg-black/70 shadow-lg shadow-black/50 transition active:cursor-grabbing ${
                             dragKey === site.id ? 'opacity-50' : ''
+                          } ${
+                            active ? 'outline outline-2 outline-offset-2 outline-dashed outline-white/80' : ''
                           }`}
                         >
                           <img src={site.icon} alt={site.name} className="h-4 w-4" loading="lazy" />
@@ -170,8 +166,8 @@ export default function ExternalLinkLayoutPreview({
         </p>
         <p>
           {zh(
-            '图标可以拖到任意一行、任意位置：竖线就是落点。半透明的行超过了「最多显示几行」，卡片上不会出现，但仍然可以拖。',
-            'Drag icons to any row or position; the line marks the drop point. Faded rows are beyond the row limit and stay hidden on cards.'
+            '把图标拖到另一个图标上，两者直接换位，其余图标不动；半透明的行超过了「最多显示几行」，卡片上不会出现，但仍可拖。',
+            'Drop an icon onto another to swap the two; everything else stays put. Faded rows are beyond the row limit and hidden on cards.'
           )}
         </p>
       </div>

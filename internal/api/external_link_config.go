@@ -43,7 +43,7 @@ var builtinExternalSites = map[string]bool{
 	// dev 自己加的外链站点，同样允许出现在配置里。
 	"avbase": true, "njavtv": true, "avwiki": true,
 	"dmm": true, "mgstage": true, "mteam": true, "ltxlib": true,
-	"javranking": true, "jphoo": true,
+	"javranking": true, "jphoo": true, "machoav": true,
 }
 
 func externalHTTPURL(value string) (*url.URL, bool) {
