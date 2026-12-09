@@ -105,14 +105,8 @@ export default function ExternalLinkGroup({
               <li
                 key={`hole-${index}`}
                 aria-hidden="true"
-                className="my-1 flex items-center gap-2 px-1 text-[10px] tracking-wide text-slate-400 dark:text-ui-faint"
-              >
-                <span className="flex-1 border-t border-dashed border-slate-300 dark:border-ui-border" />
-                <span>
-                  {zh(`第 ${Math.floor(index / cols) + 1} 行`, `Row ${Math.floor(index / cols) + 1}`)}
-                </span>
-                <span className="flex-1 border-t border-dashed border-slate-300 dark:border-ui-border" />
-              </li>
+                className="my-0.5 border-t border-dashed border-slate-200 dark:border-ui-border"
+              />
             )
           }
           const details = externalSiteDetails(site)
@@ -121,9 +115,20 @@ export default function ExternalLinkGroup({
             draggedId && dropIndex !== null && dropIndex !== references.indexOf(draggedId)
           const before = showDrop && remaining[dropIndex] === site.id
           const after = showDrop && dropIndex === remaining.length && index === selected.length - 1
-          const rowBreak = (index + 1) % cols === 0 && index !== references.length - 1
+          const rowStart = index % cols === 0
           return (
             <Fragment key={site.id}>
+            {rowStart && (
+              <li
+                aria-hidden="true"
+                className="mt-1 flex items-center gap-2 px-1 text-[10px] tracking-wide text-slate-400 first:mt-0 dark:text-ui-faint"
+              >
+                <span className="shrink-0">
+                  {zh(`第 ${Math.floor(index / cols) + 1} 行`, `Row ${Math.floor(index / cols) + 1}`)}
+                </span>
+                <span className="flex-1 border-t border-dashed border-slate-300 dark:border-ui-border" />
+              </li>
+            )}
             <li
               data-reference-id={site.id}
               className={`relative flex min-w-0 items-center gap-2 rounded-lg border border-slate-200 bg-white py-0.5 pl-1 pr-2 text-sm dark:border-ui-border dark:bg-ui-surface ${draggedId === site.id ? 'opacity-40' : ''} ${before ? 'before:pointer-events-none before:absolute before:-top-1 before:left-0 before:right-0 before:border-t-2 before:border-blue-500' : ''} ${after ? 'after:pointer-events-none after:absolute after:-bottom-1 after:left-0 after:right-0 after:border-t-2 after:border-blue-500' : ''}`}
@@ -175,18 +180,6 @@ export default function ExternalLinkGroup({
                 <CloseRoundedIcon sx={{ fontSize: 16 }} />
               </button>
             </li>
-            {rowBreak && (
-              <li
-                aria-hidden="true"
-                className="my-1 flex items-center gap-2 px-1 text-[10px] tracking-wide text-slate-400 dark:text-ui-faint"
-              >
-                <span className="flex-1 border-t border-dashed border-slate-300 dark:border-ui-border" />
-                <span>
-                  {zh(`第 ${Math.floor(index / cols) + 1} 行`, `Row ${Math.floor(index / cols) + 1}`)}
-                </span>
-                <span className="flex-1 border-t border-dashed border-slate-300 dark:border-ui-border" />
-              </li>
-            )}
             </Fragment>
           )
         })}
