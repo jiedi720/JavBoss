@@ -223,6 +223,7 @@ func run() int {
 	}
 	runtimeCfg := applyRuntimeConfig(ctx)
 	scrape.SetJavDBCookie(runtimeCfg["javdb_cookie"])
+	scrape.SetMachoAVCookie(runtimeCfg["jav_machoav_cookie"])
 	update.Init(ctx, update.Options{BaseDir: baseDir, DatabasePath: cfg.DatabasePath,
 		Version: common.Version, Release: buildMode == "release", Container: common.ContainerMode(), Stop: stop})
 	allowLANAccess := configBool(runtimeCfg["allow_lan_access"]) && !common.ContainerMode()
