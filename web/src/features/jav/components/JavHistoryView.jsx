@@ -80,6 +80,8 @@ export default function JavHistoryView({
   onOpenTag,
 }) {
   const [entries, setEntries] = useState([])
+  // 当天的真实观看时长（观看日历同口径），由 /jav/history 的 days 带回
+  const [dayTotals, setDayTotals] = useState(() => new Map())
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
 
@@ -170,6 +172,12 @@ export default function JavHistoryView({
       .then((payload) => {
         if (cancelled) return
         setEntries(Array.isArray(payload?.items) ? payload.items : [])
+        const days = new Map()
+        for (const day of Array.isArray(payload?.days) ? payload.days : []) {
+          const key = String(day?.date || '')
+          if (key) days.set(key, Math.max(0, Number(day?.seconds) || 0))
+        }
+        setDayTotals(days)
         setError('')
       })
       .catch((err) => {
@@ -198,17 +206,28 @@ export default function JavHistoryView({
   }, [entries, query])
 
   const groups = useMemo(() => {
+    // 旧算法把每部片的全部累计挂在它最后一次播放那天，历史页因此比观看日历虚高
+    // （2026-12-09：日历 20 分，历史 46 分）。现在日合计只算当天真正看的时间：
+    // 没搜索时用接口带回的整日总量（与日历完全一致），搜索时按可见条目的当天时长相加。
+    const filtering = Boolean(String(query || '').trim())
     const byDate = new Map()
     for (const entry of visibleEntries) {
       const unix = Number(entry.last_watched_at) || 0
       const key = dateKeyOf(unix)
-      if (!byDate.has(key)) byDate.set(key, { key, unix, items: [], totalSeconds: 0 })
+      if (!byDate.has(key))
+        byDate.set(key, { key, unix, items: [], daySeconds: 0, totalSeconds: 0, total: 0 })
       const bucket = byDate.get(key)
       bucket.items.push(entry)
+      bucket.daySeconds += Math.max(0, Number(entry.day_seconds) || 0)
       bucket.totalSeconds += Math.max(0, Number(entry.total_seconds) || 0)
     }
-    return Array.from(byDate.values())
-  }, [visibleEntries])
+    const out = Array.from(byDate.values())
+    for (const bucket of out) {
+      const wholeDay = dayTotals.get(bucket.key)
+      bucket.total = filtering || wholeDay === undefined ? bucket.daySeconds : wholeDay
+    }
+    return out
+  }, [visibleEntries, dayTotals, query])
 
   // 左侧目录按月分组（月份作为上级目录），月内再列每一天
   const months = useMemo(() => {
@@ -221,7 +240,7 @@ export default function JavHistoryView({
         out.push(bucket)
       }
       bucket.count += group.items.length
-      bucket.totalSeconds += group.totalSeconds
+      bucket.totalSeconds += group.total
       bucket.days.push(group)
     }
     return out
@@ -306,9 +325,12 @@ export default function JavHistoryView({
                         <span className="truncate">{shortDateLabel(group.key, group.unix)}</span>
                         <span
                           className="shrink-0 whitespace-nowrap tabular-nums text-[11px] text-slate-400 dark:text-ui-faint"
-                          title={zh(`${group.items.length} 部`, `${group.items.length} titles`)}
+                          title={zh(
+                            `当天实际观看时长 · ${group.items.length} 部`,
+                            `Watched on this day · ${group.items.length} titles`
+                          )}
                         >
-                          {formatDuration(group.totalSeconds)}
+                          {formatDuration(group.total)}
                         </span>
                       </button>
                     )
@@ -504,8 +526,16 @@ export default function JavHistoryView({
                       <div className="mt-1 flex items-center gap-3 text-[11px] text-slate-400 dark:text-ui-faint">
                         <span>{timeOf(Number(entry.last_watched_at) || 0)}</span>
                         {entry.total_seconds > 0 ? (
-                          <span>
-                            {zh(`累计 ${formatDuration(entry.total_seconds)}`, `${formatDuration(entry.total_seconds)} watched`)}
+                          <span
+                            title={zh(
+                              `这部片累计观看时长；当天看了 ${formatDuration(entry.day_seconds || 0)}`,
+                              `Lifetime watch time; ${formatDuration(entry.day_seconds || 0)} on this day`
+                            )}
+                          >
+                            {zh(
+                              `累计 ${formatDuration(entry.total_seconds)}`,
+                              `${formatDuration(entry.total_seconds)} watched`
+                            )}
                           </span>
                         ) : null}
                         {entry.studio?.name ? <span className="truncate">{entry.studio.name}</span> : null}

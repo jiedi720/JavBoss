@@ -67,6 +67,16 @@ func watchDateKey(value time.Time) string {
 	return value.In(watchZone).Format("2006-01-02")
 }
 
+// dayAfterKey is the exclusive upper bound for a comparison against
+// jav_watch_log.watched_on, which is stored as a plain "YYYY-MM-DD" string.
+func dayAfterKey(key string) string {
+	value, err := time.Parse("2006-01-02", key)
+	if err != nil {
+		return key
+	}
+	return value.AddDate(0, 0, 1).Format("2006-01-02")
+}
+
 // RecordJavWatchTime adds elapsed playback time to today's bucket for one title.
 // Sub-second deltas are ignored because playback reports every few seconds.
 func (store *Store) RecordJavWatchTime(ctx context.Context, javID, deltaMS int64) error {
@@ -144,6 +154,20 @@ func (store *Store) watchDaysBetween(ctx context.Context, from, to string) ([]Ja
 		out = append(out, JavWatchDay{Date: row.DayKey, Seconds: row.Seconds, Titles: row.Titles})
 	}
 	return out, nil
+}
+
+// JavWatchDayTotals returns real per-day watch time between two CST dates
+// (inclusive). The history page needs it because its rows are one-per-title
+// aggregates: summing those per "last watched day" charges every title's whole
+// lifetime to its latest day instead of the days the time actually happened.
+func (store *Store) JavWatchDayTotals(ctx context.Context, from, to string) ([]JavWatchDay, error) {
+	if len(from) != 10 || len(to) != 10 {
+		return nil, errors.New("invalid date range")
+	}
+	if from > to {
+		from, to = to, from
+	}
+	return store.watchDaysBetween(ctx, from, dayAfterKey(to))
 }
 
 // JavWatchDayDetail lists the titles watched on one day, longest first.
