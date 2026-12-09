@@ -16,8 +16,6 @@ import EditOutlinedIcon from '@mui/icons-material/EditOutlined'
 import {
   checkProviderAvailability,
   fetchAvailabilityProviders,
-  fetchConfig,
-  updateConfig,
   updateProviderBaseURL,
 } from '@/features/settings/api'
 import { getErrorMessage } from '@/utils/errors'
@@ -225,57 +223,6 @@ function ProviderAddress({ provider, name, disabled, onSaved }) {
   )
 }
 
-// macho-av 的反爬要求带上浏览器里拿到的 wssplashchk cookie；这里只给它一个
-// 粘贴框，留空就按匿名请求处理。
-function MachoCookieField() {
-  const [value, setValue] = useState('')
-  const [saved, setSaved] = useState(false)
-  const [busy, setBusy] = useState(false)
-
-  useEffect(() => {
-    let cancelled = false
-    fetchConfig()
-      .then((cfg) => {
-        if (!cancelled) setValue(String(cfg.jav_machoav_cookie || ''))
-      })
-      .catch(() => {})
-    return () => {
-      cancelled = true
-    }
-  }, [])
-
-  return (
-    <div className="mt-1 flex items-center gap-1">
-      <input
-        type="text"
-        value={value}
-        placeholder={zh('粘贴 wssplashchk cookie（可留空）', 'Paste the wssplashchk cookie (optional)')}
-        onChange={(event) => {
-          setValue(event.target.value)
-          setSaved(false)
-        }}
-        className="min-w-0 flex-1 rounded border border-slate-200 px-1.5 py-1 text-[11px] dark:border-ui-border dark:bg-ui-surface"
-      />
-      <button
-        type="button"
-        disabled={busy}
-        onClick={async () => {
-          setBusy(true)
-          try {
-            await updateConfig({ jav_machoav_cookie: value.trim() })
-            setSaved(true)
-          } finally {
-            setBusy(false)
-          }
-        }}
-        className="shrink-0 rounded border border-slate-200 px-2 py-1 text-[11px] hover:bg-slate-100 disabled:opacity-50 dark:border-ui-border dark:hover:bg-ui-hover"
-      >
-        {saved ? zh('已保存', 'Saved') : zh('保存', 'Save')}
-      </button>
-    </div>
-  )
-}
-
 export default function ProviderAvailabilityPanel({ disabled = false }) {
   const [providers, setProviders] = useState([])
   const [loading, setLoading] = useState(true)
@@ -476,7 +423,6 @@ export default function ProviderAvailabilityPanel({ disabled = false }) {
                   <div className="text-[13px] font-semibold leading-5 text-zinc-800 dark:text-ui-text">
                     {name}
                   </div>
-                  {provider.name === 'machoav' && <MachoCookieField />}
                   <ProviderAddress
                     provider={provider}
                     name={name}

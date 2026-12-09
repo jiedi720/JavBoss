@@ -15,6 +15,7 @@ import WebHotkeySettings from '@/features/settings/components/WebHotkeySettings'
 import ProviderAvailabilityPanel from '@/features/settings/components/ProviderAvailabilityPanel'
 import ScrapePriorityPanel from '@/features/settings/components/ScrapePriorityPanel'
 import JavDbCookiePanel from '@/features/settings/components/JavDbCookiePanel'
+import MachoAVCookiePanel from '@/features/settings/components/MachoAVCookiePanel'
 import ResourceDashboard from '@/features/settings/components/ResourceDashboard'
 import LocalDownloadSettings from '@/features/settings/components/LocalDownloadSettings'
 import AppUpdateSettings from '@/features/settings/components/AppUpdateSettings'
@@ -1735,6 +1736,7 @@ export default function GlobalSettingsModal({
                 disabled={proxyEditing || savingProxy}
               />
               <JavDbCookiePanel />
+              <MachoAVCookiePanel />
             </div>
           )}
           {currentSection === 'ai-translation' && <TitleTranslationToolSettings />}

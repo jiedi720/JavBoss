@@ -9,6 +9,7 @@ package machoav
 
 import (
 	"context"
+	"crypto/tls"
 	"fmt"
 	"io"
 	"net/http"
@@ -63,8 +64,18 @@ type Client struct {
 
 // New creates a provider using the supplied non-nil HTTP client.
 func New(httpClient *http.Client) *Client {
+	// macho-av 的通行 cookie 和出口 IP 绑定：经应用里配置的代理出去会重新触发
+	// 验证，所以这个源固定直连，忽略框架给的代理 transport。
+	direct := &http.Transport{
+		Proxy:              nil,
+		ForceAttemptHTTP2:  false,
+		DisableCompression: true,
+		TLSClientConfig:    &tls.Config{MinVersion: tls.VersionTLS12},
+	}
 	if httpClient == nil {
-		httpClient = &http.Client{Timeout: 20 * time.Second}
+		httpClient = &http.Client{Timeout: 20 * time.Second, Transport: direct}
+	} else {
+		httpClient.Transport = direct
 	}
 	return &Client{httpClient: httpClient}
 }
