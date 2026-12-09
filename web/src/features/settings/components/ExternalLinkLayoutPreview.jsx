@@ -25,10 +25,11 @@ export default function ExternalLinkLayoutPreview({
     .filter(Boolean)
     .map((site) => externalSiteDetails(site))
 
-  const visible = rows > 0 ? entries.slice(0, cols * rows) : entries
-  const hidden = entries.length - visible.length
+  // 预览里把全部图标都画出来（超出行数上限的淡显），否则那些行根本拖不到。
+  const limit = rows > 0 ? cols * rows : entries.length
+  const hidden = Math.max(0, entries.length - limit)
   const chunks = []
-  for (let i = 0; i < visible.length; i += cols) chunks.push(visible.slice(i, i + cols))
+  for (let i = 0; i < entries.length; i += cols) chunks.push(entries.slice(i, i + cols))
 
   const move = (sourceKey, targetKey, side = 'before') => {
     if (!sourceKey || !targetKey || sourceKey === targetKey) return
@@ -102,7 +103,7 @@ export default function ExternalLinkLayoutPreview({
     <div className="flex flex-wrap items-start gap-4">
       <div className="relative w-[232px] shrink-0 overflow-hidden rounded-xl border border-slate-200 shadow-sm dark:border-ui-border">
         <div
-          className="flex aspect-[2/3] w-full flex-col justify-end bg-gradient-to-br from-slate-700 via-slate-800 to-slate-900 p-2"
+          className="flex min-h-[348px] w-full flex-col justify-end bg-gradient-to-br from-slate-700 via-slate-800 to-slate-900 p-2"
           onDragOver={handleDragOver}
           onDrop={handleDrop}
           onDragLeave={(event) => {
@@ -113,7 +114,12 @@ export default function ExternalLinkLayoutPreview({
           <div ref={areaRef} className="space-y-1.5">
             {chunks.length > 0 ? (
               chunks.map((row, rowIndex) => (
-                <div key={`preview-row-${rowIndex}`} className="flex min-h-7 items-center gap-1.5">
+                <div
+                  key={`preview-row-${rowIndex}`}
+                  className={`flex min-h-7 items-center gap-1.5 ${
+                    rowIndex * cols >= limit ? 'opacity-40' : ''
+                  }`}
+                >
                   {row.map((site) => {
                     const active = dropTarget?.key === site.id
                     return (
@@ -164,8 +170,8 @@ export default function ExternalLinkLayoutPreview({
         </p>
         <p>
           {zh(
-            '图标可以拖到任意一行、任意位置：竖线就是落点；换到哪里，「跳转配置」里的顺序就跟着变。',
-            'Drag icons to any row and position; the line marks the drop point and the list below follows.'
+            '图标可以拖到任意一行、任意位置：竖线就是落点。半透明的行超过了「最多显示几行」，卡片上不会出现，但仍然可以拖。',
+            'Drag icons to any row or position; the line marks the drop point. Faded rows are beyond the row limit and stay hidden on cards.'
           )}
         </p>
       </div>
