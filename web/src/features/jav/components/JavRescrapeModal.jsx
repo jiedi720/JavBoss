@@ -590,6 +590,9 @@ export default function JavRescrapeModal({ open, item, onClose, onApplied }) {
       const fieldQuery = field.key === 'male_actors' ? '?source=javdb' : ''
       setLiveMode(true)
       setFieldRun(true)
+      // 单字段刮削只更新这一行：先把当前表格固定下来，避免这次请求把
+      // 其它字段也刷成新值。
+      setData((prev) => prev || { fields: rows, stored_tags: data?.stored_tags || [] })
       // Keep whatever the last full walk logged and append this run below it.
       setLiveLogs((prev) => [
         ...(prev.length > 0 ? prev : data?.logs || []),
