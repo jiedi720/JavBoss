@@ -17,6 +17,7 @@ import {
 import { zh } from '@/utils/i18n'
 import { getIdolDisplayName } from '@/utils/javIdol'
 import { filterPinScope } from '@/state/pinnedFilters'
+import { isActorListTab, actorTerms } from '@/utils/actorTabs'
 
 export default function useLibraryFilters({
   saveScrollBeforeUrlStateChange,
@@ -394,7 +395,10 @@ export default function useLibraryFilters({
         : `#${id}`
       items.push({
         key: `jav-idol-${id}`,
-        label: zh(`女优: ${name}`, `Idol: ${name}`),
+        label: zh(
+          `${actorTerms(idol?.gender).zhNoun}: ${name}`,
+          `${actorTerms(idol?.gender).enSingularCap}: ${name}`
+        ),
         onRemove: () =>
           updateJavFilters({
             javIdolIds: javIdolIds.filter((item) => Number(item) !== Number(id)),
@@ -557,7 +561,7 @@ export default function useLibraryFilters({
         javRandomMode: false,
         javRandomSeed: null,
       })
-    } else if (javTab === 'idol') {
+    } else if (isActorListTab(javTab)) {
       Object.assign(updates, {
         idolPage: 1,
         idolProfileFilters: createDefaultIdolProfileFilters(),

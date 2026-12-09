@@ -1,6 +1,7 @@
 import { useShallow } from 'zustand/react/shallow'
 import { useStore, videoSelectionKey } from '@/store'
 import { pinnedList } from '@/state/pinnedBridge'
+import { isActorListTab } from '@/utils/actorTabs'
 import { useState, useEffect, useCallback } from 'react'
 import useApplicationData from '@/query/useApplicationData'
 import useLibraryRoute from '@/navigation/useLibraryRoute'
@@ -731,7 +732,7 @@ export default function App() {
         hasActiveControlFilter={
           isJavMode &&
           ((javTab === 'list' && javFavoriteRatingEnabled) ||
-            (javTab === 'idol' &&
+            (isActorListTab(javTab) &&
               (Boolean(String(javSearchTerm || '').trim()) ||
                 Object.values(normalizeIdolProfileFilters(idolProfileFilters)).some(
                   (value) => value.enabled

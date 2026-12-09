@@ -8,6 +8,7 @@ import JavView from '@/features/jav/components/JavView'
 function JavIdolRoute({
   buildJavUrl,
   config,
+  gender = 'female',
   hasMore,
   hasNext,
   hasPrev,
@@ -34,6 +35,7 @@ function JavIdolRoute({
 }) {
   return (
     <JavIdolView
+      gender={gender}
       page={page}
       lastPage={lastPage}
       totalItems={totalItems}
@@ -43,7 +45,9 @@ function JavIdolRoute({
       idolTempSort={idolTempSort}
       idolGlobalSort={idolGlobalSort}
       setIdolTempSort={setIdolTempSort}
-      buildPageUrl={({ page: targetPage }) => buildJavUrl({ page: targetPage, tab: 'idol' })}
+      buildPageUrl={({ page: targetPage }) =>
+        buildJavUrl({ page: targetPage, tab: gender === 'male' ? 'actor' : 'idol' })
+      }
       buildIdolUrl={(idol) =>
         buildJavUrl({
           page: 1,
@@ -344,7 +348,17 @@ function JavListRoute({
 }
 
 export default function JavTabs({ tab, ...props }) {
-  if (tab === 'idol') return <JavIdolRoute {...props.idol} buildJavUrl={props.buildJavUrl} />
+  // The male actor page is the same list as the actress page with a different
+  // gender; it must not fall through to the JAV work list.
+  if (tab === 'idol' || tab === 'actor') {
+    return (
+      <JavIdolRoute
+        {...props.idol}
+        gender={tab === 'actor' ? 'male' : 'female'}
+        buildJavUrl={props.buildJavUrl}
+      />
+    )
+  }
   if (tab === 'studio') return <JavStudioRoute {...props.studio} buildJavUrl={props.buildJavUrl} />
   if (tab === 'series') {
     return (
