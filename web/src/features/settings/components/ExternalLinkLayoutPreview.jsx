@@ -37,11 +37,10 @@ export default function ExternalLinkLayoutPreview({
   // 插入：把图标放到竖线所在的位置，后面的依次后移。
   const insertAt = (sourceKey, targetKey, side = 'before') => {
     if (!sourceKey || !targetKey || sourceKey === targetKey) return
-    const ids = [...(references || [])]
+    const ids = [...(references || [])].filter((id) => id !== '')
     const from = ids.indexOf(sourceKey)
     if (from === -1) return
-    // 拖走后原位留空，其余图标不往上补。
-    ids[from] = ''
+    ids.splice(from, 1)
     const anchor = ids.indexOf(targetKey)
     if (anchor === -1) return
     ids.splice(side === 'after' ? anchor + 1 : anchor, 0, sourceKey)

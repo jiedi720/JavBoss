@@ -224,12 +224,16 @@ func normalizeExternalLinks(config externalLinksConfig) (string, bool) {
 	// 内置站点允许缺失：老配置存的是当时的站点集合，前端会补齐，
 	// 这里强求全量反而会让老配置改任何一项都保存失败。
 	for _, group := range []string{"censored", "uncensored"} {
-		references, ok := config.Groups[group]
-		if !ok || references == nil || len(references) > len(config.Sites) {
+		referenced, ok := config.Groups[group]
+		// 空字符串是「空位」，会占用一个格子，所以上限按站点数留出余量。
+		if !ok || referenced == nil || len(referenced) > len(config.Sites)+64 {
 			return "", false
 		}
 		selected := make(map[string]bool)
-		for _, id := range references {
+		for _, id := range referenced {
+			if id == "" {
+				continue // 空位：保留占位，不需要指向真实站点
+			}
 			if !seen[id] || selected[id] {
 				return "", false
 			}
