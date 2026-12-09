@@ -34,72 +34,86 @@ export default function ExternalLinkLayoutPreview({
   const chunks = []
   for (let i = 0; i < entries.length; i += cols) chunks.push(entries.slice(i, i + cols))
 
-  // 插入：把图标放到竖线所在的位置，后面的依次后移。
-  const insertAt = (sourceKey, targetKey, side = 'before') => {
-    if (!sourceKey || !targetKey || sourceKey === targetKey) return
-    const ids = [...(references || [])]
-    const from = ids.indexOf(sourceKey)
-    if (from === -1) return
-    // 拖走后原位留空：这样第二行可以是 5 个、第三行 4 个，不会互相顶替。
-    ids[from] = ''
-    const anchor = ids.indexOf(targetKey)
-    if (anchor === -1) return
-    ids.splice(side === 'after' ? anchor + 1 : anchor, 0, sourceKey)
-    onChange(ids)
+  // 空位只占位置、不带图标：整行没有图标的空位，和结尾的空位，都直接去掉，
+  // 免得出现一整行空白。
+  const tidy = (ids) => {
+    const next = [...ids]
+    const keep = (index) => {
+      if (next[index] !== '') return true
+      const start = Math.floor(index / cols) * cols
+      for (let i = start; i < Math.min(start + cols, next.length); i += 1) {
+        if (i !== index && next[i] !== '') return true
+      }
+      return false
+    }
+    const out = next.filter((id, index) => id !== '' || keep(index))
+    while (out.length > 0 && out[out.length - 1] === '') out.pop()
+    return out
   }
 
-  // 以整个图标区域为单位做命中判断：跨行拖动也能落到目标行的具体位置。
-  const hitTest = (clientX, clientY) => {
+  // 拖动 = 把图标放到某一格：落到空位就把它补上，落到图标上就插到它前面。
+  const moveToCell = (sourceKey, cellIndex) => {
+    if (!sourceKey || cellIndex === null || cellIndex === undefined) return
+    const ids = [...(references || [])]
+    const from = ids.indexOf(sourceKey)
+    if (from === -1 || cellIndex === from) return
+    if (ids[cellIndex] === '') {
+      // 补空位：把空位填上，同时把来源那一格收掉，格子总数少一个（回到紧凑）。
+      ids.splice(from, 1)
+      ids[cellIndex > from ? cellIndex - 1 : cellIndex] = sourceKey
+    } else {
+      ids.splice(from, 1)
+      ids.splice(cellIndex > from ? cellIndex - 1 : cellIndex, 0, sourceKey)
+    }
+    onChange(tidy(ids))
+  }
+
+  // 以整个图标区域为单位做命中判断：跨行拖动也能落到目标行的具体格子。
+  const cellAt = (clientX, clientY) => {
     const area = areaRef.current
     if (!area) return null
-    const icons = [...area.querySelectorAll('[data-link-id]')]
-    if (icons.length === 0) return null
-    const rects = icons.map((el) => ({ id: el.dataset.linkId, rect: el.getBoundingClientRect() }))
-    // 先找最近的一行（按纵向中心距离）。
-    const rowCenters = new Map()
+    const cells = [...area.querySelectorAll('[data-cell]')]
+    if (cells.length === 0) return null
+    const rects = cells.map((el) => ({
+      index: Number(el.dataset.cell),
+      rect: el.getBoundingClientRect(),
+    }))
+    const rowsSeen = new Map()
     for (const item of rects) {
       const key = Math.round(item.rect.top)
-      if (!rowCenters.has(key)) rowCenters.set(key, item.rect.top + item.rect.height / 2)
+      if (!rowsSeen.has(key)) rowsSeen.set(key, item.rect.top + item.rect.height / 2)
     }
     let bestRow = null
     let bestRowDist = Infinity
-    for (const center of rowCenters.values()) {
+    for (const center of rowsSeen.values()) {
       const dist = Math.abs(center - clientY)
       if (dist < bestRowDist) {
         bestRowDist = dist
         bestRow = center
       }
     }
-    const rowItems = rects.filter(
-      (item) => Math.abs(item.rect.top + item.rect.height / 2 - bestRow) < item.rect.height
-    )
-    if (rowItems.length === 0) return null
-    rowItems.sort((a, b) => a.rect.left - b.rect.left)
-    for (const item of rowItems) {
-      if (clientX < item.rect.left + item.rect.width / 2) {
-        return { key: item.id, side: 'before' }
-      }
+    const rowCells = rects
+      .filter((item) => Math.abs(item.rect.top + item.rect.height / 2 - bestRow) < item.rect.height)
+      .sort((a, b) => a.rect.left - b.rect.left)
+    if (rowCells.length === 0) return null
+    for (const item of rowCells) {
+      if (clientX < item.rect.left + item.rect.width / 2) return item.index
     }
-    return { key: rowItems[rowItems.length - 1].id, side: 'after' }
+    return rowCells[rowCells.length - 1].index
   }
 
   const handleDragOver = (event) => {
     if (!dragKey) return
     event.preventDefault()
     event.dataTransfer.dropEffect = 'move'
-    const next = hitTest(event.clientX, event.clientY)
-    if (
-      (next?.key || '') !== (dropTarget?.key || '') ||
-      (next?.side || '') !== (dropTarget?.side || '')
-    ) {
-      setDropTarget(next)
-    }
+    const next = cellAt(event.clientX, event.clientY)
+    if (next !== dropTarget) setDropTarget(next)
   }
 
   const handleDrop = (event) => {
     event.preventDefault()
-    const target = dropTarget || hitTest(event.clientX, event.clientY)
-    if (target) insertAt(dragKey, target.key, target.side)
+    const cell = dropTarget === null ? cellAt(event.clientX, event.clientY) : dropTarget
+    if (cell !== null && cell !== undefined) moveToCell(dragKey, cell)
     setDragKey('')
     setDropTarget(null)
   }
@@ -125,25 +139,31 @@ export default function ExternalLinkLayoutPreview({
                     rowIndex * cols >= limit ? 'opacity-40' : ''
                   }`}
                 >
-                  {row.map((site) => {
+                  {row.map((site, cellIndexInRow) => {
+                    const index = rowIndex * cols + cellIndexInRow
                     if (site.hole) {
+                      const active = dropTarget === index
                       return (
                         <span
                           key={site.id}
-                          aria-hidden="true"
-                          className="h-7 w-7 shrink-0"
+                          data-cell={index}
+                          className={`h-7 w-7 shrink-0 rounded-full border border-dashed ${
+                            active
+                              ? 'border-emerald-400 bg-emerald-400/20'
+                              : 'border-white/25'
+                          }`}
                         />
                       )
                     }
-                    const active = dropTarget?.key === site.id
+                    const active = dropTarget === index
                     return (
-                      <div key={site.id} className="relative">
-                        {active && dropTarget?.side === 'before' && (
-                          <span className="pointer-events-none absolute -left-[5px] top-0 h-7 w-[2px] rounded-full bg-emerald-400" />
-                        )}
-                        {active && dropTarget?.side === 'after' && (
-                          <span className="pointer-events-none absolute -right-[5px] top-0 h-7 w-[2px] rounded-full bg-emerald-400" />
-                        )}
+                      <div
+                        key={site.id}
+                        data-cell={index}
+                        className={`relative rounded-full ${
+                          active ? 'ring-2 ring-emerald-400' : ''
+                        }`}
+                      >
                         <button
                           type="button"
                           draggable
@@ -184,8 +204,8 @@ export default function ExternalLinkLayoutPreview({
         </p>
         <p>
           {zh(
-            '竖线就是插入位置，松手后后面的图标依次后移；半透明的行超过了「最多显示几行」，卡片上不会出现，但仍可拖。',
-            'The line marks where the icon lands; the rest shift back. Faded rows are beyond the row limit and hidden on cards.'
+            '拖动图标到某一格：落到虚线空位就把它补上，落到别的图标上就插到它前面。空位只是让这一行少一个，不会留下空白行。',
+            'Drop an icon on a cell: a dashed slot gets filled, an icon shifts to make room. Empty slots only shorten a row; they never leave a blank row.'
           )}
         </p>
       </div>

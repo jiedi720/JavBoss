@@ -1,10 +1,17 @@
-import { useId, useState } from 'react'
+import { Fragment, useId, useState } from 'react'
 import MenuRoundedIcon from '@mui/icons-material/MenuRounded'
 import CloseRoundedIcon from '@mui/icons-material/CloseRounded'
 import { defaultSiteReferences, externalSiteDetails } from '@/features/jav/externalLinks'
 import { zh } from '@/utils/i18n'
 
-export default function ExternalLinkGroup({ group, label, sites, references, onChange }) {
+export default function ExternalLinkGroup({
+  group,
+  label,
+  sites,
+  references,
+  cols = 6,
+  onChange,
+}) {
   const hintID = useId()
   const [pendingSite, setPendingSite] = useState('')
   const [draggedId, setDraggedId] = useState(null)
@@ -108,9 +115,10 @@ export default function ExternalLinkGroup({ group, label, sites, references, onC
             draggedId && dropIndex !== null && dropIndex !== references.indexOf(draggedId)
           const before = showDrop && remaining[dropIndex] === site.id
           const after = showDrop && dropIndex === remaining.length && index === selected.length - 1
+          const rowBreak = (index + 1) % cols === 0 && index !== references.length - 1
           return (
+            <Fragment key={site.id}>
             <li
-              key={site.id}
               data-reference-id={site.id}
               className={`relative flex min-w-0 items-center gap-2 rounded-lg border border-slate-200 bg-white py-0.5 pl-1 pr-2 text-sm dark:border-ui-border dark:bg-ui-surface ${draggedId === site.id ? 'opacity-40' : ''} ${before ? 'before:pointer-events-none before:absolute before:-top-1 before:left-0 before:right-0 before:border-t-2 before:border-blue-500' : ''} ${after ? 'after:pointer-events-none after:absolute after:-bottom-1 after:left-0 after:right-0 after:border-t-2 after:border-blue-500' : ''}`}
             >
@@ -161,6 +169,10 @@ export default function ExternalLinkGroup({ group, label, sites, references, onC
                 <CloseRoundedIcon sx={{ fontSize: 16 }} />
               </button>
             </li>
+            {rowBreak && (
+              <li aria-hidden="true" className="my-0.5 border-t border-dashed border-slate-300 dark:border-ui-border" />
+            )}
+            </Fragment>
           )
         })}
       </ol>

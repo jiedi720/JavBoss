@@ -490,6 +490,7 @@ export default function ExternalLinkSettings({ onClose }) {
                     label={groupLabel(group)}
                     sites={value.sites}
                     references={value.groups[group]}
+                    cols={Math.max(1, Math.min(12, Number(value.layout?.cols) || 6))}
                     onChange={(references) =>
                       change((entry) => ({
                         ...entry,
