@@ -164,7 +164,17 @@ export function parseExternalLinks(raw) {
             ? [...value.groups[group]]
             : defaultSiteReferences(group)
           const mapped = refs.map((ref) => remap.get(ref) || ref)
-          return [group, [...new Set(mapped)]]
+          // 空字符串是「空位」：保留它的位置，去掉重复的真实站点 id。
+          const seenIds = new Set()
+          return [
+            group,
+            mapped.filter((ref) => {
+              if (ref === '') return true
+              if (seenIds.has(ref)) return false
+              seenIds.add(ref)
+              return true
+            }),
+          ]
         })
       ),
     }

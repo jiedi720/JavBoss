@@ -108,6 +108,7 @@ func updateConfig(c *gin.Context) {
 		DescriptionTranslateProviders *[]string                  `json:"jav_description_translation_providers"`
 		DescriptionTranslateMinRating *int                       `json:"jav_description_translation_min_rating"`
 		JavDBCookie                   *string                    `json:"javdb_cookie"`
+		JavMachoAVCookie              *string                    `json:"jav_machoav_cookie"`
 		JavIdolTagMaxRows             *int                       `json:"jav_idol_tag_max_rows"`
 		JavTagMaxRows                 *int                       `json:"jav_tag_max_rows"`
 		JavHideStudio                 *bool                      `json:"jav_hide_studio"`
@@ -361,6 +362,14 @@ func updateConfig(c *gin.Context) {
 			return
 		}
 		entries["javdb_cookie"] = value
+	}
+	if req.JavMachoAVCookie != nil {
+		value := strings.TrimSpace(*req.JavMachoAVCookie)
+		if len(value) > 8192 || strings.ContainsAny(value, "\r\n") {
+			respondLocalizedError(c, http.StatusBadRequest, "macho-av Cookie 无效", "Invalid macho-av cookie")
+			return
+		}
+		entries["jav_machoav_cookie"] = value
 	}
 	if req.JavTitleMaxRows != nil {
 		rows := *req.JavTitleMaxRows
@@ -741,6 +750,9 @@ func updateConfig(c *gin.Context) {
 	}
 	if req.JavDBCookie != nil {
 		scrape.SetJavDBCookie(entries["javdb_cookie"])
+	}
+	if req.JavMachoAVCookie != nil {
+		scrape.SetMachoAVCookie(entries["jav_machoav_cookie"])
 	}
 	playerSessionResetNeeded := false
 	if req.PlayerHotkeys != nil {

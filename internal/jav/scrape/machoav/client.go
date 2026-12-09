@@ -9,13 +9,13 @@ package machoav
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"io"
 	"net/http"
 	"regexp"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"javboss/internal/jav/scrape/metadata"
@@ -37,6 +37,22 @@ var (
 		"Please wait while your request is being verified",
 	}
 )
+
+// cookieValue holds the wssplashchk cookie the site hands out after its
+// JavaScript check. Without it every request gets the "please wait" page.
+var cookieValue atomic.Value
+
+// SetCookie stores (or clears) the cookie used for every macho-av request.
+func SetCookie(value string) {
+	cookieValue.Store(strings.TrimSpace(value))
+}
+
+func currentCookie() string {
+	if value, ok := cookieValue.Load().(string); ok {
+		return value
+	}
+	return ""
+}
 
 // Client fetches one work page per code.
 type Client struct {
@@ -92,6 +108,11 @@ func (c *Client) LookupJavByCode(ctx context.Context, code string) (*metadata.Ja
 	req.Header.Set("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36")
 	req.Header.Set("Accept", "text/html,application/xhtml+xml")
 	req.Header.Set("Accept-Language", "ja-JP,ja;q=0.9")
+	// 有些调用方会带 gzip 能力但自己不解压，这里明确要原文。
+	req.Header.Set("Accept-Encoding", "identity")
+	if cookie := currentCookie(); cookie != "" {
+		req.Header.Set("Cookie", cookie)
+	}
 
 	resp, err := c.httpClient.Do(req)
 	if err != nil {
@@ -109,11 +130,6 @@ func (c *Client) LookupJavByCode(ctx context.Context, code string) (*metadata.Ja
 		return nil, fmt.Errorf("machoav: read body: %w", err)
 	}
 	html := string(body)
-	for _, hint := range wallHints {
-		if strings.Contains(html, hint) {
-			return nil, errors.New("machoav: blocked by the site's anti-bot challenge")
-		}
-	}
 
 	doc, err := goquery.NewDocumentFromReader(strings.NewReader(html))
 	if err != nil {
@@ -127,10 +143,40 @@ func (c *Client) LookupJavByCode(ctx context.Context, code string) (*metadata.Ja
 
 	cast := castNames(doc)
 	if len(cast) == 0 {
-		return nil, fmt.Errorf("machoav: no cast found for %s", code)
+		// 页面结构变了或压缩没解开时，退回到纯文本匹配。
+		cast = castNamesFromText(html)
+	}
+	if len(cast) == 0 {
+		for _, hint := range wallHints {
+			if strings.Contains(html, hint) {
+				return nil, fmt.Errorf("machoav: blocked by the site's anti-bot challenge (cookie=%t bytes=%d)", currentCookie() != "", len(html))
+			}
+		}
+		return nil, fmt.Errorf("machoav: no cast found for %s (cookie=%t bytes=%d)", code, currentCookie() != "", len(html))
 	}
 	info.Actors = cast
 	return info, nil
+}
+
+// castNamesFromText strips tags and looks for the same 出演 line, so a markup
+// change (or an odd encoding path) still yields the names.
+func castNamesFromText(html string) []string {
+	text := regexp.MustCompile(`<[^>]*>`).ReplaceAllString(html, "")
+	text = strings.ReplaceAll(text, "&amp;", "&")
+	match := castLineRe.FindStringSubmatch(text)
+	if match == nil {
+		return nil
+	}
+	var names []string
+	for _, raw := range strings.FieldsFunc(match[1], func(r rune) bool {
+		return r == '｜' || r == '|' || r == '、' || r == ','
+	}) {
+		name := strings.TrimSpace(raw)
+		if name != "" {
+			names = append(names, name)
+		}
+	}
+	return names
 }
 
 // castNames reads the 出演：A｜B｜C line printed in the work summary.

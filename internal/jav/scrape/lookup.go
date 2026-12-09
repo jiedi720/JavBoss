@@ -9,6 +9,7 @@ import (
 	"javboss/internal/jav/scrape/avwiki"
 	"javboss/internal/jav/scrape/dmm"
 	"javboss/internal/jav/scrape/javdb"
+	"javboss/internal/jav/scrape/machoav"
 	"javboss/internal/jav/scrape/mgstage"
 )
 
@@ -295,6 +296,11 @@ func (c *MetadataClient) lookupJavByCodeFresh(ctx context.Context, code string, 
 // SetJavDBCookie forwards a signed-in javdb.com cookie to the javdb provider.
 func SetJavDBCookie(value string) {
 	javdb.SetCookie(value)
+}
+
+// SetMachoAVCookie stores the wssplashchk cookie macho-av expects; empty clears it.
+func SetMachoAVCookie(value string) {
+	machoav.SetCookie(value)
 }
 
 // CheckJavDBCookie runs one real javdb search so the settings page can report
