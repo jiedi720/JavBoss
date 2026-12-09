@@ -103,15 +103,14 @@ func validExternalIcon(value string) bool {
 	if mediaType == "image/vnd.microsoft.icon" || mediaType == "image/ico" {
 		mediaType = "image/x-icon"
 	}
-	if mediaType == "" || mediaType == "application/octet-stream" {
-		switch detected {
-		case "image/x-icon", "image/png", "image/jpeg", "image/gif", "image/webp":
-			return true
-		default:
-			return false
-		}
+	switch detected {
+	case "image/x-icon", "image/png", "image/jpeg", "image/gif", "image/webp":
+		// 以实际内容为准：从网页另存的图标经常把 .webp/.png 改名成 .ico，
+		// 浏览器按扩展名报 image/x-icon，和真实格式对不上就不再拦。
+		return true
+	default:
+		return false
 	}
-	return detected == mediaType
 }
 
 // SVG icons are stored as data URLs and rendered only through img elements.
@@ -147,6 +146,31 @@ func validExternalSVG(data []byte) bool {
 	}
 }
 
+// normalizeExternalIcon rewrites the data URL prefix to the format the bytes
+// actually are, so an icon saved as ".ico" but really a webp/png still renders.
+func normalizeExternalIcon(value string) string {
+	if value == "" {
+		return ""
+	}
+	header, encoded, ok := strings.Cut(value, ",")
+	if !ok {
+		return value
+	}
+	mediaType := strings.TrimSuffix(strings.TrimPrefix(header, "data:"), ";base64")
+	if mediaType == "image/svg+xml" {
+		return value
+	}
+	data, err := base64.StdEncoding.DecodeString(encoded)
+	if err != nil {
+		return value
+	}
+	switch detected := http.DetectContentType(data); detected {
+	case "image/x-icon", "image/png", "image/jpeg", "image/gif", "image/webp":
+		return "data:" + detected + ";base64," + encoded
+	}
+	return value
+}
+
 func normalizeExternalLinks(config externalLinksConfig) (string, bool) {
 	if config.Version != 2 || len(config.Sites) > 32 || len(config.Groups) != 2 {
 		return "", false
@@ -173,6 +197,7 @@ func normalizeExternalLinks(config externalLinksConfig) (string, bool) {
 			if site.Mirror != "" || site.Name == "" || utf8.RuneCountInString(site.Name) > 64 || !validExternalTemplate(site.Template) || !validExternalIcon(site.Icon) {
 				return "", false
 			}
+			site.Icon = normalizeExternalIcon(site.Icon)
 		}
 		if builtinExternalSites[site.ID] && site.Builtin != site.ID {
 			return "", false
