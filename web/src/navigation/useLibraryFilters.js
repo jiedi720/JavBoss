@@ -12,6 +12,7 @@ import {
   normalizeIdolProfileFilters,
   normalizeJavActorCounts,
   normalizeJavMovieType,
+  normalizeFavoriteRating,
   createDefaultIdolProfileFilters,
 } from '@/constants/jav'
 import { zh } from '@/utils/i18n'
@@ -649,11 +650,6 @@ export default function useLibraryFilters({
         .trim()
         .toUpperCase()
       const nextFavoriteRatingEnabled = Boolean(query?.favoriteRatingEnabled)
-      const normalizeFavoriteRating = (value, fallback) => {
-        const parsed = Number(value)
-        if (!Number.isFinite(parsed)) return fallback
-        return Math.min(5, Math.max(0.5, Math.round(parsed * 2) / 2))
-      }
       let nextFavoriteRatingMin = normalizeFavoriteRating(query?.favoriteRatingMin, 0.5)
       let nextFavoriteRatingMax = normalizeFavoriteRating(query?.favoriteRatingMax, 5)
       if (nextFavoriteRatingMin > nextFavoriteRatingMax) {

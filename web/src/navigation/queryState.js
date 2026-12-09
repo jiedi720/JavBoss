@@ -56,7 +56,7 @@ export const queryFields = new Set([
   'javRandomMode',
   'pinnedFilters',
 ])
-const tabs = ['list', 'idol', 'studio', 'series', 'download']
+const tabs = ['list', 'idol', 'actor', 'studio', 'series', 'download']
 const copyFields = (target, source, fields) => {
   for (const [field, key] of Object.entries(fields)) target[field] = source[key]
 }

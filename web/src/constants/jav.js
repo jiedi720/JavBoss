@@ -585,3 +585,12 @@ export function normalizeJavActorCounts(values) {
 export function normalizeJavMovieType(value) {
   return ['censored', 'uncensored', 'unknown'].includes(value) ? value : ''
 }
+
+// One favorite-rating normalizer for every entry point (editor, pin apply, URL
+// restore). 0 is a real bound meaning "unrated", so the floor is 0, not 0.5; a
+// range that clamped 0 up to 0.5 silently turned 0–0 into "only half-star works".
+export function normalizeFavoriteRating(value, fallback) {
+  const parsed = Number(value)
+  if (!Number.isFinite(parsed)) return fallback
+  return Math.min(5, Math.max(0, Math.round(parsed * 2) / 2))
+}

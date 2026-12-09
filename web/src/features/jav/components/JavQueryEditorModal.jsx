@@ -12,7 +12,12 @@ import { fetchJavFilterOptions, fetchJavIdols } from '@/features/jav/api'
 import { countPresetConditions } from '@/features/jav/filterPresets'
 import AppModal from '@/shared/ui/AppModal'
 import FavoriteRatingFilter from '@/features/favorites/components/FavoriteRatingFilter'
-import { isUserJavTag, normalizeJavActorCounts, normalizeJavMovieType } from '@/constants/jav'
+import {
+  isUserJavTag,
+  normalizeJavActorCounts,
+  normalizeJavMovieType,
+  normalizeFavoriteRating,
+} from '@/constants/jav'
 import { zh } from '@/utils/i18n'
 import { getErrorMessage } from '@/utils/errors'
 import { getIdolDisplayName } from '@/utils/javIdol'
@@ -38,12 +43,6 @@ const cleanJavPrefix = (value) =>
     .trim()
     .toUpperCase()
     .replace(/[^A-Z0-9]/g, '')
-
-const cleanFavoriteRating = (value, fallback) => {
-  const parsed = Number(value)
-  if (!Number.isFinite(parsed)) return fallback
-  return Math.min(5, Math.max(0, Math.round(parsed * 2) / 2))
-}
 
 // Watch-state filter values: '' (any), 'watched', 'unwatched'.
 const normalizeWatched = (value) => (value === 'watched' || value === 'unwatched' ? value : '')
@@ -229,12 +228,11 @@ export default function JavQueryEditorModal({
     const nextWorkAgeMin = Number.isFinite(Number(workAgeMin)) ? Math.max(18, Number(workAgeMin)) : 18
     const nextWorkAgeMax = Number.isFinite(Number(workAgeMax)) ? Math.min(60, Math.max(nextWorkAgeMin, Number(workAgeMax))) : 60
     setSelectedWorkAgeRange([nextWorkAgeMin, nextWorkAgeMax])
-    const nextFavoriteRatingMin = cleanFavoriteRating(favoriteRatingMin, 0.5)
-    const nextFavoriteRatingMax = cleanFavoriteRating(favoriteRatingMax, 5)
-    // 0–0 means "only unrated works"; keep at least one half star.
+    const nextFavoriteRatingMin = normalizeFavoriteRating(favoriteRatingMin, 0.5)
+    const nextFavoriteRatingMax = normalizeFavoriteRating(favoriteRatingMax, 5)
     setSelectedFavoriteRatingRange(
       nextFavoriteRatingMin <= nextFavoriteRatingMax
-        ? [nextFavoriteRatingMin, nextFavoriteRatingMax === 0 ? 0.5 : nextFavoriteRatingMax]
+        ? [nextFavoriteRatingMin, nextFavoriteRatingMax]
         : [0.5, 5]
     )
     setSeriesSearch('')
@@ -685,8 +683,8 @@ export default function JavQueryEditorModal({
     setSelectedFavoriteOnly(Boolean(query.favoriteOnly))
     setSelectedFavoriteActress(Boolean(query.favoriteActress))
     setSelectedFavoriteGroupId(Number(query.favoriteGroupId) > 0 ? Number(query.favoriteGroupId) : null)
-    const min = cleanFavoriteRating(query.favoriteRatingMin, 0.5)
-    const max = cleanFavoriteRating(query.favoriteRatingMax, 5)
+    const min = normalizeFavoriteRating(query.favoriteRatingMin, 0.5)
+    const max = normalizeFavoriteRating(query.favoriteRatingMax, 5)
     setSelectedFavoriteRatingRange(min <= max ? [min, max] : [0.5, 5])
   }
 
