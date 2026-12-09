@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { zh } from '@/utils/i18n'
 import { DEFAULT_LINK_LAYOUT, externalSiteDetails } from '@/features/jav/externalLinks'
 
@@ -14,6 +14,7 @@ export default function ExternalLinkLayoutPreview({
   const [dragKey, setDragKey] = useState('')
   // 拖动时显示插入位置（左侧/右侧竖线），而不是给整块图标描边。
   const [dropTarget, setDropTarget] = useState(null)
+  const areaRef = useRef(null)
 
   const cols = Math.max(1, Math.min(12, Number(layout?.cols) || DEFAULT_LINK_LAYOUT.cols))
   const rows = Math.max(0, Math.min(10, Number(layout?.rows) || 0))
@@ -41,15 +42,78 @@ export default function ExternalLinkLayoutPreview({
     onChange(ids)
   }
 
+  // 以整个图标区域为单位做命中判断：跨行拖动也能落到目标行的具体位置。
+  const hitTest = (clientX, clientY) => {
+    const area = areaRef.current
+    if (!area) return null
+    const icons = [...area.querySelectorAll('[data-link-id]')]
+    if (icons.length === 0) return null
+    const rects = icons.map((el) => ({ id: el.dataset.linkId, rect: el.getBoundingClientRect() }))
+    // 先找最近的一行（按纵向中心距离）。
+    const rowCenters = new Map()
+    for (const item of rects) {
+      const key = Math.round(item.rect.top)
+      if (!rowCenters.has(key)) rowCenters.set(key, item.rect.top + item.rect.height / 2)
+    }
+    let bestRow = null
+    let bestRowDist = Infinity
+    for (const center of rowCenters.values()) {
+      const dist = Math.abs(center - clientY)
+      if (dist < bestRowDist) {
+        bestRowDist = dist
+        bestRow = center
+      }
+    }
+    const rowItems = rects.filter(
+      (item) => Math.abs(item.rect.top + item.rect.height / 2 - bestRow) < item.rect.height
+    )
+    if (rowItems.length === 0) return null
+    rowItems.sort((a, b) => a.rect.left - b.rect.left)
+    for (const item of rowItems) {
+      if (clientX < item.rect.left + item.rect.width / 2) {
+        return { key: item.id, side: 'before' }
+      }
+    }
+    return { key: rowItems[rowItems.length - 1].id, side: 'after' }
+  }
+
+  const handleDragOver = (event) => {
+    if (!dragKey) return
+    event.preventDefault()
+    event.dataTransfer.dropEffect = 'move'
+    const next = hitTest(event.clientX, event.clientY)
+    if (
+      (next?.key || '') !== (dropTarget?.key || '') ||
+      (next?.side || '') !== (dropTarget?.side || '')
+    ) {
+      setDropTarget(next)
+    }
+  }
+
+  const handleDrop = (event) => {
+    event.preventDefault()
+    const target = dropTarget || hitTest(event.clientX, event.clientY)
+    if (target) move(dragKey, target.key, target.side)
+    setDragKey('')
+    setDropTarget(null)
+  }
+
   return (
     <div className="flex flex-wrap items-start gap-4">
       <div className="relative w-[232px] shrink-0 overflow-hidden rounded-xl border border-slate-200 shadow-sm dark:border-ui-border">
-        <div className="flex aspect-[2/3] w-full flex-col justify-end bg-gradient-to-br from-slate-700 via-slate-800 to-slate-900 p-2">
+        <div
+          className="flex aspect-[2/3] w-full flex-col justify-end bg-gradient-to-br from-slate-700 via-slate-800 to-slate-900 p-2"
+          onDragOver={handleDragOver}
+          onDrop={handleDrop}
+          onDragLeave={(event) => {
+            if (!event.currentTarget.contains(event.relatedTarget)) setDropTarget(null)
+          }}
+        >
           <div className="mb-auto text-[10px] font-medium tracking-wide text-white/45">ABC-123</div>
-          <div className="space-y-1.5">
+          <div ref={areaRef} className="space-y-1.5">
             {chunks.length > 0 ? (
               chunks.map((row, rowIndex) => (
-                <div key={`preview-row-${rowIndex}`} className="flex items-center gap-1.5">
+                <div key={`preview-row-${rowIndex}`} className="flex min-h-7 items-center gap-1.5">
                   {row.map((site) => {
                     const active = dropTarget?.key === site.id
                     return (
@@ -63,30 +127,9 @@ export default function ExternalLinkLayoutPreview({
                         <button
                           type="button"
                           draggable
+                          data-link-id={site.id}
                           onDragStart={() => setDragKey(site.id)}
                           onDragEnd={() => {
-                            setDragKey('')
-                            setDropTarget(null)
-                          }}
-                          onDragOver={(event) => {
-                            event.preventDefault()
-                            const rect = event.currentTarget.getBoundingClientRect()
-                            const side =
-                              event.clientX < rect.left + rect.width / 2 ? 'before' : 'after'
-                            if (dropTarget?.key !== site.id || dropTarget?.side !== side) {
-                              setDropTarget({ key: site.id, side })
-                            }
-                          }}
-                          onDragLeave={() =>
-                            setDropTarget((current) =>
-                              current && current.key === site.id ? null : current
-                            )
-                          }
-                          onDrop={(event) => {
-                            event.preventDefault()
-                            const side =
-                              dropTarget?.key === site.id ? dropTarget.side : 'before'
-                            move(dragKey, site.id, side)
                             setDragKey('')
                             setDropTarget(null)
                           }}
@@ -121,8 +164,8 @@ export default function ExternalLinkLayoutPreview({
         </p>
         <p>
           {zh(
-            '直接拖动上面的图标换位置，就等同于调整下面「跳转配置」里的顺序；换行由「每行图标数」决定。',
-            'Drag the icons above to reorder them; wrapping follows "icons per row".'
+            '图标可以拖到任意一行、任意位置：竖线就是落点；换到哪里，「跳转配置」里的顺序就跟着变。',
+            'Drag icons to any row and position; the line marks the drop point and the list below follows.'
           )}
         </p>
       </div>
