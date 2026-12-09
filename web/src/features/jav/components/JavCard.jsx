@@ -467,16 +467,17 @@ export default function JavCard(props) {
                 }
               >
                 {(() => {
-                  const rows = [
-                    ['missav', 'javmenu', 'avbase', 'njavtv', 'mteam', 'ltxlib'],
-                    ['dmm', 'mgstage', 'javdb', 'javlibrary', 'javbus', 'avsox', 'avwiki'],
-                  ]
-                  const known = new Set(rows.flat())
-                  // 设置里新加的自定义站点排在最后一行，别打乱原有两行布局。
-                  const extras = externalLinks.filter((site) => !known.has(site.key))
-                  return [...rows, extras.map((site) => site.key)]
-                    .map((keys) => keys.map((key) => externalLinks.find((s) => s.key === key)).filter(Boolean))
-                    .filter((row) => row.length > 0)
+                  // 行数/每行个数/顺序都由设置里的「外链显示布局」决定。
+                  const layout = externalLinks.layout || {}
+                  const cols = Math.max(1, Math.min(12, Number(layout.cols) || 6))
+                  const maxRows = Math.max(0, Number(layout.rows) || 0)
+                  const visible =
+                    maxRows > 0 ? externalLinks.slice(0, cols * maxRows) : externalLinks
+                  const out = []
+                  for (let i = 0; i < visible.length; i += cols) {
+                    out.push(visible.slice(i, i + cols))
+                  }
+                  return out
                 })()
                   .map((row, rowIndex) => (
                     <div

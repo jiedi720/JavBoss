@@ -3,6 +3,7 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import CloseRoundedIcon from '@mui/icons-material/CloseRounded'
 import {
+  DEFAULT_LINK_LAYOUT,
   EXTERNAL_LINK_GROUPS,
   MAX_CUSTOM_SITES,
   MAX_LINK_CONFIG_BYTES,
@@ -373,6 +374,64 @@ export default function ExternalLinkSettings({ onClose }) {
                   </p>
                 </div>
               </details>
+            </section>
+            <section
+              aria-labelledby={`${id}-layout`}
+              className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm dark:border-ui-border dark:bg-ui-surface"
+            >
+              <div className="mb-4 space-y-1">
+                <h4 id={`${id}-layout`} className="text-sm font-semibold">
+                  {zh('封面外链显示布局', 'Cover link layout')}
+                </h4>
+                <p className="text-xs text-slate-500 dark:text-ui-faint">
+                  {zh(
+                    '控制卡片封面上外链图标的行数与每行个数；先后顺序就是下面「跳转配置」里的排列。',
+                    'Controls how many rows of link icons and how many per row appear on the cover; the order follows the list below.'
+                  )}
+                </p>
+              </div>
+              <div className="flex flex-wrap items-end gap-4">
+                <label className="flex flex-col gap-1 text-xs text-slate-600 dark:text-ui-secondary">
+                  <span>{zh('每行图标数', 'Icons per row')}</span>
+                  <input
+                    type="number"
+                    min="1"
+                    max="12"
+                    className={`${inputClass} w-24`}
+                    value={value.layout?.cols ?? DEFAULT_LINK_LAYOUT.cols}
+                    onChange={(event) =>
+                      change((entry) => ({
+                        ...entry,
+                        layout: {
+                          ...DEFAULT_LINK_LAYOUT,
+                          ...entry.layout,
+                          cols: Math.max(1, Math.min(12, Number(event.target.value) || 1)),
+                        },
+                      }))
+                    }
+                  />
+                </label>
+                <label className="flex flex-col gap-1 text-xs text-slate-600 dark:text-ui-secondary">
+                  <span>{zh('最多显示几行（0 = 不限）', 'Max rows (0 = no limit)')}</span>
+                  <input
+                    type="number"
+                    min="0"
+                    max="10"
+                    className={`${inputClass} w-24`}
+                    value={value.layout?.rows ?? DEFAULT_LINK_LAYOUT.rows}
+                    onChange={(event) =>
+                      change((entry) => ({
+                        ...entry,
+                        layout: {
+                          ...DEFAULT_LINK_LAYOUT,
+                          ...entry.layout,
+                          rows: Math.max(0, Math.min(10, Number(event.target.value) || 0)),
+                        },
+                      }))
+                    }
+                  />
+                </label>
+              </div>
             </section>
             <section
               aria-labelledby={`${id}-references`}

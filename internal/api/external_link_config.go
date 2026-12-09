@@ -25,8 +25,14 @@ type externalLinkSite struct {
 	Icon     string `json:"icon,omitempty"`
 }
 
+type externalLinkLayout struct {
+	Rows int `json:"rows"`
+	Cols int `json:"cols"`
+}
+
 type externalLinksConfig struct {
 	Version int                 `json:"version"`
+	Layout  *externalLinkLayout `json:"layout,omitempty"`
 	Sites   []externalLinkSite  `json:"sites"`
 	Groups  map[string][]string `json:"groups"`
 }
@@ -37,6 +43,7 @@ var builtinExternalSites = map[string]bool{
 	// dev 自己加的外链站点，同样允许出现在配置里。
 	"avbase": true, "njavtv": true, "avwiki": true,
 	"dmm": true, "mgstage": true, "mteam": true, "ltxlib": true,
+	"javranking": true, "jphoo": true,
 }
 
 func externalHTTPURL(value string) (*url.URL, bool) {
@@ -175,6 +182,14 @@ func normalizeExternalLinks(config externalLinksConfig) (string, bool) {
 	if config.Version != 2 || len(config.Sites) > 32 || len(config.Groups) != 2 {
 		return "", false
 	}
+	if layout := config.Layout; layout != nil {
+		if layout.Cols == 0 {
+			layout.Cols = 6
+		}
+		if layout.Cols < 1 || layout.Cols > 12 || layout.Rows < 0 || layout.Rows > 10 {
+			return "", false
+		}
+	}
 	seen := make(map[string]bool)
 	customCount := 0
 	for i := range config.Sites {
@@ -206,11 +221,8 @@ func normalizeExternalLinks(config externalLinksConfig) (string, bool) {
 	if customCount > 20 {
 		return "", false
 	}
-	for id := range builtinExternalSites {
-		if !seen[id] {
-			return "", false
-		}
-	}
+	// 内置站点允许缺失：老配置存的是当时的站点集合，前端会补齐，
+	// 这里强求全量反而会让老配置改任何一项都保存失败。
 	for _, group := range []string{"censored", "uncensored"} {
 		references, ok := config.Groups[group]
 		if !ok || references == nil || len(references) > len(config.Sites) {

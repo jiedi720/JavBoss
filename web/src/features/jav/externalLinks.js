@@ -74,12 +74,26 @@ const sites = {
     path: '/?q={code}',
     icon: '/ico/ltxlib.svg',
   },
+  javranking: {
+    name: 'JavRanking',
+    origin: 'https://javranking.cc',
+    path: '/zh-hans/search/?q={code}',
+    icon: '/ico/javranking.webp',
+  },
+  jphoo: {
+    name: 'JPHoo',
+    origin: 'https://www.jphoo.net',
+    path: '/works/{code}',
+    icon: '/ico/jphoo.ico',
+  },
 }
+
+export const DEFAULT_LINK_LAYOUT = { rows: 0, cols: 6 }
 
 export function defaultSiteReferences(group) {
   return group === 'uncensored'
-    ? ['javbus', 'javdb', 'avsox', 'avbase', 'dmm', 'mgstage', 'njavtv', 'avwiki', 'mteam', 'ltxlib']
-    : ['javlibrary', 'javbus', 'javdb', 'javmenu', 'avbase', 'missav', 'dmm', 'mgstage', 'njavtv', 'avwiki', 'mteam', 'ltxlib']
+    ? ['javbus', 'javdb', 'avsox', 'avbase', 'dmm', 'mgstage', 'njavtv', 'avwiki', 'mteam', 'ltxlib', 'javranking', 'jphoo']
+    : ['javlibrary', 'javbus', 'javdb', 'javmenu', 'avbase', 'missav', 'dmm', 'mgstage', 'njavtv', 'avwiki', 'mteam', 'ltxlib', 'javranking', 'jphoo']
 }
 
 export function externalSiteDetails(site) {
@@ -95,6 +109,7 @@ export function externalSiteDetails(site) {
 export function defaultExternalLinks() {
   return {
     version: 2,
+    layout: { ...DEFAULT_LINK_LAYOUT },
     sites: Object.keys(sites).map((id) => ({ id, builtin: id, mirror: '' })),
     groups: Object.fromEntries(
       EXTERNAL_LINK_GROUPS.map((group) => [group, defaultSiteReferences(group)])
@@ -117,16 +132,34 @@ export function parseExternalLinks(raw) {
     for (const id of Object.keys(sites)) {
       if (!known.has(id)) saved.push({ id, builtin: id, mirror: '' })
     }
+    // 以前手动加过的站点若已经变成内置站点，直接把引用换到内置 id 上，
+    // 免得同一家站出现两条。
+    const builtinByName = new Map(
+      Object.entries(sites).map(([id, site]) => [String(site.name).trim().toLowerCase(), id])
+    )
+    const remap = new Map()
+    for (const site of saved) {
+      if (site.builtin) continue
+      const target = builtinByName.get(String(site.name || '').trim().toLowerCase())
+      if (target) remap.set(site.id, target)
+    }
+    const sitesOut = remap.size ? saved.filter((site) => !remap.has(site.id)) : saved
+    const layout = {
+      rows: Math.max(0, Math.min(10, Number(value.layout?.rows) || 0)),
+      cols: Math.max(1, Math.min(12, Number(value.layout?.cols) || DEFAULT_LINK_LAYOUT.cols)),
+    }
     return {
       version: 2,
-      sites: saved,
+      layout,
+      sites: sitesOut,
       groups: Object.fromEntries(
-        EXTERNAL_LINK_GROUPS.map((group) => [
-          group,
-          Array.isArray(value.groups?.[group])
+        EXTERNAL_LINK_GROUPS.map((group) => {
+          const refs = Array.isArray(value.groups?.[group])
             ? [...value.groups[group]]
-            : defaultSiteReferences(group),
-        ])
+            : defaultSiteReferences(group)
+          const mapped = refs.map((ref) => remap.get(ref) || ref)
+          return [group, [...new Set(mapped)]]
+        })
       ),
     }
   }
@@ -242,7 +275,7 @@ export function buildExternalLinks(raw, item) {
     cachedConfig = parseExternalLinks(raw)
   }
   const catalog = new Map(cachedConfig.sites.map((site) => [site.id, site]))
-  return cachedConfig.groups[group].flatMap((id) => {
+  const list = cachedConfig.groups[group].flatMap((id) => {
     const entry = catalog.get(id)
     if (!entry) return []
     const site = externalSiteDetails(entry)
@@ -273,6 +306,8 @@ export function buildExternalLinks(raw, item) {
       },
     ]
   })
+  list.layout = cachedConfig.layout || { ...DEFAULT_LINK_LAYOUT }
+  return list
 }
 
 export async function readSiteIcon(file) {
