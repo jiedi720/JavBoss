@@ -170,6 +170,7 @@ var sourceToProvider = map[string]Provider{
 	SourceJavdatabase: ProviderJavDatabase,
 	SourceJPHoo:       ProviderJPHoo,
 	SourceJavmenu:     ProviderJavMenu,
+	"machoav":         ProviderMachoAV,
 }
 
 // ProviderForSource resolves a configured source to a usable provider.

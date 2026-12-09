@@ -110,8 +110,8 @@ const FIELD_ORDER = [
 function noDataWarning(key) {
   if (key === 'male_actors') {
     return zh(
-      'JavDB 上这部作品没有标男优（老片或多人作品常见），本次没有可写入的数据',
-      'JavDB lists no male cast for this title (common for older releases); nothing to save'
+      'JavDB 和 macho-av 都没有给出男优（老片或多人作品常见），本次没有可写入的数据',
+      'Neither JavDB nor macho-av lists a male cast for this title; nothing to save'
     )
   }
   const label = FIELD_LABELS[key]?.[0] || key

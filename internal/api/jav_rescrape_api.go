@@ -19,6 +19,7 @@ import (
 	"javboss/internal/jav/enrichment"
 	"javboss/internal/jav/scrape"
 	"javboss/internal/jav/scrape/cover"
+	"javboss/internal/jav/scrape/machoav"
 	"javboss/internal/models"
 	"javboss/internal/util"
 )
@@ -241,6 +242,13 @@ func buildRescrapeResponse(ctx context.Context, item *models.Jav, info *scrape.J
 	}
 	resp.StoredTags = storedScrapedTagNames(ctx, item.ID)
 	femaleActors, maleActors := splitScrapedCast(ctx, info)
+	if len(maleActors) == 0 {
+		// JavDB 常常不标男优；用 macho-av 的出演名单减去已知女优补上。
+		if names := machoAVMaleActors(ctx, code, femaleActors); len(names) > 0 {
+			maleActors = names
+			sources["male_actors"] = "machoav"
+		}
+	}
 	if info != nil && prefersAvWikiCast(code) {
 		names := avWikiCastNames(ctx, code)
 		source := "avwiki"
@@ -329,6 +337,39 @@ func buildRescrapeResponse(ctx context.Context, item *models.Jav, info *scrape.J
 		}
 	}
 	return resp
+}
+
+// machoAVMaleActors reads macho-av's 出演 list and keeps the names that are not
+// known actresses. At least one recognised actress is required so an unknown
+// cast is not written as an all-male one.
+func machoAVMaleActors(ctx context.Context, code string, femaleActors []string) []string {
+	lookupCtx, cancel := context.WithTimeout(ctx, 60*time.Second)
+	defer cancel()
+	client := machoav.New(nil)
+	info, err := client.LookupJavByCode(lookupCtx, code)
+	if err != nil || info == nil || len(info.Actors) == 0 {
+		return nil
+	}
+	names := scrape.FilterActorNames(info.Actors)
+	if len(names) == 0 {
+		return nil
+	}
+	known, err := dbpkg.Default().KnownFemaleIdolNames(ctx, names)
+	if err != nil {
+		return nil
+	}
+	for _, name := range femaleActors {
+		if strings.TrimSpace(name) != "" {
+			known[name] = true
+		}
+	}
+	male := make([]string, 0, len(names))
+	for _, name := range names {
+		if !known[name] {
+			male = append(male, name)
+		}
+	}
+	return male
 }
 
 // splitScrapedCast separates a mixed credit list. Sources rarely expose gender,
