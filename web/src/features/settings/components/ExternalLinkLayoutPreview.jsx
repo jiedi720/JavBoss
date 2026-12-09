@@ -60,10 +60,9 @@ export default function ExternalLinkLayoutPreview({
     const from = ids.indexOf(sourceKey)
     if (from === -1) return
     if (target.mode === 'insert') {
-      const slot = target.index
-      if (slot === from || slot === from + 1) return
-      ids.splice(from, 1)
-      ids.splice(slot > from ? slot - 1 : slot, 0, sourceKey)
+      // 插入：原位留一个空位，目标位置插进去，后面的依次后移。
+      ids[from] = ''
+      ids.splice(target.index, 0, sourceKey)
     } else {
       if (target.index === from) return
       const targetID = ids[target.index]
