@@ -58,9 +58,9 @@ export default function ExternalLinkLayoutPreview({
     const from = ids.indexOf(sourceKey)
     if (from === -1 || cellIndex === from) return
     if (ids[cellIndex] === '') {
-      // 补空位：把空位填上，同时把来源那一格收掉，格子总数少一个（回到紧凑）。
-      ids.splice(from, 1)
-      ids[cellIndex > from ? cellIndex - 1 : cellIndex] = sourceKey
+      // 补空位：图标填进这个空位，原来那一格变成空位——每行几个由你摆，空位也能挪走。
+      ids[cellIndex] = sourceKey
+      ids[from] = ''
     } else {
       ids.splice(from, 1)
       ids.splice(cellIndex > from ? cellIndex - 1 : cellIndex, 0, sourceKey)
@@ -144,13 +144,20 @@ export default function ExternalLinkLayoutPreview({
                     if (site.hole) {
                       const active = dropTarget === index
                       return (
-                        <span
+                        <button
                           key={site.id}
+                          type="button"
                           data-cell={index}
+                          title={zh('空位：可以把图标拖进来补上；点一下移除这个空位', 'Empty slot: drop an icon here, or click to remove it')}
+                          onClick={() => {
+                            const ids = [...(references || [])]
+                            ids.splice(index, 1)
+                            onChange(tidy(ids))
+                          }}
                           className={`h-7 w-7 shrink-0 rounded-full border border-dashed ${
                             active
                               ? 'border-emerald-400 bg-emerald-400/20'
-                              : 'border-white/25'
+                              : 'border-white/25 hover:border-white/60'
                           }`}
                         />
                       )

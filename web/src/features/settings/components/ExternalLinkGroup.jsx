@@ -105,8 +105,14 @@ export default function ExternalLinkGroup({
               <li
                 key={`hole-${index}`}
                 aria-hidden="true"
-                className="my-0.5 border-t border-dashed border-slate-300 dark:border-ui-border"
-              />
+                className="my-1 flex items-center gap-2 px-1 text-[10px] tracking-wide text-slate-400 dark:text-ui-faint"
+              >
+                <span className="flex-1 border-t border-dashed border-slate-300 dark:border-ui-border" />
+                <span>
+                  {zh(`第 ${Math.floor(index / cols) + 1} 行`, `Row ${Math.floor(index / cols) + 1}`)}
+                </span>
+                <span className="flex-1 border-t border-dashed border-slate-300 dark:border-ui-border" />
+              </li>
             )
           }
           const details = externalSiteDetails(site)
@@ -170,7 +176,16 @@ export default function ExternalLinkGroup({
               </button>
             </li>
             {rowBreak && (
-              <li aria-hidden="true" className="my-0.5 border-t border-dashed border-slate-300 dark:border-ui-border" />
+              <li
+                aria-hidden="true"
+                className="my-1 flex items-center gap-2 px-1 text-[10px] tracking-wide text-slate-400 dark:text-ui-faint"
+              >
+                <span className="flex-1 border-t border-dashed border-slate-300 dark:border-ui-border" />
+                <span>
+                  {zh(`第 ${Math.floor(index / cols) + 1} 行`, `Row ${Math.floor(index / cols) + 1}`)}
+                </span>
+                <span className="flex-1 border-t border-dashed border-slate-300 dark:border-ui-border" />
+              </li>
             )}
             </Fragment>
           )
