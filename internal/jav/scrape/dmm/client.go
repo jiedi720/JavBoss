@@ -156,6 +156,8 @@ func (c *Client) fetchContent(ctx context.Context, cid string) (*content, error)
 	}
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("Accept", "application/json")
+	// 固定日语，否则 DMM 会按出口地区返回中文题材名，标签就会中英日混着来。
+	req.Header.Set("Accept-Language", "ja-JP,ja;q=0.9")
 	req.Header.Set("Origin", "https://video.dmm.co.jp")
 	req.Header.Set("Referer", "https://video.dmm.co.jp/")
 

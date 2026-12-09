@@ -439,15 +439,11 @@ func (m *mergeState) absorb(source string, info *JavInfo) []string {
 		v.Actors = removeNames(v.Actors, info.MaleActors)
 	}
 	if tags := util.NormalizeJavTagNames(info.Tags); len(tags) > 0 {
+		// 标签按来源优先级取第一家：只要当前源已经给出标签，后面数据源的标签
+		// 一律不再并入，避免 DMM 的日文标签里混进 JavBus/JavDB 的中文叫法。
 		if len(v.Tags) == 0 {
 			v.Tags = tags
 			fill("tags")
-		} else {
-			// Every source labels a work differently (DMM adds the label and its
-			// own genre set), so keep the union instead of dropping later ones.
-			if merged := mergeUniqueNames(v.Tags, tags); len(merged) > len(v.Tags) {
-				v.Tags = merged
-			}
 		}
 	}
 	if len(v.SampleImages) == 0 {

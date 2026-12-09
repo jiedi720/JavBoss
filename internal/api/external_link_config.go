@@ -83,7 +83,9 @@ func validExternalIcon(value string) bool {
 	}
 	mediaType := strings.TrimSuffix(strings.TrimPrefix(header, "data:"), ";base64")
 	switch mediaType {
-	case "image/png", "image/jpeg", "image/gif", "image/webp", "image/x-icon", "image/vnd.microsoft.icon", "image/svg+xml":
+	case "image/png", "image/jpeg", "image/gif", "image/webp", "image/x-icon", "image/vnd.microsoft.icon", "image/svg+xml",
+		// 浏览器对 .ico 常常给不出类型，留空或给通用类型时按内容判断。
+		"", "application/octet-stream", "image/ico":
 	default:
 		return false
 	}
@@ -98,8 +100,16 @@ func validExternalIcon(value string) bool {
 		return validExternalSVG(data)
 	}
 	detected := http.DetectContentType(data)
-	if mediaType == "image/vnd.microsoft.icon" {
+	if mediaType == "image/vnd.microsoft.icon" || mediaType == "image/ico" {
 		mediaType = "image/x-icon"
+	}
+	if mediaType == "" || mediaType == "application/octet-stream" {
+		switch detected {
+		case "image/x-icon", "image/png", "image/jpeg", "image/gif", "image/webp":
+			return true
+		default:
+			return false
+		}
 	}
 	return detected == mediaType
 }
