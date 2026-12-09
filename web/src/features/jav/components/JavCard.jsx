@@ -484,7 +484,17 @@ export default function JavCard(props) {
                       key={`link-row-${rowIndex}`}
                       className="flex max-w-full items-center gap-1.5"
                     >
-                      {row.map((site) => (
+                      {row.map((site) => {
+                        if (site.hole) {
+                          return (
+                            <span
+                              key={site.key}
+                              aria-hidden="true"
+                              className={`${coverSmallButtonSizeClassName} shrink-0`}
+                            />
+                          )
+                        }
+                        return (
                         <Tooltip
                           key={site.key}
                           title={zh(`在 ${site.name} 中打开`, `Open in ${site.name}`)}
@@ -507,7 +517,8 @@ export default function JavCard(props) {
                             />
                           </a>
                         </Tooltip>
-                      ))}
+                        )
+                      })}
                     </div>
                   ))}
               </div>

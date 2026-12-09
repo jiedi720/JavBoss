@@ -11,7 +11,9 @@ export default function ExternalLinkGroup({ group, label, sites, references, onC
   const [dropIndex, setDropIndex] = useState(null)
   const [message, setMessage] = useState('')
   const available = sites.filter((site) => !references.includes(site.id))
-  const selected = references.map((id) => sites.find((site) => site.id === id)).filter(Boolean)
+  const selected = references
+    .map((id) => (id === '' ? { id: '', hole: true } : sites.find((site) => site.id === id)))
+    .filter(Boolean)
   const remaining = references.filter((id) => id !== draggedId)
   const commitOrder = (siteID, next) => {
     if (next.every((id, index) => id === references[index])) return
@@ -87,6 +89,26 @@ export default function ExternalLinkGroup({ group, label, sites, references, onC
         }}
       >
         {selected.map((site, index) => {
+          if (site.hole) {
+            return (
+              <li
+                key={`hole-${index}`}
+                className="flex min-w-0 items-center gap-2 rounded-lg border border-dashed border-slate-300 bg-transparent px-2 py-1 text-xs text-slate-400 dark:border-ui-border dark:text-ui-faint"
+              >
+                <span className="w-4 text-center tabular-nums">{index + 1}</span>
+                <span className="flex-1">{zh('空位', 'Empty slot')}</span>
+                <button
+                  type="button"
+                  aria-label={zh('移除这个空位', 'Remove this empty slot')}
+                  title={zh('移除空位', 'Remove slot')}
+                  className="flex h-6 w-6 items-center justify-center rounded text-slate-400 hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-500/10"
+                  onClick={() => onChange(references.filter((_, i) => i !== index))}
+                >
+                  <CloseRoundedIcon sx={{ fontSize: 14 }} />
+                </button>
+              </li>
+            )
+          }
           const details = externalSiteDetails(site)
           const name = details.name || zh('新站点', 'New site')
           const showDrop =

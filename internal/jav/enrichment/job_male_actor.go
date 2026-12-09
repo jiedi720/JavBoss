@@ -10,6 +10,7 @@ import (
 	"javboss/internal/common/logging"
 	"javboss/internal/db"
 	"javboss/internal/jav/scrape/avdanyu"
+	"javboss/internal/jav/scrape/machoav"
 )
 
 const (
@@ -72,6 +73,10 @@ func EnrichMaleActors(ctx context.Context) error {
 
 		names := lookupMaleActorNames(ctx, client, code)
 		if len(names) == 0 {
+			// AV男優まとめ 没有收录时，用 macho-av 的出演名单里「非女优」的名字。
+			names = lookupMaleActorNamesFromMacho(ctx, code)
+		}
+		if len(names) == 0 {
 			logging.Info("jav male actors not reported code=%s", code)
 			continue
 		}
@@ -91,6 +96,30 @@ func EnrichMaleActors(ctx context.Context) error {
 		}
 	}
 	return nil
+}
+
+// lookupMaleActorNamesFromMacho reads macho-av's 出演 line and keeps the names
+// that are not known female idols. Requires at least one recognised actress so
+// an all-unknown cast is not mistaken for an all-male one.
+func lookupMaleActorNamesFromMacho(ctx context.Context, code string) []string {
+	lookupCtx, cancel := context.WithTimeout(ctx, maleActorLookupTimeout)
+	defer cancel()
+	client := machoav.New(nil)
+	info, err := client.LookupJavByCode(lookupCtx, code)
+	if err != nil || info == nil || len(info.Actors) == 0 {
+		return nil
+	}
+	known, err := db.Default().KnownFemaleIdolNames(ctx, info.Actors)
+	if err != nil || len(known) == 0 {
+		return nil
+	}
+	male := make([]string, 0, len(info.Actors))
+	for _, name := range info.Actors {
+		if !known[name] {
+			male = append(male, name)
+		}
+	}
+	return male
 }
 
 // maleActorPinnedItems resolves the codes listed in JAVBOSS_MALE_ACTOR_CODES

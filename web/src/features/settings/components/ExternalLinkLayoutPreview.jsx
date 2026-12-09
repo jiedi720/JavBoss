@@ -21,9 +21,12 @@ export default function ExternalLinkLayoutPreview({
 
   const catalog = new Map((sites || []).map((site) => [site.id, site]))
   const entries = (references || [])
-    .map((id) => catalog.get(id))
+    .map((id, index) => {
+      if (id === '') return { hole: true, id: `hole-${index}` }
+      const site = catalog.get(id)
+      return site ? { ...externalSiteDetails(site), hole: false } : null
+    })
     .filter(Boolean)
-    .map((site) => externalSiteDetails(site))
 
   // 预览里把全部图标都画出来（超出行数上限的淡显），否则那些行根本拖不到。
   const limit = rows > 0 ? cols * rows : entries.length
@@ -37,7 +40,8 @@ export default function ExternalLinkLayoutPreview({
     const ids = [...(references || [])]
     const from = ids.indexOf(sourceKey)
     if (from === -1) return
-    ids.splice(from, 1)
+    // 拖走后原位留空，其余图标不往上补。
+    ids[from] = ''
     const anchor = ids.indexOf(targetKey)
     if (anchor === -1) return
     ids.splice(side === 'after' ? anchor + 1 : anchor, 0, sourceKey)
@@ -122,6 +126,15 @@ export default function ExternalLinkLayoutPreview({
                   }`}
                 >
                   {row.map((site) => {
+                    if (site.hole) {
+                      return (
+                        <span
+                          key={site.id}
+                          aria-hidden="true"
+                          className="h-7 w-7 shrink-0 rounded-full border border-dashed border-white/25"
+                        />
+                      )
+                    }
                     const active = dropTarget?.key === site.id
                     return (
                       <div key={site.id} className="relative">

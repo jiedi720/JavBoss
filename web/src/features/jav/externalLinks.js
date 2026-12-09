@@ -291,7 +291,9 @@ export function buildExternalLinks(raw, item) {
     cachedConfig = parseExternalLinks(raw)
   }
   const catalog = new Map(cachedConfig.sites.map((site) => [site.id, site]))
-  const list = cachedConfig.groups[group].flatMap((id) => {
+  const list = cachedConfig.groups[group].flatMap((id, index) => {
+    // 空位：保留它在列表里的位置，卡片上留一个同尺寸的空档。
+    if (id === '') return [{ hole: true, key: `hole-${index}` }]
     const entry = catalog.get(id)
     if (!entry) return []
     const site = externalSiteDetails(entry)

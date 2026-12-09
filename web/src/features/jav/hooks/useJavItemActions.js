@@ -159,7 +159,9 @@ export default function useJavItemActions({
   // 外链按「设置 → 显示 → JAV → 外链跳转」里的配置生成：
   // 站点顺序、隐藏、自定义站点、镜像地址都由那份配置决定。
   const builtLinks = buildExternalLinks(externalLinkConfig, item)
-  const externalLinks = builtLinks.map((site) => ({
+  const externalLinks = builtLinks.map((site) => {
+    if (site.hole) return site
+    return {
     ...site,
     key: site.builtin || site.id,
     onClick:
@@ -178,7 +180,8 @@ export default function useJavItemActions({
             openJavDBWithAssist(site.href, { target: 'movie', code })
           }
         : undefined,
-  }))
+  }
+  })
   externalLinks.layout = builtLinks.layout
 
   const handleOpenFile = (event) => {

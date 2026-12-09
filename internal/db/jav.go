@@ -4188,6 +4188,26 @@ func (store *Store) JavHasMaleActors(ctx context.Context, javID int64) (bool, er
 
 // AppendJavMaleActors links male actors to a JAV, creating missing male actor
 // records. Female idols already linked to the work are left untouched.
+// KnownFemaleIdolNames reports which of the given names already exist as female
+// idols, so a cast list without gender labels can be split.
+func (store *Store) KnownFemaleIdolNames(ctx context.Context, names []string) (map[string]bool, error) {
+	result := make(map[string]bool, len(names))
+	if len(names) == 0 {
+		return result, nil
+	}
+	var found []string
+	if err := store.conn.WithContext(ctx).
+		Model(&models.JavIdol{}).
+		Where("gender = ? AND name IN ?", "female", names).
+		Pluck("name", &found).Error; err != nil {
+		return nil, fmt.Errorf("load known female idols: %w", err)
+	}
+	for _, name := range found {
+		result[name] = true
+	}
+	return result, nil
+}
+
 func (store *Store) AppendJavMaleActors(ctx context.Context, javID int64, names []string) (bool, error) {
 	if javID <= 0 {
 		return false, errors.New("jav id must be positive")
