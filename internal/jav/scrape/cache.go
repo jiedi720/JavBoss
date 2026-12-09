@@ -26,6 +26,7 @@ var lookupJavCacheKeyVersionByProvider = map[Provider]string{
 	ProviderJavMenu:     "v2",
 	ProviderThePornDB:   "v2",
 	ProviderJPHoo:       "v3", // Use original actor names from the English work page.
+	ProviderMachoAV:     "v1",
 }
 
 var lookupActressNameCacheKeyVersionByProvider = map[Provider]string{

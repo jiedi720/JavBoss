@@ -31,15 +31,16 @@ export default function ExternalLinkLayoutPreview({
   const chunks = []
   for (let i = 0; i < entries.length; i += cols) chunks.push(entries.slice(i, i + cols))
 
-  // 拖到谁身上就和谁换位：其它图标一个都不动，不做自动补位。
-  const swap = (sourceKey, targetKey) => {
+  // 插入：把图标放到竖线所在的位置，后面的依次后移。
+  const insertAt = (sourceKey, targetKey, side = 'before') => {
     if (!sourceKey || !targetKey || sourceKey === targetKey) return
     const ids = [...(references || [])]
     const from = ids.indexOf(sourceKey)
-    const to = ids.indexOf(targetKey)
-    if (from === -1 || to === -1) return
-    ids[from] = targetKey
-    ids[to] = sourceKey
+    if (from === -1) return
+    ids.splice(from, 1)
+    const anchor = ids.indexOf(targetKey)
+    if (anchor === -1) return
+    ids.splice(side === 'after' ? anchor + 1 : anchor, 0, sourceKey)
     onChange(ids)
   }
 
@@ -94,7 +95,7 @@ export default function ExternalLinkLayoutPreview({
   const handleDrop = (event) => {
     event.preventDefault()
     const target = dropTarget || hitTest(event.clientX, event.clientY)
-    if (target) swap(dragKey, target.key)
+    if (target) insertAt(dragKey, target.key, target.side)
     setDragKey('')
     setDropTarget(null)
   }
@@ -124,6 +125,12 @@ export default function ExternalLinkLayoutPreview({
                     const active = dropTarget?.key === site.id
                     return (
                       <div key={site.id} className="relative">
+                        {active && dropTarget?.side === 'before' && (
+                          <span className="pointer-events-none absolute -left-[5px] top-0 h-7 w-[2px] rounded-full bg-emerald-400" />
+                        )}
+                        {active && dropTarget?.side === 'after' && (
+                          <span className="pointer-events-none absolute -right-[5px] top-0 h-7 w-[2px] rounded-full bg-emerald-400" />
+                        )}
                         <button
                           type="button"
                           draggable
@@ -136,8 +143,6 @@ export default function ExternalLinkLayoutPreview({
                           title={zh(`拖动调整 ${site.name} 的位置`, `Drag to reorder ${site.name}`)}
                           className={`flex h-7 w-7 cursor-grab items-center justify-center rounded-full bg-black/70 shadow-lg shadow-black/50 transition active:cursor-grabbing ${
                             dragKey === site.id ? 'opacity-50' : ''
-                          } ${
-                            active ? 'outline outline-2 outline-offset-2 outline-dashed outline-white/80' : ''
                           }`}
                         >
                           <img src={site.icon} alt={site.name} className="h-4 w-4" loading="lazy" />
@@ -166,8 +171,8 @@ export default function ExternalLinkLayoutPreview({
         </p>
         <p>
           {zh(
-            '把图标拖到另一个图标上，两者直接换位，其余图标不动；半透明的行超过了「最多显示几行」，卡片上不会出现，但仍可拖。',
-            'Drop an icon onto another to swap the two; everything else stays put. Faded rows are beyond the row limit and hidden on cards.'
+            '竖线就是插入位置，松手后后面的图标依次后移；半透明的行超过了「最多显示几行」，卡片上不会出现，但仍可拖。',
+            'The line marks where the icon lands; the rest shift back. Faded rows are beyond the row limit and hidden on cards.'
           )}
         </p>
       </div>

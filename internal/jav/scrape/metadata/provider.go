@@ -34,6 +34,8 @@ const (
 	ProviderAVDanyu Provider = 24
 	// ProviderJPHoo 是上游 v2.1.8 新增的数据源（有码作品演员补全）。
 	ProviderJPHoo Provider = 25
+	// ProviderMachoAV 是男优向的作品索引（macho-av.net），目前只取出演名单。
+	ProviderMachoAV Provider = 26
 )
 
 func (p Provider) String() string {
@@ -86,6 +88,8 @@ func (p Provider) String() string {
 		return "minnanoav"
 	case ProviderJPHoo:
 		return "jphoo"
+	case ProviderMachoAV:
+		return "machoav"
 	case ProviderManualScrape:
 		return "manual_scrape"
 	default:
@@ -97,7 +101,7 @@ func (p Provider) String() string {
 func ParseProvider(value int) Provider {
 	p := Provider(value)
 	switch p {
-	case ProviderJavBus, ProviderJavDatabase, ProviderUser, ProviderJavDB, ProviderAvmoo, ProviderThePornDB, ProviderJavModel, ProviderAvsox, ProviderJavMenu, ProviderMinnanoAV, ProviderManualScrape, ProviderJavDBAPI, ProviderAVWiki, ProviderAVBase, ProviderDMM, ProviderJav321, ProviderMgstage, ProviderFreeJavBT, ProviderCaribbeancom, Provider1Pondo, Provider10Musume, ProviderHeyzo, ProviderFaleno, ProviderAVDanyu, ProviderJPHoo:
+	case ProviderJavBus, ProviderJavDatabase, ProviderUser, ProviderJavDB, ProviderAvmoo, ProviderThePornDB, ProviderJavModel, ProviderAvsox, ProviderJavMenu, ProviderMinnanoAV, ProviderManualScrape, ProviderJavDBAPI, ProviderAVWiki, ProviderAVBase, ProviderDMM, ProviderJav321, ProviderMgstage, ProviderFreeJavBT, ProviderCaribbeancom, Provider1Pondo, Provider10Musume, ProviderHeyzo, ProviderFaleno, ProviderAVDanyu, ProviderJPHoo, ProviderMachoAV:
 		return p
 	default:
 		return ProviderUnknown

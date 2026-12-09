@@ -35,6 +35,8 @@ const providerNames = {
   javmenu: 'JavMenu',
   minnanoav: 'MinnanoAV',
   avwiki: 'AV Wiki',
+  machoav: 'マッチョAV図鑑',
+  javranking: 'JavRanking',
 }
 
 function resultLabel(result) {
