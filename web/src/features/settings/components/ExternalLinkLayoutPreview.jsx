@@ -12,7 +12,8 @@ export default function ExternalLinkLayoutPreview({
   onChange,
 }) {
   const [dragKey, setDragKey] = useState('')
-  const [overKey, setOverKey] = useState('')
+  // 拖动时显示插入位置（左侧/右侧竖线），而不是给整块图标描边。
+  const [dropTarget, setDropTarget] = useState(null)
 
   const cols = Math.max(1, Math.min(12, Number(layout?.cols) || DEFAULT_LINK_LAYOUT.cols))
   const rows = Math.max(0, Math.min(10, Number(layout?.rows) || 0))
@@ -28,13 +29,15 @@ export default function ExternalLinkLayoutPreview({
   const chunks = []
   for (let i = 0; i < visible.length; i += cols) chunks.push(visible.slice(i, i + cols))
 
-  const move = (sourceKey, targetKey) => {
+  const move = (sourceKey, targetKey, side = 'before') => {
     if (!sourceKey || !targetKey || sourceKey === targetKey) return
     const ids = [...(references || [])]
     const from = ids.indexOf(sourceKey)
-    const to = ids.indexOf(targetKey)
-    if (from === -1 || to === -1) return
-    ids.splice(to, 0, ids.splice(from, 1)[0])
+    if (from === -1) return
+    ids.splice(from, 1)
+    const anchor = ids.indexOf(targetKey)
+    if (anchor === -1) return
+    ids.splice(side === 'after' ? anchor + 1 : anchor, 0, sourceKey)
     onChange(ids)
   }
 
@@ -47,35 +50,56 @@ export default function ExternalLinkLayoutPreview({
             {chunks.length > 0 ? (
               chunks.map((row, rowIndex) => (
                 <div key={`preview-row-${rowIndex}`} className="flex items-center gap-1.5">
-                  {row.map((site) => (
-                    <button
-                      key={site.id}
-                      type="button"
-                      draggable
-                      onDragStart={() => setDragKey(site.id)}
-                      onDragEnd={() => {
-                        setDragKey('')
-                        setOverKey('')
-                      }}
-                      onDragOver={(event) => {
-                        event.preventDefault()
-                        if (overKey !== site.id) setOverKey(site.id)
-                      }}
-                      onDragLeave={() => setOverKey((current) => (current === site.id ? '' : current))}
-                      onDrop={(event) => {
-                        event.preventDefault()
-                        move(dragKey, site.id)
-                        setDragKey('')
-                        setOverKey('')
-                      }}
-                      title={zh(`拖动调整 ${site.name} 的位置`, `Drag to reorder ${site.name}`)}
-                      className={`flex h-7 w-7 cursor-grab items-center justify-center rounded-full bg-black/70 shadow-lg shadow-black/50 transition active:cursor-grabbing ${
-                        overKey === site.id ? 'ring-2 ring-emerald-400' : ''
-                      } ${dragKey === site.id ? 'opacity-50' : ''}`}
-                    >
-                      <img src={site.icon} alt={site.name} className="h-4 w-4" loading="lazy" />
-                    </button>
-                  ))}
+                  {row.map((site) => {
+                    const active = dropTarget?.key === site.id
+                    return (
+                      <div key={site.id} className="relative">
+                        {active && dropTarget?.side === 'before' && (
+                          <span className="pointer-events-none absolute -left-[5px] top-0 h-7 w-[2px] rounded-full bg-emerald-400" />
+                        )}
+                        {active && dropTarget?.side === 'after' && (
+                          <span className="pointer-events-none absolute -right-[5px] top-0 h-7 w-[2px] rounded-full bg-emerald-400" />
+                        )}
+                        <button
+                          type="button"
+                          draggable
+                          onDragStart={() => setDragKey(site.id)}
+                          onDragEnd={() => {
+                            setDragKey('')
+                            setDropTarget(null)
+                          }}
+                          onDragOver={(event) => {
+                            event.preventDefault()
+                            const rect = event.currentTarget.getBoundingClientRect()
+                            const side =
+                              event.clientX < rect.left + rect.width / 2 ? 'before' : 'after'
+                            if (dropTarget?.key !== site.id || dropTarget?.side !== side) {
+                              setDropTarget({ key: site.id, side })
+                            }
+                          }}
+                          onDragLeave={() =>
+                            setDropTarget((current) =>
+                              current && current.key === site.id ? null : current
+                            )
+                          }
+                          onDrop={(event) => {
+                            event.preventDefault()
+                            const side =
+                              dropTarget?.key === site.id ? dropTarget.side : 'before'
+                            move(dragKey, site.id, side)
+                            setDragKey('')
+                            setDropTarget(null)
+                          }}
+                          title={zh(`拖动调整 ${site.name} 的位置`, `Drag to reorder ${site.name}`)}
+                          className={`flex h-7 w-7 cursor-grab items-center justify-center rounded-full bg-black/70 shadow-lg shadow-black/50 transition active:cursor-grabbing ${
+                            dragKey === site.id ? 'opacity-50' : ''
+                          }`}
+                        >
+                          <img src={site.icon} alt={site.name} className="h-4 w-4" loading="lazy" />
+                        </button>
+                      </div>
+                    )
+                  })}
                 </div>
               ))
             ) : (
