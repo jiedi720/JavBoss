@@ -10,6 +10,10 @@ export const RESET_JAV_FILTERS_PARAM = 'reset_filters'
 const javFields = {
   javSearchTerm: 'search',
   javFavoriteGroupId: 'favoriteGroupId',
+  javWatched: 'watched',
+  javWorkAgeEnabled: 'workAgeEnabled',
+  javWorkAgeMin: 'workAgeMin',
+  javWorkAgeMax: 'workAgeMax',
   javIdolIds: 'idolIds',
   javTags: 'tagIds',
   javStudioId: 'studioId',

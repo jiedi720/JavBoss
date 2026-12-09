@@ -21,6 +21,8 @@ const fieldsByKey = {
   'jav-movie-type': ['javMovieType'],
   'jav-actor-counts': ['javActorCounts', 'javSoloOnly'],
   'jav-solo': ['javSoloOnly', 'javActorCounts'],
+  'jav-watched': ['javWatched'],
+  'jav-work-age': ['javWorkAgeEnabled', 'javWorkAgeMin', 'javWorkAgeMax'],
   'jav-favorite-rating': [
     'javFavoriteRatingEnabled',
     'javFavoriteRatingMin',

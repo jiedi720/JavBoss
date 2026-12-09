@@ -58,6 +58,10 @@ export default function useLibraryFilters({
     javFavoriteRatingEnabled,
     javFavoriteRatingMin,
     javFavoriteRatingMax,
+    javWatched,
+    javWorkAgeEnabled,
+    javWorkAgeMin,
+    javWorkAgeMax,
     javRandomMode,
   } = useStore(
     useShallow((state) => ({
@@ -84,6 +88,10 @@ export default function useLibraryFilters({
       javFavoriteRatingEnabled: state.javFavoriteRatingEnabled,
       javFavoriteRatingMin: state.javFavoriteRatingMin,
       javFavoriteRatingMax: state.javFavoriteRatingMax,
+      javWatched: state.javWatched,
+      javWorkAgeEnabled: state.javWorkAgeEnabled,
+      javWorkAgeMin: state.javWorkAgeMin,
+      javWorkAgeMax: state.javWorkAgeMax,
       javRandomMode: state.javRandomMode,
     }))
   )
@@ -481,6 +489,21 @@ export default function useLibraryFilters({
         onRemove: () => updateJavFilters({ javSoloOnly: false }),
       })
     }
+    if (javWatched) {
+      items.push({
+        key: 'jav-watched',
+        label: javWatched === 'watched' ? zh('已看', 'Watched') : zh('未看', 'Unwatched'),
+        onRemove: () => updateJavFilters({ javWatched: '' }),
+      })
+    }
+    // 拍摄年龄只在编辑弹窗里可见，没有 chip 时用户会以为预设没生效。
+    if (javWorkAgeEnabled) {
+      items.push({
+        key: 'jav-work-age',
+        label: zh(`拍摄年龄: ${javWorkAgeMin}–${javWorkAgeMax}`, `Age at shooting: ${javWorkAgeMin}-${javWorkAgeMax}`),
+        onRemove: () => updateJavFilters({ javWorkAgeEnabled: false }),
+      })
+    }
     if (javFavoriteRatingEnabled) {
       const formatRating = (value) => {
         const rating = Number(value)
@@ -526,6 +549,10 @@ export default function useLibraryFilters({
     javStudioName,
     javTab,
     javTagNameMap,
+    javWatched,
+    javWorkAgeEnabled,
+    javWorkAgeMin,
+    javWorkAgeMax,
     javTags,
     randomMode,
     searchTerm,
