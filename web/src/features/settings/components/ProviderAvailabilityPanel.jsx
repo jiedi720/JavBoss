@@ -116,7 +116,25 @@ function ProviderAddress({ provider, name, disabled, onSaved }) {
   return (
     <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[11px] leading-4 text-zinc-500 dark:text-ui-faint">
       <div className="flex min-w-0 items-center gap-1">
-        <span className="break-all">{provider.domain}</span>
+        {(() => {
+          const site =
+            (provider.base_url || provider.default_base_url || '').trim() ||
+            (provider.domain ? `https://${provider.domain}` : '')
+          if (!site) {
+            return <span className="break-all">{provider.domain}</span>
+          }
+          return (
+            <a
+              href={site}
+              target="_blank"
+              rel="noopener noreferrer"
+              title={zh('在新标签页打开', 'Open in a new tab')}
+              className="break-all underline decoration-dotted underline-offset-2 hover:text-ui-primary"
+            >
+              {provider.domain}
+            </a>
+          )
+        })()}
         {provider.configurable && (
           <Tooltip title={editLabel} arrow>
             <span className="inline-flex shrink-0">
