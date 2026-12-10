@@ -1711,6 +1711,7 @@ func (store *Store) ReplaceJavUserTags(ctx context.Context, javIDs, tagIDs []int
 	})
 }
 
+// replaceJavUserTagsTx sets the complete set of user tags on the given titles.
 func replaceJavUserTagsTx(tx *gorm.DB, javIDs, tagIDs []int64) error {
 	cleanJavIDs := uniqueInt64s(javIDs)
 	if len(cleanJavIDs) == 0 {
@@ -1732,8 +1733,15 @@ func replaceJavUserTagsTx(tx *gorm.DB, javIDs, tagIDs []int64) error {
 		}
 	}
 
+	// 用户创建的标签一律按用户标签管理（列表查询也是这么归一 provider 的），
+	// 哪怕当初是刮削时按名字挂上去的：只删 provider=user 的映射会让这类标签
+	// 在自定义标签弹窗里取消勾选后仍然回来。
 	if err := tx.
-		Where("jav_id IN ? AND provider = ?", cleanJavIDs, int(metadata.ProviderUser)).
+		Where(
+			"jav_id IN ? AND (provider = ? OR jav_tag_id IN (SELECT id FROM jav_tag WHERE COALESCE(is_user, 0) = 1))",
+			cleanJavIDs,
+			int(metadata.ProviderUser),
+		).
 		Delete(&models.JavTagMap{}).Error; err != nil {
 		return fmt.Errorf("delete jav tag map: %w", err)
 	}
