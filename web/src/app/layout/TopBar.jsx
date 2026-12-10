@@ -827,7 +827,7 @@ export default function TopBar({
             />
           ) : null}
 
-          {javTagFilter}
+          {!isStandalonePage ? javTagFilter : null}
           {onRandomClick && !isStandalonePage ? (
             <button type="button" className="filter-action-button" onClick={onRandomClick}>
               <ShuffleOutlinedIcon fontSize="small" />

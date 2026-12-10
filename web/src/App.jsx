@@ -695,6 +695,8 @@ export default function App() {
         showDirectorySetupHint={showDirectorySetupHint}
       />
       <TopBar
+        statsOpen={statsOpen}
+        historyOpen={historyOpen}
         onOpenVideoTags={handleOpenTagModal}
         onApplyJavTags={handleApplyJavTags}
         buildFavoriteGroupUrl={(groupId) => {
