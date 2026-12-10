@@ -487,6 +487,15 @@ export async function fetchJavDeletedRecords({ search = '', limit = 12, signal }
   return Array.isArray(data?.items) ? data.items : []
 }
 
+// 标签合并记录：被并入其它标签的旧标签已从标签表里删掉，筛选条件里残留的旧 id
+// 只能靠这份记录还原成「原名（已并入 主标签）」并改指向主标签。
+export async function fetchJavTagMergeLogs({ limit = 100, signal } = {}) {
+  const res = await apiFetch(`/jav/tags/merge-logs?limit=${limit}`, { signal })
+  if (!res.ok) throw await apiError(res)
+  const data = await res.json()
+  return Array.isArray(data) ? data : Array.isArray(data?.items) ? data.items : []
+}
+
 export async function fetchJavTags() {
   const res = await apiFetch('/jav/tags')
   if (!res.ok) {

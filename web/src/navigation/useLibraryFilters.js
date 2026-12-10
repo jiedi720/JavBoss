@@ -5,7 +5,7 @@ import { useShallow } from 'zustand/react/shallow'
 import { useState, useCallback, useEffect, useMemo } from 'react'
 import { withJavTagDisplayName } from '@/utils/javTag'
 import { configFlag } from '@/utils/config'
-import { resolveJavIdols } from '@/features/jav/api'
+import { resolveJavIdols, fetchJavTagMergeLogs } from '@/features/jav/api'
 import { generateRandomSeed } from '@/utils/urlState'
 import {
   IDOL_PROFILE_FILTER_DEFINITIONS,
@@ -21,6 +21,27 @@ import { zh } from '@/utils/i18n'
 import { getIdolDisplayName } from '@/utils/javIdol'
 import { filterPinScope } from '@/state/pinnedFilters'
 import { isActorListTab, actorTerms } from '@/utils/actorTabs'
+
+// 合并记录只在选中的标签查不到名字时才拉一次，之后整个会话复用。
+// 缓存挂在函数对象上，避免模块级可变绑定。
+function loadJavMergeLogs() {
+  if (!loadJavMergeLogs.promise) {
+    loadJavMergeLogs.promise = fetchJavTagMergeLogs({ limit: 100 }).catch(() => {
+      loadJavMergeLogs.promise = null
+      return []
+    })
+  }
+  return loadJavMergeLogs.promise
+}
+
+function parseMergeSources(log) {
+  try {
+    const payload = JSON.parse(log.payload || '{}')
+    return Array.isArray(payload.sources) ? payload.sources : []
+  } catch {
+    return []
+  }
+}
 
 export default function useLibraryFilters({
   saveScrollBeforeUrlStateChange,
@@ -201,6 +222,7 @@ export default function useLibraryFilters({
     [displayJavTagOptions]
   )
 
+
   const javIdolOptionMap = useMemo(() => {
     const map = new Map()
     const addIdol = (idol) => {
@@ -314,6 +336,50 @@ export default function useLibraryFilters({
     [saveScrollBeforeUrlStateChange]
   )
 
+  // 选中的标签 id 在标签表里查不到，说明这个标签后来被删除或并入了别的标签。
+  // 能查回合并记录的自动改指向主标签，查不回的至少别只甩一个裸数字。
+  // 必须放在 updateJavFilters 之后：这个 hook 里都是 const，引用后声明的常量会在
+  // 首次渲染就抛「Cannot access before initialization」，整页白屏。
+  const javMissingTagIds = useMemo(() => {
+    if (!(displayJavTagOptions || []).length) return []
+    return [...new Set((javTags || []).map(Number).filter((id) => !javTagNameMap.has(id)))]
+  }, [displayJavTagOptions, javTagNameMap, javTags])
+
+  const [javMergedTags, setJavMergedTags] = useState(() => new Map())
+
+  useEffect(() => {
+    if (!javMissingTagIds.length) return undefined
+    let cancelled = false
+    loadJavMergeLogs().then((logs) => {
+      if (cancelled) return
+      const next = new Map()
+      ;(logs || []).forEach((log) => {
+        if (Number(log.undone)) return
+        parseMergeSources(log).forEach((source) => {
+          const id = Number(source.id)
+          if (!javMissingTagIds.includes(id)) return
+          next.set(id, {
+            name: source.name,
+            targetId: Number(log.target_tag_id),
+            targetName: log.target_name,
+          })
+        })
+      })
+      if (next.size) setJavMergedTags((prev) => new Map([...prev, ...next]))
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [javMissingTagIds])
+
+  useEffect(() => {
+    if (!javMergedTags.size) return
+    const current = (javTags || []).map(Number)
+    const remapped = [...new Set(current.map((id) => javMergedTags.get(id)?.targetId ?? id))]
+    const changed = remapped.length !== current.length || remapped.some((id, index) => id !== current[index])
+    if (changed) updateJavFilters({ javTags: remapped })
+  }, [javMergedTags, javTags, updateJavFilters])
+
   const handleFavoriteRatingEnabledChange = useCallback(
     (enabled) => {
       updateJavFilters({ javFavoriteRatingEnabled: Boolean(enabled) })
@@ -363,10 +429,12 @@ export default function useLibraryFilters({
         })
       }
       videoTagIds.forEach((id) => {
-        const name = videoTags.find((tag) => tag.id === id)?.name || `#${id}`
+        const name = videoTags.find((tag) => Number(tag.id) === Number(id))?.name
         items.push({
           key: `video-tag-${id}`,
-          label: zh(`标签: ${name}`, `Tag: ${name}`),
+          label: name
+            ? zh(`标签: ${name}`, `Tag: ${name}`)
+            : zh(`标签已删除 (#${id})`, `Tag deleted (#${id})`),
           onRemove: () =>
             updateVideoFilters({ videoTagIds: videoTagIds.filter((tag) => tag !== id) }),
         })
@@ -423,10 +491,15 @@ export default function useLibraryFilters({
       })
     })
     javTags.forEach((id) => {
-      const name = javTagNameMap.get(id) || `#${id}`
+      const known = javTagNameMap.get(Number(id))
+      const merged = javMergedTags.get(Number(id))
       items.push({
         key: `jav-tag-${id}`,
-        label: zh(`标签: ${name}`, `Tag: ${name}`),
+        label: known
+          ? zh(`标签: ${known}`, `Tag: ${known}`)
+          : merged
+            ? zh(`标签: ${merged.name}（已并入 ${merged.targetName}）`, `Tag: ${merged.name} (merged into ${merged.targetName})`)
+            : zh(`标签已删除 (#${id})`, `Tag deleted (#${id})`),
         onRemove: () =>
           updateJavFilters({ javTags: javTags.filter((item) => Number(item) !== Number(id)) }),
       })
