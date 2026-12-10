@@ -4,6 +4,7 @@ import CloseRoundedIcon from '@mui/icons-material/CloseRounded'
 import AppModal from '@/shared/ui/AppModal'
 import {
   fetchJavDeletedRecords,
+  fetchJavItem,
   fetchJavs,
   fetchJavIdols,
   fetchJavStudios,
@@ -275,7 +276,18 @@ export default function GlobalSearchModal({
 
         <Section title={zh('已删文件的记录', 'Removed titles')} count={results.missing.length}>
           {results.missing.map((item) => (
-            <Row key={`missing-${item.id}`} onClick={() => pick(onOpenJav)(item)}>
+            <Row
+              key={`missing-${item.id}`}
+              onClick={() => {
+                // The row only carries search fields; the detail modal skips its own
+                // request whenever it is handed an item, so fetch the full record
+                // first or it renders without actresses, studio and tags.
+                onClose?.()
+                fetchJavItem(item.id)
+                  .then((full) => onOpenJav?.(full || item))
+                  .catch(() => onOpenJav?.(item))
+              }}
+            >
               <span className="flex min-w-0 flex-1 items-baseline gap-1.5">
                 <span className="shrink-0 rounded bg-slate-100 px-1 text-[10px] text-slate-500 dark:bg-ui-hover dark:text-ui-faint">
                   {zh('文件已删', 'no file')}
