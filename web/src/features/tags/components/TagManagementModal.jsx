@@ -329,6 +329,18 @@ export default function TagManagementModal({
     [categoriesWithDefault, displayTags]
   )
 
+  const toggleTagSelection = (id) => {
+    setSelectedTagIds((prev) => {
+      const next = new Set(prev)
+      if (next.has(id)) {
+        next.delete(id)
+      } else {
+        next.add(id)
+      }
+      return Array.from(next)
+    })
+  }
+
   const selectedIds = useMemo(() => {
     if (selectedTagIds.length === 0) return []
     const set = new Set(selectedTagIds)
@@ -491,7 +503,8 @@ export default function TagManagementModal({
   }
 
   const renderTagGroup = (group) => {
-    if (multiSelect) {
+    // 编辑态自己带勾选框，走下面的编辑渲染；只有「多选查找」才换成纯勾选渲染。
+    if (multiSelect && !editMode) {
       return (
         <TagBar
           tags={group}
@@ -500,17 +513,7 @@ export default function TagManagementModal({
           selectedIds={selectedTagIds}
           variant="neumorphic"
           tagClassName={tagClassName}
-          onSelect={(id) => {
-            setSelectedTagIds((prev) => {
-              const next = new Set(prev)
-              if (next.has(id)) {
-                next.delete(id)
-              } else {
-                next.add(id)
-              }
-              return Array.from(next)
-            })
-          }}
+          onSelect={toggleTagSelection}
         />
       )
     }
@@ -574,8 +577,8 @@ export default function TagManagementModal({
               className={`skeuo-tag skeuo-tag--main-button ${baseTagClass} ${
                 tagColor ? 'skeuo-tag--custom-color' : ''
               } ${interactiveTagClass} ${editMode ? 'skeuo-tag--edit-mode' : ''} ${
-                dragOverTagId === t.id ? 'ring-2 ring-ui-primary' : ''
-              }`}
+                editMode && selectedTagIds.includes(t.id) ? 'skeuo-tag--selected' : ''
+              } ${dragOverTagId === t.id ? 'ring-2 ring-ui-primary' : ''}`}
               style={tagColor ? { '--tag-color': tagColor } : undefined}
               onMouseEnter={() => {
                 if (editMode) setHoverTagId(t.id)
@@ -584,6 +587,16 @@ export default function TagManagementModal({
                 if (editMode) setHoverTagId((prev) => (prev === t.id ? null : prev))
               }}
             >
+              {editMode && (
+                <input
+                  type="checkbox"
+                  checked={selectedTagIds.includes(t.id)}
+                  onChange={() => toggleTagSelection(t.id)}
+                  onClick={(event) => event.stopPropagation()}
+                  aria-label={zh(`选择标签：${t.name}`, `Select tag: ${t.name}`)}
+                  className="skeuo-tag-check h-3.5 w-3.5 shrink-0 rounded border-slate-300 text-slate-900 focus:ring-slate-400 dark:border-ui-border dark:text-ui-text dark:focus:ring-ui-border"
+                />
+              )}
               <Tooltip
                 arrow
                 describeChild
@@ -924,26 +937,25 @@ export default function TagManagementModal({
               {zh('合并记录', 'Merge history')}
             </Button>
           )}
-          <Button
-            size="small"
-            variant={multiSelect ? 'text' : 'outlined'}
-            startIcon={multiSelect ? <ArrowBackOutlinedIcon /> : <ChecklistOutlinedIcon />}
-            onClick={() => {
-              setMultiSelect((prev) => !prev)
-              setSelectedTagIds([])
-              setBatchCategoryValue('')
-              setBatchError('')
-              setHoverTagId(null)
-            }}
-            sx={multiSelect ? exitButtonSx : compactButtonSx}
-          >
-            {multiSelect
-              ? zh('退出多选', 'Exit multi-select')
-              : editMode
-                ? zh('多选调整分类', 'Move multiple tags')
-                : zh('多选查找', 'Find by multiple tags')}
-          </Button>
-          {multiSelect &&
+          {/* 编辑态已经自带勾选与批量按钮，不再需要「多选调整分类」这一跳。 */}
+          {!editMode && (
+            <Button
+              size="small"
+              variant={multiSelect ? 'text' : 'outlined'}
+              startIcon={multiSelect ? <ArrowBackOutlinedIcon /> : <ChecklistOutlinedIcon />}
+              onClick={() => {
+                setMultiSelect((prev) => !prev)
+                setSelectedTagIds([])
+                setBatchCategoryValue('')
+                setBatchError('')
+                setHoverTagId(null)
+              }}
+              sx={multiSelect ? exitButtonSx : compactButtonSx}
+            >
+              {multiSelect ? zh('退出多选', 'Exit multi-select') : zh('多选查找', 'Find by multiple tags')}
+            </Button>
+          )}
+          {(multiSelect || editMode) &&
             (editMode ? (
               <>
               <Button
