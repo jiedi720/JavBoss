@@ -557,6 +557,23 @@ func javSampleImagesToModel(info *scrape.JavInfo) models.JavSampleImages {
 // favorite_group_id, favorite_rating_min/max). With sort=random it requires seed
 // and counts only the first limit works in that deterministic sample. Otherwise
 // it ignores pagination and sort. Zero-count tags and AND tag semantics are retained.
+// listJavDeletedRecords serves titles whose files are gone (deleted by the
+// one-star cleanup or left behind by a removed library directory). They are
+// hidden from every list, so global search asks for them explicitly.
+func listJavDeletedRecords(c *gin.Context) {
+	rows, err := dbpkg.Default().ListJavDeletedRecords(c.Request.Context(), c.Query("search"), queryInt(c, "limit", 12))
+	if err != nil {
+		logging.Error("list deleted jav records: %v", err)
+		respondLocalizedError(c, http.StatusInternalServerError, "读取已删文件的记录失败", "Failed to load removed titles")
+		return
+	}
+	if rows == nil {
+		rows = []dbpkg.JavDeletedRecord{}
+	}
+	c.Header("Cache-Control", "no-store")
+	c.JSON(http.StatusOK, gin.H{"items": rows})
+}
+
 func listJavTagFilterOptions(c *gin.Context) {
 	query, ok := parseJavFilterQuery(c)
 	if !ok {

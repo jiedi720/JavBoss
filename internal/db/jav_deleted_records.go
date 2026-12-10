@@ -1,0 +1,68 @@
+package db
+
+import (
+	"context"
+	"fmt"
+	"strings"
+)
+
+// JavDeletedRecord is one title whose media is no longer reachable: the row and
+// its metadata survive (typically after the one-star cleanup deleted the files,
+// or after a library directory was removed/disabled), but no active
+// video_location points at it, so the JAV list never shows it. Global search
+// offers these separately so a 番号 can still be found.
+type JavDeletedRecord struct {
+	ID             int64   `json:"id"`
+	Code           string  `json:"code"`
+	Title          string  `json:"title"`
+	ZhTitle        string  `json:"zh_title"`
+	FavoriteRating float64 `json:"favorite_rating"`
+	ReleaseUnix    int64   `json:"release_unix"`
+	DurationMin    int64   `json:"duration_min"`
+	Studio         string  `json:"studio"`
+	Actresses      string  `json:"actresses"`
+	Reason         string  `json:"reason"`
+}
+
+// activeJavLocationExistsSQL mirrors the predicate the JAV list uses to decide a
+// title is "in the library"; keep the two in sync.
+const activeJavLocationExistsSQL = `EXISTS (
+	SELECT 1 FROM video_location vl
+	JOIN directory d ON d.id = vl.directory_id
+	WHERE vl.jav_id = jav.id
+	  AND COALESCE(d.is_delete, 0) = 0
+	  AND COALESCE(d.enabled, 1) <> 0
+	  AND COALESCE(d.missing, 0) = 0)`
+
+// ListJavDeletedRecords searches metadata of titles without any reachable file.
+func (store *Store) ListJavDeletedRecords(ctx context.Context, search string, limit int) ([]JavDeletedRecord, error) {
+	if limit <= 0 || limit > 100 {
+		limit = 20
+	}
+	term := strings.TrimSpace(search)
+	query := store.conn.WithContext(ctx).Table("jav").
+		Select(`jav.id, jav.code, jav.title, jav.zh_title, jav.favorite_rating,
+			COALESCE(jav.release_unix, 0) AS release_unix, COALESCE(jav.duration_min, 0) AS duration_min,
+			COALESCE(js.name, '') AS studio,
+			COALESCE((SELECT GROUP_CONCAT(ji.name, '、') FROM (
+				SELECT jim.jav_id, jim.jav_idol_id FROM jav_idol_map jim
+				WHERE jim.jav_id = jav.id GROUP BY jim.jav_idol_id LIMIT 4) jjj
+				JOIN jav_idol ji ON ji.id = jjj.jav_idol_id), '') AS actresses`).
+		Joins("LEFT JOIN jav_studio js ON js.id = jav.studio_id").
+		Where("NOT " + activeJavLocationExistsSQL)
+	if term != "" {
+		like := "%" + term + "%"
+		query = query.Where("jav.code LIKE ? OR jav.title LIKE ? OR jav.zh_title LIKE ?", like, like, like)
+	}
+	var rows []JavDeletedRecord
+	if err := query.Order("jav.favorite_rating DESC, jav.code ASC").Limit(limit).
+		Scan(&rows).Error; err != nil {
+		return nil, fmt.Errorf("list deleted jav records: %w", err)
+	}
+	// The row survives, so "no file" is the only shared cause worth naming; the
+	// list is ordered by rating because one-star cleanups dominate it.
+	for i := range rows {
+		rows[i].Reason = "missing_files"
+	}
+	return rows, nil
+}

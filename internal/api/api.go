@@ -106,6 +106,7 @@ func RegisterRoutes(router gin.IRoutes) {
 	router.POST("/jav/providers/:provider/connectivity", checkProviderAvailability) // Legacy route, same availability check.
 	router.GET("/jav/filter-options", listJavFilterOptions)
 	router.GET("/jav/tag-options", listJavTagFilterOptions)
+	router.GET("/jav/deleted-records", listJavDeletedRecords)
 	router.GET("/jav/avsox-redirect", redirectJavAvsox)
 	router.GET("/jav/dmm-redirect", redirectJavDMM)
 	router.POST("/jav/javdb-cookie/test", testJavDBCookie)

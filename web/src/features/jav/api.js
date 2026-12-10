@@ -476,6 +476,17 @@ export async function fetchJavTagFilterOptions({
   return res.json()
 }
 
+// 已删文件的记录：这些作品不在任何列表里（1 星清理删了文件、或片源目录被停用），
+// 只有全局搜索会把它们单独列出来。
+export async function fetchJavDeletedRecords({ search = '', limit = 12, signal } = {}) {
+  const params = new URLSearchParams({ limit: String(limit) })
+  if (search.trim()) params.set('search', search.trim())
+  const res = await apiFetch(`/jav/deleted-records?${params.toString()}`, { signal })
+  if (!res.ok) throw await apiError(res)
+  const data = await res.json()
+  return Array.isArray(data?.items) ? data.items : []
+}
+
 export async function fetchJavTags() {
   const res = await apiFetch('/jav/tags')
   if (!res.ok) {

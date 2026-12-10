@@ -2,12 +2,19 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import SearchRoundedIcon from '@mui/icons-material/SearchRounded'
 import CloseRoundedIcon from '@mui/icons-material/CloseRounded'
 import AppModal from '@/shared/ui/AppModal'
-import { fetchJavs, fetchJavIdols, fetchJavStudios, fetchJavSeries, fetchJavTags } from '@/features/jav/api'
+import {
+  fetchJavDeletedRecords,
+  fetchJavs,
+  fetchJavIdols,
+  fetchJavStudios,
+  fetchJavSeries,
+  fetchJavTags,
+} from '@/features/jav/api'
 import { zh } from '@/utils/i18n'
 import { getErrorMessage } from '@/utils/errors'
 import { javTagMatchedAlias, javTagMatchesQuery } from '@/utils/javTag'
 
-const EMPTY = { jav: [], idols: [], studios: [], series: [], tags: [] }
+const EMPTY = { jav: [], idols: [], studios: [], series: [], tags: [], missing: [] }
 
 const Section = ({ title, count, children }) => {
   if (!count) return null
@@ -96,8 +103,9 @@ export default function GlobalSearchModal({
         fetchJavStudios({ limit: 6, search: term }),
         fetchJavSeries({ limit: 6, search: term }),
         loadTags(),
+        fetchJavDeletedRecords({ search: term, limit: 10 }).catch(() => []),
       ])
-        .then(([jav, idols, studios, series, tags]) => {
+        .then(([jav, idols, studios, series, tags, missing]) => {
           if (cancelled) return
           setResults({
             jav: Array.isArray(jav?.items) ? jav.items : [],
@@ -105,6 +113,7 @@ export default function GlobalSearchModal({
             studios: Array.isArray(studios?.items) ? studios.items : [],
             series: Array.isArray(series?.items) ? series.items : [],
             tags: Array.isArray(tags) ? tags : [],
+            missing: Array.isArray(missing) ? missing : [],
           })
         })
         .catch((err) => {
@@ -121,7 +130,13 @@ export default function GlobalSearchModal({
   }, [open, query])
 
   const total = useMemo(
-    () => results.jav.length + results.idols.length + results.studios.length + results.series.length + results.tags.length,
+    () =>
+      results.jav.length +
+      results.idols.length +
+      results.studios.length +
+      results.series.length +
+      results.tags.length +
+      results.missing.length,
     [results]
   )
 
@@ -144,7 +159,7 @@ export default function GlobalSearchModal({
             ref={inputRef}
             value={query}
             onChange={(event) => setQuery(event.target.value)}
-            placeholder={zh('搜索番号、标题、女优、片商、系列、标签…', 'Search codes, titles, actresses, studios, series, tags…')}
+            placeholder={zh('搜索番号、标题、女优、片商、系列、标签、已删文件的记录…', 'Search codes, titles, actresses, studios, series, tags, removed titles…')}
             className="min-w-0 flex-1 bg-transparent pr-7 text-sm outline-none placeholder:text-slate-400 dark:text-ui-text"
           />
           {query ? (
@@ -173,7 +188,10 @@ export default function GlobalSearchModal({
         {error ? <p className="px-2 py-3 text-xs text-rose-600 dark:text-rose-300">{error}</p> : null}
         {!query.trim() ? (
           <p className="px-2 py-6 text-center text-xs text-slate-400 dark:text-ui-faint">
-            {zh('输入关键词，搜遍 JAV 作品、女优、片商、系列与标签', 'Type to search every JAV, actress, studio, series and tag')}
+            {zh(
+            '输入关键词，搜遍 JAV 作品、女优、片商、系列、标签，以及文件已删除的历史记录',
+            'Search every JAV, actress, studio, series, tag and removed-title record'
+          )}
           </p>
         ) : null}
         {query.trim() && !loading && total === 0 && !error ? (
@@ -250,6 +268,27 @@ export default function GlobalSearchModal({
               </span>
               <span className="shrink-0 text-[11px] text-slate-400 dark:text-ui-faint">
                 {item.count ? zh(`${item.count} 部`, `${item.count}`) : ''}
+              </span>
+            </Row>
+          ))}
+        </Section>
+
+        <Section title={zh('已删文件的记录', 'Removed titles')} count={results.missing.length}>
+          {results.missing.map((item) => (
+            <Row key={`missing-${item.id}`} onClick={() => pick(onOpenJav)(item)}>
+              <span className="flex min-w-0 flex-1 items-baseline gap-1.5">
+                <span className="shrink-0 rounded bg-slate-100 px-1 text-[10px] text-slate-500 dark:bg-ui-hover dark:text-ui-faint">
+                  {zh('文件已删', 'no file')}
+                </span>
+                <span className="shrink-0 text-xs font-medium text-slate-700 dark:text-ui-text">
+                  {item.code}
+                </span>
+                <span className="truncate text-[11px] text-slate-400 dark:text-ui-faint">
+                  {item.zh_title || item.title}
+                </span>
+              </span>
+              <span className="shrink-0 text-[11px] text-slate-400 dark:text-ui-faint">
+                {item.favorite_rating ? zh(`${item.favorite_rating} 星`, `${item.favorite_rating}★`) : ''}
               </span>
             </Row>
           ))}

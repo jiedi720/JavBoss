@@ -308,6 +308,9 @@ export default function App() {
     useListDisplay({ configLoaded, hydrated })
 
   const isJavMode = viewMode === 'jav'
+  // 统计页与历史页的顶栏搜索框驱动各自页内的过滤条件，而不是 JAV 列表的搜索
+  const standalonePageOpen = statsOpen || historyOpen
+  const topBarSearchInput = statsOpen ? statsQuery : historyOpen ? historyQuery : javSearchInput
   useWebHotkeys({ isJavMode, waterfallModes, setJavQueryEditorOpen })
 
   useEffect(() => {
@@ -756,8 +759,8 @@ export default function App() {
                 ))))
         }
         isJavMode={isJavMode}
-        javSearchHref={javSearchHref}
-        javSearchInput={javSearchInput}
+        javSearchHref={standalonePageOpen ? undefined : javSearchHref}
+        javSearchInput={topBarSearchInput}
         javTab={javTab}
         onClearFilters={handleClearActiveFilters}
         onFavoriteGroupSelect={(groupId) =>
@@ -801,11 +804,25 @@ export default function App() {
         onRandomClick={
           !isJavMode ? handleVideoRandomClick : javTab === 'list' ? handleJavRandomClick : null
         }
-        onSearchInputChange={isJavMode ? setJavSearchInput : setSearchInput}
-        onSubmitSearch={isJavMode ? submitJavSearch : submitSearch}
+        onSearchInputChange={
+          statsOpen
+            ? setStatsQuery
+            : historyOpen
+              ? setHistoryQuery
+              : isJavMode
+                ? setJavSearchInput
+                : setSearchInput
+        }
+        onSubmitSearch={
+          standalonePageOpen
+            ? (event) => event?.preventDefault?.()
+            : isJavMode
+              ? submitJavSearch
+              : submitSearch
+        }
         searchHref={searchHref}
         searchInput={searchInput}
-        javSearchInput={javSearchInput}
+        javSearchInput={topBarSearchInput}
         onOpenVideoDuplicates={() => setVideoDuplicatesOpen(true)}
         pinnedItems={isJavMode && javTab === 'list' ? pinnedJavItems : []}
         javTagFilter={
