@@ -850,6 +850,7 @@ export default function App() {
         onOpenStudio={(studio) => handleSelectStudio(studio)}
         onOpenSeries={(series) => handleSelectSeries(series)}
         onOpenTag={(tag) => handleJavTagClick(tag)}
+        cardActions={javCardActions}
       />
       <BackToTopButton enabled={!javDetailId} />
 

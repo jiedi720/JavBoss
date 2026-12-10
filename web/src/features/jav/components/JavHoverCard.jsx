@@ -23,6 +23,8 @@ export default function JavHoverCard({
   onOpenSeries,
   onOpenTag,
   cardActions = {},
+  // 默认 1200 高于普通页面元素；嵌在弹窗里时要由调用方抬高，否则会被弹窗面板盖住。
+  zIndex = 1200,
 }) {
   const [open, setOpen] = useState(false)
   const [item, setItem] = useState(null)
@@ -163,7 +165,7 @@ export default function JavHoverCard({
               overflow: 'hidden',
               // 要低于 MUI 弹层/对话框（1300），否则编辑 JAV、视频管理会被卡片挡住；
               // 卡片里女优/片商悬浮卡是 1400，仍在本卡片之上。
-              zIndex: 1200,
+              zIndex,
             }}
             ref={cardRef}
             role="tooltip"
