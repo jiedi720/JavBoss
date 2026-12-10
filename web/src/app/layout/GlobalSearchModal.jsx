@@ -303,10 +303,8 @@ export default function GlobalSearchModal({
                   .catch(() => onOpenJav?.(item))
               }}
             >
+              {/* 与播放历史同一套「文件已删」标记：番号和标题划红横线，不再挂角标 */}
               <span className="flex min-w-0 flex-1 items-baseline gap-1.5">
-                <span className="shrink-0 rounded bg-slate-100 px-1 text-[10px] text-slate-500 dark:bg-ui-hover dark:text-ui-faint">
-                  {zh('文件已删', 'no file')}
-                </span>
                 <JavHoverCard
                   javId={item.id}
                   code={item.code}
@@ -317,11 +315,11 @@ export default function GlobalSearchModal({
                   onOpenTag={pick(onOpenTag)}
                   cardActions={cardActions}
                   zIndex={1400}
-                  className="shrink-0 text-xs font-medium text-slate-700 dark:text-ui-text"
+                  className="shrink-0 text-xs font-medium text-slate-700 line-through decoration-red-500/80 decoration-[1.5px] dark:text-ui-text"
                 >
                   {item.code}
                 </JavHoverCard>
-                <span className="truncate text-[11px] text-slate-400 dark:text-ui-faint">
+                <span className="truncate text-[11px] text-slate-400 line-through decoration-red-500/80 decoration-[1.5px] dark:text-ui-faint">
                   {item.zh_title || item.title}
                 </span>
               </span>
