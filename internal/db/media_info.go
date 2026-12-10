@@ -27,3 +27,40 @@ func (store *Store) FillVideoMediaInfo(ctx context.Context, videoID int64, info 
 	}
 	return result.RowsAffected > 0, nil
 }
+
+// ListVideosNeedingMediaInfo returns videos whose probe data is missing or written
+// by an older schema, restricted to files on directories that are currently usable.
+// One row per video: any reachable location is enough to probe it.
+func (store *Store) ListVideosNeedingMediaInfo(ctx context.Context, limit int) ([]models.Video, error) {
+	if limit <= 0 || limit > 200 {
+		limit = 40
+	}
+	var locations []models.VideoLocation
+	if err := store.conn.WithContext(ctx).
+		Model(&models.VideoLocation{}).
+		Joins("JOIN directory ON directory.id = video_location.directory_id").
+		Joins("JOIN video ON video.id = video_location.video_id").
+		Where(activeDirectoryWhereSQL("directory")).
+		Where("COALESCE(directory.missing, 0) = 0").
+		Where("COALESCE(json_extract(video.media_info, '$.version'), 0) < ?", models.MediaInfoVersion).
+		Order("video_location.id").
+		Limit(limit).
+		Preload("Video").
+		Preload("DirectoryRef").
+		Find(&locations).Error; err != nil {
+		return nil, fmt.Errorf("list videos needing media info: %w", err)
+	}
+	videos := make([]models.Video, 0, len(locations))
+	seen := make(map[int64]struct{}, len(locations))
+	for _, location := range locations {
+		if location.Video.ID == 0 {
+			continue
+		}
+		if _, ok := seen[location.Video.ID]; ok {
+			continue
+		}
+		seen[location.Video.ID] = struct{}{}
+		videos = append(videos, videoFromLocation(location))
+	}
+	return videos, nil
+}

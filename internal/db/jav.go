@@ -478,8 +478,19 @@ func (store *Store) attachJavLocationVideos(ctx context.Context, items []models.
 	}
 	for i := range items {
 		items[i].Videos = byJavID[items[i].ID]
+		items[i].Is4K = javVideosContain4K(items[i].Videos)
 	}
 	return nil
+}
+
+// javVideosContain4K is true when any reachable file of the title is 4K.
+func javVideosContain4K(videos []models.Video) bool {
+	for _, video := range videos {
+		if video.MediaInfo.Is4K() {
+			return true
+		}
+	}
+	return false
 }
 
 // ListJavsForDirectoryProcessing returns every JAV with an active video location

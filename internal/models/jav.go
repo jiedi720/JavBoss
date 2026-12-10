@@ -111,12 +111,15 @@ type Jav struct {
 	DescriptionTranslationModel  string          `json:"description_translation_model" gorm:"not null;default:''"`
 	DescriptionTranslationSource string          `json:"-" gorm:"not null;default:''"`
 	FullCode                     string          `json:"full_code" gorm:"-"`
-	DescriptionTranslationAt     int64           `json:"description_translation_at" gorm:"not null;default:0"`
-	DescriptionTranslationMS     int64           `json:"description_translation_ms" gorm:"not null;default:0"`
-	Tags                         []JavTag        `json:"tags,omitempty" gorm:"-"`
-	Idols                        []JavIdol       `json:"idols,omitempty" gorm:"many2many:jav_idol_map"`
-	Videos                       []Video         `json:"videos,omitempty" gorm:"-"`
-	FavoriteCount                int64           `json:"favorite_count" gorm:"-"`
+	// Is4K is derived from the probed resolution of the title's videos, not from
+	// the scraped 4K tag, so a mislabelled title cannot light up the cover badge.
+	Is4K                     bool      `json:"is_4k" gorm:"-"`
+	DescriptionTranslationAt int64     `json:"description_translation_at" gorm:"not null;default:0"`
+	DescriptionTranslationMS int64     `json:"description_translation_ms" gorm:"not null;default:0"`
+	Tags                     []JavTag  `json:"tags,omitempty" gorm:"-"`
+	Idols                    []JavIdol `json:"idols,omitempty" gorm:"many2many:jav_idol_map"`
+	Videos                   []Video   `json:"videos,omitempty" gorm:"-"`
+	FavoriteCount            int64     `json:"favorite_count" gorm:"-"`
 }
 
 // JavFieldLock 记录「这部作品的这个刮削字段被用户锁定」，刮削不再覆盖。

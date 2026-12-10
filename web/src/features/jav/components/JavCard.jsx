@@ -202,10 +202,9 @@ export default function JavCard(props) {
     return h > 0 ? `${h}h${String(m).padStart(2, '0')}m` : `${m}m`
   }
 
-  // 「4K」标签的作品在封面左上角挂一个胶囊
-  const is4kWork = (Array.isArray(item?.tags) ? item.tags : []).some((tag) =>
-    /^\s*4k\s*$/i.test(tag?.name || '')
-  )
+  // 「4K」胶囊只看文件真实分辨率（后端按 ffprobe 结果给的 is_4k）；
+  // 以前是看有没有挂名为 4K 的标签，刮削源标错就会跟着错。
+  const is4kWork = item?.is_4k === true
   const videoCount = Array.isArray(item?.videos) ? item.videos.length : 0
   // 体积：多部视频加起来（同一 video 只有一条记录，无需去重）
   const totalVideoBytes = Array.isArray(item?.videos)

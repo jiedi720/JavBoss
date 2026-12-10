@@ -60,3 +60,9 @@ func (m *MediaInfo) FingerprintV2(size int64) string {
 
 // Complete distinguishes unpopulated legacy rows from successful probes, including silent videos.
 func (m MediaInfo) Complete() bool { return m.Version == MediaInfoVersion }
+
+// Is4K reports whether the probed file really is 4K: long edge reaches 3840
+// (UHD/DCI) or the height reaches 2160. Unknown (never probed) is not 4K.
+func (m MediaInfo) Is4K() bool {
+	return m.Width >= 3840 || m.Height >= 2160
+}
