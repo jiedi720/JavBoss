@@ -257,6 +257,19 @@ export async function fetchJavItem(id) {
   return res.json()
 }
 
+// 高潮次数记账：后端做累加并回权威值 {count, last_at}，前端只发增量。
+export async function bumpJavOrgasm(id, delta) {
+  const res = await apiFetch(`/jav/items/${encodeURIComponent(id)}/orgasm`, {
+    method: 'PATCH',
+    headers: jsonHeaders,
+    body: JSON.stringify({ delta }),
+  })
+  if (!res.ok) {
+    throw await apiError(res)
+  }
+  return res.json()
+}
+
 export async function fetchJavs({
   limit = 25,
   offset = 0,
@@ -281,6 +294,7 @@ export async function fetchJavs({
   workAgeEnabled = false,
   workAgeMin = 18,
   workAgeMax = 60,
+  orgasmMin = 0,
   signal,
 } = {}) {
   const params = new URLSearchParams()
@@ -309,6 +323,8 @@ export async function fetchJavs({
     params.set('work_age_min', String(workAgeMin))
     params.set('work_age_max', String(workAgeMax))
   }
+  // 高潮次数下限：0 = 不限，不发参数（后端语义是 count >= N）
+  if (Number(orgasmMin) > 0) params.set('orgasm_min', String(Math.floor(Number(orgasmMin))))
   const res = await apiFetch(`/jav?${params.toString()}`, { signal })
   if (!res.ok) {
     throw await apiError(res)
@@ -336,6 +352,7 @@ export async function fetchJavFilterOptions({
   workAgeEnabled = false,
   workAgeMin = 18,
   workAgeMax = 60,
+  orgasmMin = 0,
   prefixSearch = '',
   idolSearch = '',
   tagSearch = '',
@@ -366,6 +383,8 @@ export async function fetchJavFilterOptions({
     params.set('work_age_min', String(workAgeMin))
     params.set('work_age_max', String(workAgeMax))
   }
+  // 候选集与「共 N 部」要和列表同口径，否则次数筛选下候选数会骗人
+  if (orgasmMin > 0) params.set('orgasm_min', String(orgasmMin))
   if (prefixSearch) params.set('prefix_search', prefixSearch)
   if (idolSearch) params.set('idol_search', idolSearch)
   if (tagSearch) params.set('tag_search', tagSearch)

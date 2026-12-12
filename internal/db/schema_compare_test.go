@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"sort"
+	"strings"
 	"testing"
 
 	"javboss/internal/models"
@@ -39,7 +40,10 @@ func TestMigratedSchemaMatchesGormModels(t *testing.T) {
 		&models.JavStudioAlias{},
 		&models.JavSeries{},
 		&models.Jav{},
+		&models.JavFieldLock{},
 		&models.JavScrapeSnapshot{},
+		&models.JavScrapePrioritySnapshot{},
+		&models.JavLtxlibCode{},
 		&models.JavWatchLog{},
 		&models.Video{},
 		&models.VideoLocation{},
@@ -48,7 +52,10 @@ func TestMigratedSchemaMatchesGormModels(t *testing.T) {
 		&models.VideoTag{},
 		&models.Config{},
 		&models.JavTag{},
+		&models.JavTagAlias{},
+		&models.JavTagMergeLog{},
 		&models.JavTagCategory{},
+		&models.JavTagSnapshot{},
 		&models.JavIdol{},
 		&models.JavIdolAlias{},
 		&models.JavFavoriteGroup{},
@@ -206,9 +213,20 @@ func normalizeSQLiteDefault(value string) string {
 		return "0"
 	case "true":
 		return "1"
-	default:
-		return value
 	}
+	// SQLite 接受 '' 与 "" 两种字符串字面量写法；迁移文件写 DEFAULT ''，
+	// gorm AutoMigrate 写 DEFAULT \"\"，语义完全相同。不归一化会让
+	// schema 对比在两种合法写法之间报假差异，掩盖真正的结构漂移。
+	if len(value) >= 2 {
+		if quote := value[0]; (quote == '\'' || quote == '"') && value[len(value)-1] == quote {
+			inner := value[1 : len(value)-1]
+			// SQLite 里 '' 表示字面量引号本身，还原成单层引号再比较。
+			inner = strings.ReplaceAll(inner, "''", "'")
+			inner = strings.ReplaceAll(inner, `""`, `"`)
+			return inner
+		}
+	}
+	return value
 }
 
 func loadIndexes(t *testing.T, db *gorm.DB, table string) []indexSnapshot {

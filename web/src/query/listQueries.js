@@ -1,6 +1,7 @@
 import {
   normalizeIdolProfileFilters,
   normalizeIdolSortForGender,
+  normalizeJavOrgasmMin,
   resolveJavSort,
 } from '@/constants/jav'
 import { SORT_SCOPES, readSortPreference } from '@/utils/sortPreference'
@@ -46,6 +47,7 @@ export function javQuery(state) {
     prefix: state.javPrefix,
     soloOnly: state.javSoloOnly,
     watched: state.javWatched || '',
+    orgasmMin: normalizeJavOrgasmMin(state.javOrgasmMin),
     actorCounts: state.javActorCounts,
     movieType: state.javMovieType,
     favoriteRatingEnabled: state.javFavoriteRatingEnabled,

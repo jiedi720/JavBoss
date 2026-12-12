@@ -23,6 +23,7 @@ const fieldsByKey = {
   'jav-solo': ['javSoloOnly', 'javActorCounts'],
   'jav-watched': ['javWatched'],
   'jav-work-age': ['javWorkAgeEnabled', 'javWorkAgeMin', 'javWorkAgeMax'],
+  'jav-orgasm': ['javOrgasmMin'],
   'jav-favorite-rating': [
     'javFavoriteRatingEnabled',
     'javFavoriteRatingMin',

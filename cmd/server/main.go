@@ -34,6 +34,7 @@ import (
 	"javboss/internal/mpv"
 	"javboss/internal/update"
 	"javboss/internal/util"
+	"javboss/internal/video/metadata"
 
 	"javboss/internal/download"
 	"javboss/internal/ffmpeg"
@@ -304,6 +305,7 @@ func run() int {
 			enrichment.StartUncensoredSeriesEnrichment(ctx, 10*time.Minute)
 			enrichment.StartUncensoredIdolEnrichment(ctx, 10*time.Minute)
 			enrichment.StartIdolProfileEnrichment(ctx, 10*time.Minute)
+			metadata.StartResolutionBackfill(ctx, db.Default(), 5*time.Minute, 40, 1500*time.Millisecond)
 		}
 	}()
 

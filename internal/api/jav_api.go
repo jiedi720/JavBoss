@@ -43,6 +43,7 @@ type javFilterQuery struct {
 	WorkAgeMax        *int
 	FavoriteOnly      bool
 	FavoriteActress   bool
+	OrgasmMin         *int
 }
 
 func parseJavFilterQuery(c *gin.Context) (javFilterQuery, bool) {
@@ -156,6 +157,17 @@ func parseJavFilterQuery(c *gin.Context) (javFilterQuery, bool) {
 		}
 		query.FavoriteGroupID = parsed
 	}
+	// orgasm_min 只在 >=1 时有意义（0 等于不过滤），负数或非数字视为无效输入。
+	if raw := strings.TrimSpace(c.Query("orgasm_min")); raw != "" {
+		parsed, err := strconv.Atoi(raw)
+		if err != nil || parsed < 0 {
+			respondLocalizedError(c, http.StatusBadRequest, "高潮次数筛选无效", "Invalid orgasm count filter")
+			return query, false
+		}
+		if parsed >= 1 {
+			query.OrgasmMin = &parsed
+		}
+	}
 	return query, true
 }
 
@@ -202,6 +214,7 @@ func searchJav(c *gin.Context) {
 		WorkAgeMax:        filterQuery.WorkAgeMax,
 		FavoriteOnly:      filterQuery.FavoriteOnly,
 		FavoriteActress:   filterQuery.FavoriteActress,
+		OrgasmMin:         filterQuery.OrgasmMin,
 	})
 	if err != nil {
 		logging.Error("SearchJav: %v", err)
@@ -237,6 +250,7 @@ func listJavFilterOptions(c *gin.Context) {
 			FavoriteRatingMin: filterQuery.FavoriteRatingMin,
 			FavoriteRatingMax: filterQuery.FavoriteRatingMax,
 			FavoriteActress:   filterQuery.FavoriteActress,
+			OrgasmMin:         filterQuery.OrgasmMin,
 		},
 		dbpkg.JavFilterOptionSearches{
 			Prefix: strings.TrimSpace(c.Query("prefix_search")),
@@ -596,6 +610,7 @@ func listJavTagFilterOptions(c *gin.Context) {
 		FavoriteGroupID:   query.FavoriteGroupID,
 		FavoriteRatingMin: query.FavoriteRatingMin,
 		FavoriteRatingMax: query.FavoriteRatingMax,
+		OrgasmMin:         query.OrgasmMin,
 	}, seed, queryInt(c, "limit", 100))
 	if err != nil {
 		logging.Error("list JAV tag filter options: %v", err)
@@ -861,6 +876,43 @@ type javItemUpdateRequest struct {
 	DurationMin       *int     `json:"duration_min"`
 	FavoriteRating    *float64 `json:"favorite_rating"`
 	CoverCropPosition *float64 `json:"cover_crop_position"`
+}
+
+// bumpJavOrgasm 给一部作品记一次高潮（delta=+1）或撤销一次（delta=-1）。
+// 计数语义见 db.BumpJavOrgasm；响应直接回读库后的状态，前端不必自己累加。
+func bumpJavOrgasm(c *gin.Context) {
+	id, err := strconv.ParseInt(strings.TrimSpace(c.Param("id")), 10, 64)
+	if err != nil || id <= 0 {
+		respondLocalizedError(c, http.StatusBadRequest, "JAV 作品 ID 无效", "Invalid JAV item ID")
+		return
+	}
+	var req struct {
+		Delta *int `json:"delta"`
+	}
+	// 空 body 也允许：缺省视为 +1，方便「点一下记一次」的客户端。
+	if err := c.ShouldBindJSON(&req); err != nil && !errors.Is(err, io.EOF) {
+		respondLocalizedError(c, http.StatusBadRequest, "请求体无效", "Invalid request body")
+		return
+	}
+	delta := 1
+	if req.Delta != nil {
+		delta = *req.Delta
+		if delta != 1 && delta != -1 {
+			respondLocalizedError(c, http.StatusBadRequest, "delta 只能是 1 或 -1", "delta must be 1 or -1")
+			return
+		}
+	}
+	count, lastAt, err := dbpkg.Default().BumpJavOrgasm(c.Request.Context(), id, delta)
+	if err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			respondLocalizedError(c, http.StatusNotFound, "JAV 作品不存在", "JAV item does not exist")
+			return
+		}
+		logging.Error("bump jav orgasm id=%d delta=%d: %v", id, delta, err)
+		respondLocalizedError(c, http.StatusInternalServerError, "记录高潮次数失败", "Failed to record the orgasm count")
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"count": count, "last_at": lastAt})
 }
 
 func updateJavItem(c *gin.Context) {

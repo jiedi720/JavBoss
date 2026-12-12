@@ -161,6 +161,7 @@ export default function JavStatsPage({ query = '', onOpenStudio, onOpenSeries, o
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
   const [ranking, setRanking] = useState([])
+  const [orgasmRanking, setOrgasmRanking] = useState([])
   const [idolRanking, setIdolRanking] = useState([])
   const [pickerOpen, setPickerOpen] = useState(false)
   const [yearHeatOpen, setYearHeatOpen] = useState(false)
@@ -315,6 +316,11 @@ export default function JavStatsPage({ query = '', onOpenStudio, onOpenSeries, o
     if (!queryTerm) return idolRanking
     return idolRanking.filter((item) => matchesQuery(item.name))
   }, [idolRanking, queryTerm])
+  // 顶栏搜索同样过滤高潮次数榜，口径与作品排行一致（番号+标题）。
+  const visibleOrgasmRanking = useMemo(() => {
+    if (!queryTerm) return orgasmRanking
+    return orgasmRanking.filter((item) => matchesQuery(item.code, item.title, item.zh_title))
+  }, [orgasmRanking, queryTerm])
 
   // The page scrolls inside its columns, so the document scrollbar stays hidden.
   useEffect(() => {
@@ -357,6 +363,8 @@ export default function JavStatsPage({ query = '', onOpenStudio, onOpenSeries, o
     if (!res.ok) throw await apiError(res)
     const payload = await res.json()
     setRanking(Array.isArray(payload?.items) ? payload.items : [])
+    // 高潮次数榜跟观看排行同一个接口，省一次请求，也保证两栏同时刷新。
+    setOrgasmRanking(Array.isArray(payload?.orgasm_ranking) ? payload.orgasm_ranking : [])
   }, [])
 
   const loadIdolRanking = useCallback(async () => {
@@ -1059,6 +1067,75 @@ export default function JavStatsPage({ query = '', onOpenStudio, onOpenSeries, o
                       </div>
                       <span className="w-[76px] shrink-0 whitespace-nowrap pl-2 text-right text-[11px] text-zinc-500 dark:text-ui-faint">
                         {formatDuration(item.seconds)}
+                      </span>
+                    </button>
+                  </li>
+                )
+              })}
+            </ol>
+          )}
+        </section>
+
+        <section className="flex min-h-[18rem] min-w-0 flex-col rounded-lg border border-zinc-200 bg-white p-4 dark:border-ui-border dark:bg-ui-surface 2xl:min-h-0">
+          <div className="mb-2 flex shrink-0 items-baseline justify-between">
+            <h2 className="text-sm font-semibold text-zinc-900 dark:text-ui-text">
+              {zh('高潮次数排行（累计）', 'Orgasm count ranking (all time)')}
+            </h2>
+            <span className="text-[11px] text-zinc-400 dark:text-ui-faint">
+              {zh(`共 ${visibleOrgasmRanking.length} 部`, `${visibleOrgasmRanking.length} titles`)}
+            </span>
+          </div>
+          {visibleOrgasmRanking.length === 0 ? (
+            <p className="py-6 text-center text-[12px] text-zinc-400 dark:text-ui-faint">
+              {zh('还没有高潮次数记录', 'No orgasm count yet')}
+            </p>
+          ) : (
+            <ol className="max-h-[26rem] min-h-0 flex-1 2xl:max-h-none space-y-1 overflow-y-auto overflow-x-hidden pr-3">
+              {visibleOrgasmRanking.map((item, index) => {
+                const top = visibleOrgasmRanking[0]?.count || 1
+                const width = Math.max(4, Math.round(((item.count || 0) / top) * 100))
+                return (
+                  <li key={item.jav_id}>
+                    <button
+                      type="button"
+                      onClick={() => openStatsJavDetail(item.jav_id)}
+                      className="flex w-full items-center gap-2 rounded px-1 py-1 text-left transition hover:bg-zinc-50 dark:hover:bg-ui-hover"
+                    >
+                      <span className="w-5 shrink-0 text-center text-[11px] font-medium text-zinc-400 dark:text-ui-faint">
+                        {index + 1}
+                      </span>
+                      <JavHoverCard
+                        javId={item.jav_id}
+                        code={item.code}
+                        onOpenItem={(jav) => openStatsJavDetail(jav?.id)}
+                        onOpenIdol={(idol) => openIdolDetail?.(idol)}
+                        onOpenStudio={onOpenStudio}
+                        onOpenSeries={onOpenSeries}
+                        onOpenTag={onOpenTag}
+                        cardActions={cardActions}
+                        className={`w-[74px] shrink-0 truncate text-[12px] font-medium text-zinc-800 dark:text-ui-text ${
+                          isBlacklistedWork(blockedActresses, item) ? 'line-through decoration-red-500/80 decoration-[1.5px]' : ''
+                        }`}
+                      >
+                        {item.code || '—'}
+                      </JavHoverCard>
+                      <div className="relative min-w-0 flex-1 pr-1">
+                        <div
+                          className="bg-emerald-500/12 absolute inset-y-0 left-0 rounded"
+                          style={{ width: `${width}%` }}
+                        />
+                        <div
+                          className="relative truncate py-0.5 pl-1 text-[11px] text-zinc-600 dark:text-ui-secondary"
+                          onMouseEnter={(event) =>
+                            handleTitleHoverStart(item.zh_title || item.title || '', event)
+                          }
+                          onMouseLeave={scheduleTitleHoverClose}
+                        >
+                          {item.zh_title || item.title || '—'}
+                        </div>
+                      </div>
+                      <span className="w-[76px] shrink-0 whitespace-nowrap pl-2 text-right text-[11px] text-zinc-500 dark:text-ui-faint">
+                        {zh(`${item.count || 0} 次`, `${item.count || 0} times`)}
                       </span>
                     </button>
                   </li>

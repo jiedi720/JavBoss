@@ -17,6 +17,7 @@ import {
   normalizeJavActorCounts,
   normalizeJavMovieType,
   normalizeFavoriteRating,
+  normalizeJavOrgasmMin,
   normalizeWorkAge,
 } from '@/constants/jav'
 import { zh } from '@/utils/i18n'
@@ -97,6 +98,7 @@ export default function JavQueryEditorModal({
   workAgeEnabled = false,
   workAgeMin = 18,
   workAgeMax = 60,
+  orgasmMin = 0,
   onApply,
   search = '',
   idolIds = [],
@@ -166,6 +168,8 @@ export default function JavQueryEditorModal({
   const [selectedFavoriteGroupId, setSelectedFavoriteGroupId] = useState(null)
   const [selectedWorkAgeEnabled, setSelectedWorkAgeEnabled] = useState(false)
   const [selectedWorkAgeRange, setSelectedWorkAgeRange] = useState([18, 60])
+  // 高潮次数下限用字符串存草稿：空 = 不限，0 也只是「不限」而不是一个真实下限。
+  const [selectedOrgasmMin, setSelectedOrgasmMin] = useState('')
   const [selectedFavoriteRatingRange, setSelectedFavoriteRatingRange] = useState([0.5, 5])
   const [seriesSearch, setSeriesSearch] = useState('')
   const [seriesPickerOpen, setSeriesPickerOpen] = useState(false)
@@ -229,6 +233,10 @@ export default function JavQueryEditorModal({
     const nextWorkAgeMin = Number.isFinite(Number(workAgeMin)) ? Math.max(18, Number(workAgeMin)) : 18
     const nextWorkAgeMax = Number.isFinite(Number(workAgeMax)) ? Math.min(60, Math.max(nextWorkAgeMin, Number(workAgeMax))) : 60
     setSelectedWorkAgeRange([nextWorkAgeMin, nextWorkAgeMax])
+    // 回显：0 = 不限就留空，否则重开弹窗会显示一个假的「0」下限。
+    setSelectedOrgasmMin(
+      normalizeJavOrgasmMin(orgasmMin) > 0 ? String(normalizeJavOrgasmMin(orgasmMin)) : ''
+    )
     const nextFavoriteRatingMin = normalizeFavoriteRating(favoriteRatingMin, 0.5)
     const nextFavoriteRatingMax = normalizeFavoriteRating(favoriteRatingMax, 5)
     setSelectedFavoriteRatingRange(
@@ -268,6 +276,7 @@ export default function JavQueryEditorModal({
     workAgeEnabled,
     workAgeMin,
     workAgeMax,
+    orgasmMin,
   ])
 
   useEffect(() => {
@@ -284,6 +293,8 @@ export default function JavQueryEditorModal({
         seriesId: selectedSeries?.id ?? null,
         prefix: cleanJavPrefix(selectedPrefix?.prefix),
         soloOnly: selectedSoloOnly,
+        // movieType 之前没传，导致「共 N 部」与候选计数忽略类型条件
+        movieType: normalizeJavMovieType(selectedMovieType),
         watched: selectedWatched,
         favoriteGroupId: selectedFavoriteGroupId,
         favoriteOnly: selectedFavoriteOnly,
@@ -294,6 +305,7 @@ export default function JavQueryEditorModal({
         workAgeEnabled: selectedWorkAgeEnabled,
         workAgeMin: selectedWorkAgeRange[0],
         workAgeMax: selectedWorkAgeRange[1],
+        orgasmMin: normalizeJavOrgasmMin(selectedOrgasmMin),
         prefixSearch,
         idolSearch,
         tagSearch,
@@ -350,6 +362,8 @@ export default function JavQueryEditorModal({
     selectedWorkAgeRange,
     selectedSeries?.id,
     selectedSoloOnly,
+    selectedMovieType,
+    selectedOrgasmMin,
     selectedStudio?.id,
     selectedTagIds,
     selectedWatched,
@@ -610,6 +624,7 @@ export default function JavQueryEditorModal({
     setSelectedWatched('')
     setSelectedWorkAgeEnabled(false)
     setSelectedWorkAgeRange([18, 60])
+    setSelectedOrgasmMin('')
     setSelectedFavoriteOnly(false)
     setSelectedFavoriteActress(false)
     setSelectedFavoriteRatingEnabled(false)
@@ -637,6 +652,7 @@ export default function JavQueryEditorModal({
     workAgeEnabled: selectedWorkAgeEnabled,
     workAgeMin: selectedWorkAgeRange[0],
     workAgeMax: selectedWorkAgeRange[1],
+    orgasmMin: normalizeJavOrgasmMin(selectedOrgasmMin),
     // 作品收藏夹里的筛选也一起进出，避免从这里保存/应用时被清空
     favoriteOnly: Boolean(selectedFavoriteOnly),
     favoriteActress: Boolean(selectedFavoriteActress),
@@ -689,6 +705,8 @@ export default function JavQueryEditorModal({
       normalizeWorkAge(query.workAge?.min ?? query.workAgeMin, 18),
       normalizeWorkAge(query.workAge?.max ?? query.workAgeMax, 60),
     ])
+    const presetOrgasmMin = normalizeJavOrgasmMin(query.orgasmMin)
+    setSelectedOrgasmMin(presetOrgasmMin > 0 ? String(presetOrgasmMin) : '')
     const min = normalizeFavoriteRating(query.favoriteRatingMin, 0.5)
     const max = normalizeFavoriteRating(query.favoriteRatingMax, 5)
     setSelectedFavoriteRatingRange(min <= max ? [min, max] : [0.5, 5])
@@ -1093,6 +1111,41 @@ export default function JavQueryEditorModal({
               />
             </div>
           ) : null}
+        </section>
+
+        <section className="min-w-0 space-y-2">
+          <label
+            className="block text-sm font-semibold text-slate-800 dark:text-ui-text"
+            htmlFor="jav-query-orgasm-min"
+          >
+            {zh('高潮次数', 'Orgasm count')}
+          </label>
+          <div className="flex items-center gap-2 rounded border border-slate-200 bg-white px-3 py-2 dark:border-ui-border dark:bg-ui-surface">
+            <input
+              id="jav-query-orgasm-min"
+              type="number"
+              min={0}
+              step={1}
+              value={selectedOrgasmMin}
+              onChange={(event) => {
+                const raw = String(event.target.value).trim()
+                if (raw === '') {
+                  setSelectedOrgasmMin('')
+                  return
+                }
+                const parsed = Math.floor(Number(raw))
+                setSelectedOrgasmMin(Number.isFinite(parsed) && parsed > 0 ? String(parsed) : '')
+              }}
+              className="w-24 min-w-0 rounded border border-slate-200 bg-white px-2 py-1 text-sm outline-none focus:border-blue-500 dark:border-ui-border dark:bg-ui-canvas dark:text-ui-text"
+              placeholder={zh('不限', 'Any')}
+            />
+            <span className="text-xs text-slate-500 dark:text-ui-faint">
+              {zh(
+                '只看累计次数不低于该值的作品，留空表示不限。',
+                'Only works with at least this many recorded times; leave empty for any.'
+              )}
+            </span>
+          </div>
         </section>
 
         <div className="grid grid-cols-2 items-start gap-x-5 gap-y-4">

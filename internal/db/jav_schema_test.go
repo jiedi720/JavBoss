@@ -14,6 +14,9 @@ func TestJavSchemaOmitsFrontendEnglishMetadataColumns(t *testing.T) {
 		"id", "code", "title", "studio_id", "series_id", "series_en_id", "release_unix",
 		"duration_min", "fetched_at", "created_at", "updated_at", "is_uncensored",
 		"sample_images", "favorite_rating", "zh_title", "watched_ms", "cover_crop_position", "description",
+		"zh_description", "description_translation_model", "description_translation_source",
+		"description_translation_at", "description_translation_ms",
+		"orgasm_count", "orgasm_at",
 	})
 	assertTableColumns(t, db, "jav_series", []string{
 		"id", "name", "is_english", "studio_id", "created_at", "updated_at", "zh_name",
@@ -25,6 +28,7 @@ func TestJavSchemaOmitsFrontendEnglishMetadataColumns(t *testing.T) {
 		"id", "gender", "name", "roman_name", "japanese_name", "chinese_name", "height_cm",
 		"birth_date", "bust", "waist", "hips", "cup", "created_at", "updated_at",
 		"cover_jav_id", "cover_crop_left", "cover_image", "cover_crop_top",
+		"debut_year", "retire_year", "career_checked_at",
 	})
 	assertTableColumns(t, db, "jav_idol_alias", []string{
 		"id", "jav_idol_id", "alias", "created_at",

@@ -23,6 +23,11 @@ export default function JavDetail(props) {
     favoriteRatingSaving,
     favoriteRatingError,
     handleFavoriteRatingChange,
+    orgasmCount,
+    orgasmAt,
+    orgasmSaving,
+    orgasmError,
+    handleOrgasmBump,
     onStudioClick,
     onSeriesClick,
     onIdolClick,
@@ -77,6 +82,11 @@ export default function JavDetail(props) {
         favoriteRatingSaving={favoriteRatingSaving}
         favoriteRatingError={favoriteRatingError}
         onFavoriteRatingChange={handleFavoriteRatingChange}
+        orgasmCount={orgasmCount}
+        orgasmAt={orgasmAt}
+        orgasmSaving={orgasmSaving}
+        orgasmError={orgasmError}
+        onOrgasmBump={handleOrgasmBump}
         onSelectStudio={onStudioClick}
         onSelectSeries={onSeriesClick}
         onSelectIdol={onIdolClick}

@@ -176,6 +176,65 @@ function JavFavoriteRatingEditor({ value, saving, error, onChange }) {
   )
 }
 
+// 「最近一次」统一按 Asia/Shanghai 显示，跟 JavHistoryView / 简介译文时间同一套写法。
+const formatOrgasmAt = (unixSeconds) =>
+  new Date(unixSeconds * 1000).toLocaleString(zh('zh-CN', 'en-GB'), {
+    timeZone: 'Asia/Shanghai',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  })
+
+function JavOrgasmEditor({ count, lastAt, saving, error, onBump }) {
+  const total = Math.max(0, Math.floor(Number(count) || 0))
+  const recent = Number(lastAt) > 0 ? formatOrgasmAt(Number(lastAt)) : ''
+  return (
+    <span
+      role="group"
+      aria-label={zh('高潮次数', 'Orgasm count')}
+      className="inline-flex flex-wrap items-center gap-1.5"
+    >
+      <button
+        type="button"
+        className="inline-flex items-center gap-1.5 rounded-md border border-gray-300 bg-white px-3 py-1.5 text-xs font-medium text-gray-700 transition hover:border-gray-400 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-60 dark:border-ui-border dark:bg-ui-surface dark:text-ui-secondary dark:hover:border-ui-faint dark:hover:bg-ui-hover"
+        onClick={() => onBump?.(1)}
+        disabled={saving}
+        title={zh('记一次高潮', 'Record one orgasm')}
+      >
+        {saving ? (
+          <CircularProgress sx={{ fontSize: 14 }} size={14} />
+        ) : (
+          <FavoriteRoundedIcon sx={{ fontSize: 16 }} className="text-rose-500" />
+        )}
+        {zh('记一次', 'Record')}
+        <span className="shrink-0 text-xs font-semibold tabular-nums leading-none">×{total}</span>
+      </button>
+      <button
+        type="button"
+        className="rounded-md border border-gray-200 bg-white px-2 py-1.5 text-[11px] text-gray-500 transition hover:border-gray-300 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50 dark:border-ui-border dark:bg-ui-surface dark:text-ui-faint dark:hover:border-ui-faint dark:hover:bg-ui-hover"
+        onClick={() => onBump?.(-1)}
+        disabled={saving || total <= 0}
+        title={zh('撤销一次', 'Undo one')}
+      >
+        {zh('撤销', 'Undo')}
+      </button>
+      {recent ? (
+        <span className="text-[11px] text-gray-400 dark:text-ui-faint">
+          {zh(`最近：${recent}`, `Last: ${recent}`)}
+        </span>
+      ) : null}
+      {error ? (
+        <p role="alert" className="w-full text-xs text-red-600 dark:text-red-300">
+          {error}
+        </p>
+      ) : null}
+    </span>
+  )
+}
+
 /* eslint-disable jsx-a11y/no-noninteractive-element-to-interactive-role */
 function JavSampleImageGrid({ images, itemId }) {
   const [previewItem, setPreviewItem] = useState(null)
@@ -500,6 +559,11 @@ export default function JavDetailModal({
   favoriteRatingSaving,
   favoriteRatingError,
   onFavoriteRatingChange,
+  orgasmCount,
+  orgasmAt,
+  orgasmSaving,
+  orgasmError,
+  onOrgasmBump,
   onSelectStudio,
   onSelectSeries,
   onSelectIdol,
@@ -1196,6 +1260,13 @@ export default function JavDetailModal({
                     saving={favoriteRatingSaving}
                     error={favoriteRatingError}
                     onChange={onFavoriteRatingChange}
+                  />
+                  <JavOrgasmEditor
+                    count={orgasmCount}
+                    lastAt={orgasmAt}
+                    saving={orgasmSaving}
+                    error={orgasmError}
+                    onBump={onOrgasmBump}
                   />
                 </div>
               </section>

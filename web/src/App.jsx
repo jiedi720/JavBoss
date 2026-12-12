@@ -105,6 +105,7 @@ export default function App() {
     javWorkAgeEnabled,
     javWorkAgeMin,
     javWorkAgeMax,
+    javOrgasmMin,
     javItems,
     loadJavTags,
     idolProfileFilters,
@@ -158,6 +159,7 @@ export default function App() {
       javWorkAgeEnabled: s.javWorkAgeEnabled,
       javWorkAgeMin: s.javWorkAgeMin,
       javWorkAgeMax: s.javWorkAgeMax,
+      javOrgasmMin: s.javOrgasmMin,
       javItems: s.javItems,
       loadJavTags: s.loadJavTags,
       idolProfileFilters: s.idolProfileFilters,
@@ -223,6 +225,7 @@ export default function App() {
       workAgeEnabled: Boolean(s.javWorkAgeEnabled),
       workAgeMin: s.javWorkAgeMin,
       workAgeMax: s.javWorkAgeMax,
+      orgasmMin: s.javOrgasmMin,
       favoriteGroupId: Number(s.javFavoriteGroupId) > 0 ? Number(s.javFavoriteGroupId) : null,
     }
   }, [])
@@ -1053,6 +1056,7 @@ export default function App() {
         workAgeEnabled={javWorkAgeEnabled}
         workAgeMin={javWorkAgeMin}
         workAgeMax={javWorkAgeMax}
+        orgasmMin={javOrgasmMin}
       />
 
       <VideoScreenshotsModal

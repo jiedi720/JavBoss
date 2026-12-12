@@ -38,6 +38,7 @@ const javFields = {
   javWorkAgeEnabled: 'workAgeEnabled',
   javWorkAgeMin: 'workAgeMin',
   javWorkAgeMax: 'workAgeMax',
+  javOrgasmMin: 'orgasmMin',
   javTempSort: 'tempSort',
   javRandomSeed: 'seed',
 }

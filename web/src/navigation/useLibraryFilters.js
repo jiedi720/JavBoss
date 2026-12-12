@@ -14,6 +14,7 @@ import {
   normalizeJavMovieType,
   normalizeFavoriteRating,
   normalizeJavWatched,
+  normalizeJavOrgasmMin,
   normalizeWorkAge,
   createDefaultIdolProfileFilters,
 } from '@/constants/jav'
@@ -83,6 +84,7 @@ export default function useLibraryFilters({
     javWorkAgeEnabled,
     javWorkAgeMin,
     javWorkAgeMax,
+    javOrgasmMin,
     javRandomMode,
   } = useStore(
     useShallow((state) => ({
@@ -113,6 +115,7 @@ export default function useLibraryFilters({
       javWorkAgeEnabled: state.javWorkAgeEnabled,
       javWorkAgeMin: state.javWorkAgeMin,
       javWorkAgeMax: state.javWorkAgeMax,
+      javOrgasmMin: state.javOrgasmMin,
       javRandomMode: state.javRandomMode,
     }))
   )
@@ -184,6 +187,7 @@ export default function useLibraryFilters({
           javWorkAgeEnabled: false,
           javWorkAgeMin: 18,
           javWorkAgeMax: 60,
+          javOrgasmMin: 0,
           javFavoriteRatingEnabled: false,
           javFavoriteRatingMin: 0.5,
           javFavoriteRatingMax: 5,
@@ -577,6 +581,14 @@ export default function useLibraryFilters({
         onRemove: () => updateJavFilters({ javWorkAgeEnabled: false }),
       })
     }
+    // 高潮次数下限：0 = 不限所以不显示 chip，>0 时必须能看到并一键取消。
+    if (javOrgasmMin > 0) {
+      items.push({
+        key: 'jav-orgasm',
+        label: zh(`高潮次数 ≥ ${javOrgasmMin}`, `Orgasm count ≥ ${javOrgasmMin}`),
+        onRemove: () => updateJavFilters({ javOrgasmMin: 0 }),
+      })
+    }
     if (javFavoriteRatingEnabled) {
       const formatRating = (value) => {
         const rating = Number(value)
@@ -626,6 +638,7 @@ export default function useLibraryFilters({
     javWorkAgeEnabled,
     javWorkAgeMin,
     javWorkAgeMax,
+    javOrgasmMin,
     javTags,
     randomMode,
     searchTerm,
@@ -670,6 +683,7 @@ export default function useLibraryFilters({
         javWorkAgeEnabled: false,
         javWorkAgeMin: 18,
         javWorkAgeMax: 60,
+        javOrgasmMin: 0,
         javFavoriteRatingEnabled: false,
         javFavoriteRatingMin: 0.5,
         javFavoriteRatingMax: 5,
@@ -808,6 +822,10 @@ export default function useLibraryFilters({
         javWorkAgeEnabled: Boolean(query?.workAge?.enabled ?? query?.workAgeEnabled),
         javWorkAgeMin: normalizeWorkAge(query?.workAge?.min ?? query?.workAgeMin, 18),
         javWorkAgeMax: normalizeWorkAge(query?.workAge?.max ?? query?.workAgeMax, 60),
+        // 老预设里没有这个键，缺省时保留当前值，别顺手把用户的次数下限清成 0。
+        javOrgasmMin: hasOwn('orgasmMin')
+          ? normalizeJavOrgasmMin(query.orgasmMin)
+          : normalizeJavOrgasmMin(currentState.javOrgasmMin),
         javFavoriteRatingEnabled: nextFavoriteRatingEnabled,
         javFavoriteRatingMin: nextFavoriteRatingMin,
         javFavoriteRatingMax: nextFavoriteRatingMax,

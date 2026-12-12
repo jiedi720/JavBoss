@@ -10,6 +10,7 @@ export function javBulkQuery(state, sort) {
     actorCounts: state.javActorCounts,
     movieType: state.javMovieType,
     watched: state.javWatched || '',
+    orgasmMin: Number(state.javOrgasmMin) > 0 ? Math.floor(Number(state.javOrgasmMin)) : 0,
     workAgeEnabled: state.javWorkAgeEnabled,
     workAgeMin: state.javWorkAgeMin,
     workAgeMax: state.javWorkAgeMax,

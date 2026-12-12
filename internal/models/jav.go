@@ -120,13 +120,17 @@ type Jav struct {
 	Idols                    []JavIdol `json:"idols,omitempty" gorm:"many2many:jav_idol_map"`
 	Videos                   []Video   `json:"videos,omitempty" gorm:"-"`
 	FavoriteCount            int64     `json:"favorite_count" gorm:"-"`
+	// OrgasmCount 是用户累计记录的高潮次数；OrgasmAt 是最近一次 +1 的 unix
+	// 秒，0 表示从未记录（次数被减回 0 时也清回 0）。
+	OrgasmCount int   `json:"orgasm_count" gorm:"not null;default:0"`
+	OrgasmAt    int64 `json:"orgasm_at" gorm:"not null;default:0"`
 }
 
 // JavFieldLock 记录「这部作品的这个刮削字段被用户锁定」，刮削不再覆盖。
 type JavFieldLock struct {
 	ID        int64     `json:"id" gorm:"primaryKey"`
-	JavID     int64     `json:"jav_id" gorm:"not null;uniqueIndex:idx_jav_field_lock_pair"`
-	Field     string    `json:"field" gorm:"not null;uniqueIndex:idx_jav_field_lock_pair"`
+	JavID     int64     `json:"jav_id" gorm:"not null;uniqueIndex:idx_jav_field_lock_jav_field"`
+	Field     string    `json:"field" gorm:"not null;uniqueIndex:idx_jav_field_lock_jav_field"`
 	CreatedAt time.Time `json:"created_at"`
 	UpdatedAt time.Time `json:"updated_at"`
 }
@@ -181,7 +185,8 @@ type JavTagCategory struct {
 	UpdatedAt time.Time `json:"updated_at"`
 	SortOrder int       `json:"sort_order" gorm:"not null;default:0"`
 	// Locked 的整个分类不参与「自动整理分类」，里面的标签保持手动归属。
-	Locked bool `json:"locked" gorm:"not null;default:0"`
+	// type:integer 与迁移建的列类型一致（bool 默认会映射成 numeric）。
+	Locked bool `json:"locked" gorm:"type:integer;not null;default:0"`
 }
 
 // JavTagSnapshot 是标签库的一份快照（分类/标签/别名/映射），用于整理后回滚。
@@ -196,27 +201,22 @@ type JavTagSnapshot struct {
 }
 
 type JavIdol struct {
-	ID           int64      `json:"id" gorm:"primaryKey"`
-	Gender       string     `json:"gender" gorm:"not null;default:female;index;uniqueIndex:idx_jav_idol_name_gender,priority:2"`
-	Name         string     `json:"name" gorm:"uniqueIndex:idx_jav_idol_name_gender,priority:1"`
-	RomanName    string     `json:"roman_name"`
-	JapaneseName string     `json:"japanese_name"`
-	ChineseName  string     `json:"chinese_name"`
-	HeightCM     *int       `json:"height_cm"`
-	BirthDate    *time.Time `json:"birth_date"`
-	Bust         *int       `json:"bust"`
-	Waist        *int       `json:"waist"`
-	Hips         *int       `json:"hips"`
-	Cup          *int       `json:"cup"`
-	// DebutYear / RetireYear come from the actress profile's AV出演期間; nil
-	// means the source did not state it.
-	DebutYear       *int       `json:"debut_year,omitempty"`
-	RetireYear      *int       `json:"retire_year,omitempty"`
-	CareerCheckedAt *time.Time `json:"career_checked_at,omitempty"`
-	CreatedAt       time.Time  `json:"created_at"`
-	UpdatedAt       time.Time  `json:"updated_at"`
-	CoverJavID      *int64     `json:"cover_jav_id" gorm:"index"`
-	CoverCropLeft   float64    `json:"cover_crop_left" gorm:"not null;default:0.53"`
+	ID            int64      `json:"id" gorm:"primaryKey"`
+	Gender        string     `json:"gender" gorm:"not null;default:female;index;uniqueIndex:idx_jav_idol_name_gender,priority:2"`
+	Name          string     `json:"name" gorm:"uniqueIndex:idx_jav_idol_name_gender,priority:1"`
+	RomanName     string     `json:"roman_name"`
+	JapaneseName  string     `json:"japanese_name"`
+	ChineseName   string     `json:"chinese_name"`
+	HeightCM      *int       `json:"height_cm"`
+	BirthDate     *time.Time `json:"birth_date"`
+	Bust          *int       `json:"bust"`
+	Waist         *int       `json:"waist"`
+	Hips          *int       `json:"hips"`
+	Cup           *int       `json:"cup"`
+	CreatedAt     time.Time  `json:"created_at"`
+	UpdatedAt     time.Time  `json:"updated_at"`
+	CoverJavID    *int64     `json:"cover_jav_id" gorm:"index"`
+	CoverCropLeft float64    `json:"cover_crop_left" gorm:"not null;default:0.53"`
 	// WorkCount is derived per request (number of titles this actor appears in).
 	WorkCount int64 `json:"work_count" gorm:"-"`
 	// AgeAtWork is the age this actress had when the work was released, also
@@ -231,6 +231,13 @@ type JavIdol struct {
 	// and the card falls back to its default anchor. It only has an effect when
 	// the image is taller than the fixed card frame.
 	CoverCropTop *float64 `json:"cover_crop_top" gorm:"column:cover_crop_top"`
+	// DebutYear / RetireYear come from the actress profile's AV出演期間; nil
+	// means the source did not state it. They are declared after CoverCropTop
+	// because that is the order the goose migrations appended them to jav_idol;
+	// schema_compare_test compares the jav_idol column order too.
+	DebutYear       *int       `json:"debut_year,omitempty"`
+	RetireYear      *int       `json:"retire_year,omitempty"`
+	CareerCheckedAt *time.Time `json:"career_checked_at,omitempty"`
 }
 
 type JavIdolAlias struct {

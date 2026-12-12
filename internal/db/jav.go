@@ -226,6 +226,9 @@ type JavSearchFilters struct {
 	// FavoriteActress keeps works whose cast includes an actress that sits in
 	// any favourite group (the "收藏女优的全部作品" shortcut).
 	FavoriteActress bool
+	// OrgasmMin keeps works whose recorded orgasm count is at least this
+	// value ("高潮次数不少于 N"); nil means no filter.
+	OrgasmMin *int
 }
 
 // SearchJavWithPrefix lists Jav metadata filtered by an exact code prefix plus other filters.
@@ -297,6 +300,9 @@ func (store *Store) SearchJavWithPrefixFilters(ctx context.Context, idolIDs []in
 		order = "jav.favorite_rating DESC, jav.created_at DESC, jav.id DESC"
 	case "favorite_rating_asc":
 		order = "jav.favorite_rating = 0 ASC, jav.favorite_rating ASC, jav.created_at DESC, jav.id DESC"
+	case "orgasm":
+		// 高潮榜：次数多的在前；同次数按 id 兜底，保证翻页顺序稳定。
+		order = "jav.orgasm_count DESC, jav.id DESC"
 	case "recent_asc":
 		order = "jav.created_at ASC, jav.id ASC"
 	case "random":
@@ -1807,6 +1813,9 @@ func (store *Store) buildJavFilter(ctx context.Context, idolIDs []int64, tagIDs 
 	}
 	if filters.FavoriteRatingMax != nil {
 		q = q.Where("jav.favorite_rating <= ?", *filters.FavoriteRatingMax)
+	}
+	if filters.OrgasmMin != nil {
+		q = q.Where("jav.orgasm_count >= ?", *filters.OrgasmMin)
 	}
 	if filters.FavoriteOnly {
 		q = q.Where("EXISTS (SELECT 1 FROM jav_favorite_map jfm_only WHERE jfm_only.entity_type = ? AND jfm_only.entity_id = jav.id)", JavFavoriteEntityJav)

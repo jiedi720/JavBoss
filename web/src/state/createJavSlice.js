@@ -93,6 +93,8 @@ export function createJavSlice({ set, get, lists }) {
     javSoloOnly: false,
     // '' = any, 'watched' = 看过, 'unwatched' = 没看过
     javWatched: '',
+    // 高潮次数下限（0 = 不限），对应 page query key orgasmMin / URL orgasm_min
+    javOrgasmMin: 0,
     // 只看收藏夹里的作品
     javFavoriteOnly: false,
     javFavoriteActress: false,
@@ -130,6 +132,7 @@ export function createJavSlice({ set, get, lists }) {
         javWorkAgeEnabled: false,
         javWorkAgeMin: 18,
         javWorkAgeMax: 60,
+        javOrgasmMin: 0,
         javActorCounts: [],
         javMovieType: '',
         javFavoriteRatingEnabled: false,
@@ -220,6 +223,7 @@ export function createJavSlice({ set, get, lists }) {
         javWorkAgeEnabled: false,
         javWorkAgeMin: 18,
         javWorkAgeMax: 60,
+        javOrgasmMin: 0,
         javIdolIds: [],
         javTags: [],
         javTempSort: '',
@@ -246,6 +250,7 @@ export function createJavSlice({ set, get, lists }) {
         javWorkAgeEnabled: false,
         javWorkAgeMin: 18,
         javWorkAgeMax: 60,
+        javOrgasmMin: 0,
         javStudioId: null,
         javStudioName: '',
         javPrefix: '',

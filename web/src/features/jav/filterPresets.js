@@ -64,6 +64,8 @@ export function normalizePresetQuery(raw) {
     workAgeEnabled: Boolean(query?.workAge?.enabled ?? query?.workAgeEnabled),
     workAgeMin: Math.min(60, Math.max(18, Number(query?.workAge?.min ?? query?.workAgeMin) || 18)),
     workAgeMax: Math.min(60, Math.max(18, Number(query?.workAge?.max ?? query?.workAgeMax) || 60)),
+    // 高潮次数下限：normalize 少写一行就等于预设里存了但应用时被丢掉。
+    orgasmMin: Math.max(0, Math.floor(Number(query?.orgasmMin) || 0)),
   }
 }
 
@@ -85,6 +87,7 @@ export function countPresetConditions(raw) {
   count += query.actorCounts.length
   if (query.movieType) count += 1
   if (query.workAgeEnabled) count += 1
+  if (query.orgasmMin > 0) count += 1
   return count
 }
 

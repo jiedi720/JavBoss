@@ -14,6 +14,7 @@ const javFields = {
   javWorkAgeEnabled: 'workAgeEnabled',
   javWorkAgeMin: 'workAgeMin',
   javWorkAgeMax: 'workAgeMax',
+  javOrgasmMin: 'orgasmMin',
   javIdolIds: 'idolIds',
   javTags: 'tagIds',
   javStudioId: 'studioId',

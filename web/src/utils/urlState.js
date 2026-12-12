@@ -7,6 +7,7 @@ import {
   normalizeJavSort,
   normalizeJavActorCounts,
   normalizeJavMovieType,
+  normalizeJavOrgasmMin,
 } from '@/constants/jav'
 import { normalizeVideoSort } from '@/constants/video'
 
@@ -158,6 +159,8 @@ export const parseUrlState = (searchString = window.location.search, options = {
     prefix: parseJavPrefix(sp.get('prefix')),
     soloOnly: sp.get('solo') === '1',
     watched: parseJavWatched(sp.get('watched')),
+    // 只输出扁平键（与 queryState 的 javFields 同名），不再另发一个对象形状。
+    orgasmMin: normalizeJavOrgasmMin(sp.get('orgasm_min')),
     favoriteOnly: sp.get('favorite_only') === '1',
     favoriteActress: sp.get('favorite_actress') === '1',
     // Only the flat trio is published. A stale `workAge` object survives the
@@ -259,6 +262,11 @@ export const buildUrlFromState = (state, basePath = window.location.pathname) =>
     }
     if (state.jav.tab === 'list' && state.jav.watched) {
       sp.set('watched', state.jav.watched)
+    }
+    // 高潮次数下限只认扁平键（导航层存的就是 orgasmMin），0 = 不限不写进 URL。
+    if (state.jav.tab === 'list') {
+      const orgasmMin = normalizeJavOrgasmMin(state.jav.orgasmMin)
+      if (orgasmMin > 0) sp.set('orgasm_min', String(orgasmMin))
     }
     // 0–0 = 只看没有喜爱度的作品，是正常筛选，必须保留进 URL。
     if (state.jav.tab === 'list' && state.jav.favoriteRatingEnabled) {
@@ -386,6 +394,7 @@ export const normalizeUrlStateFromStore = (store, tagsByName) => {
       prefix: store.javPrefix || '',
       soloOnly: Boolean(store.javSoloOnly),
       watched: store.javWatched || '',
+      orgasmMin: normalizeJavOrgasmMin(store.javOrgasmMin),
       favoriteOnly: Boolean(store.javFavoriteOnly),
       favoriteActress: Boolean(store.javFavoriteActress),
       workAgeEnabled: Boolean(store.javWorkAgeEnabled),

@@ -192,6 +192,7 @@ func RegisterRoutes(router gin.IRoutes) {
 	router.POST("/jav/items/:id/rescrape/apply", applyRescrapeJav)
 	router.POST("/jav/items/:id/rescrape/apply-field", applyRescrapeField)
 	router.PUT("/jav/items/:id", updateJavItem)
+	router.PATCH("/jav/items/:id/orgasm", bumpJavOrgasm)
 	router.DELETE("/jav/items/:id/videos", deleteJavVideos)
 	router.POST("/jav/tags", createJavTag)
 	router.POST("/jav/tags/scraped", createJavScrapedTag)

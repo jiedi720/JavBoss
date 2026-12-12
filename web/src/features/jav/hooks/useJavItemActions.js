@@ -11,7 +11,7 @@ import { getJavDisplayTitle } from '@/utils/jav'
 import { normalizeJavTitleMaxRows } from '@/features/jav/presentation'
 import { openJavDBWithAssist } from '@/utils/javdb'
 import { buildExternalLinks } from '@/features/jav/externalLinks'
-import { updateJavItem } from '@/features/jav/api'
+import { updateJavItem, bumpJavOrgasm } from '@/features/jav/api'
 import { useStore } from '@/store'
 import { getErrorMessage } from '@/utils/errors'
 import { isUserJavTag } from '@/constants/jav'
@@ -262,6 +262,54 @@ export default function useJavItemActions({
       useStore.getState().setJavError(message)
     } finally {
       setFavoriteRatingSaving(false)
+    }
+  }
+
+  // 高潮次数：后端 PATCH 只回 {count,last_at}，所以本地先加、成功后把权威值
+  // 合回 item，并用 patchJavItem 写回列表缓存，否则刷新/翻页会退回旧数字。
+  const itemOrgasmCount = Math.max(0, Math.floor(Number(item?.orgasm_count) || 0))
+  const itemOrgasmAt = Math.max(0, Math.floor(Number(item?.orgasm_at) || 0))
+  const [orgasmCount, setOrgasmCount] = useState(itemOrgasmCount)
+  const [orgasmAt, setOrgasmAt] = useState(itemOrgasmAt)
+  const [orgasmSaving, setOrgasmSaving] = useState(false)
+  const [orgasmError, setOrgasmError] = useState('')
+
+  useEffect(() => {
+    setOrgasmCount(itemOrgasmCount)
+    setOrgasmAt(itemOrgasmAt)
+  }, [item?.id, itemOrgasmCount, itemOrgasmAt])
+
+  const handleOrgasmBump = async (delta) => {
+    const javID = Number(item?.id)
+    const step = Number(delta)
+    if (orgasmSaving || !Number.isFinite(javID) || javID <= 0 || !Number.isFinite(step) || step === 0) {
+      return
+    }
+    // 次数不能低于 0：撤销到 0 之后按钮就禁用了，这里只是兜底。
+    const optimistic = Math.max(0, orgasmCount + step)
+    if (optimistic === orgasmCount) return
+    const previousCount = orgasmCount
+    const previousAt = orgasmAt
+    setOrgasmCount(optimistic)
+    setOrgasmSaving(true)
+    setOrgasmError('')
+    try {
+      const result = await bumpJavOrgasm(javID, step)
+      const nextCount = Math.max(0, Math.floor(Number(result?.count) || 0))
+      const nextAt = Math.max(0, Math.floor(Number(result?.last_at) || 0))
+      setOrgasmCount(nextCount)
+      setOrgasmAt(nextAt)
+      const merged = { orgasm_count: nextCount, orgasm_at: nextAt }
+      detailView?.onItemUpdated?.({ ...item, ...merged })
+      useStore.getState().patchJavItem({ id: javID, ...merged })
+    } catch (error) {
+      const message = getErrorMessage(error)
+      setOrgasmCount(previousCount)
+      setOrgasmAt(previousAt)
+      setOrgasmError(message)
+      useStore.getState().setJavError(message)
+    } finally {
+      setOrgasmSaving(false)
     }
   }
 
@@ -611,6 +659,11 @@ export default function useJavItemActions({
     favoriteRatingWidth,
     handleFavoriteRatingChange,
     favoriteRatingEditing,
+    orgasmCount,
+    orgasmAt,
+    orgasmSaving,
+    orgasmError,
+    handleOrgasmBump,
     onToggleSelect,
 
     selectionDisabled,

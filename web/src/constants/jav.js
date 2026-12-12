@@ -79,6 +79,17 @@ export const JAV_SORT_OPTIONS = [
     asc: ['低→高', 'low→high'],
     desc: ['高→低', 'high→low'],
   },
+  // 后端只实现了「次数多→少」这一个方向，所以 asc/desc 用同一个值，
+  // 反转按钮保持可见但不会发出后端不认的 sort 参数。
+  {
+    base: 'orgasm',
+    defaultValue: 'orgasm',
+    ascValue: 'orgasm',
+    descValue: 'orgasm',
+    label: ['高潮次数', 'Orgasm count'],
+    asc: ['多→少', 'high→low'],
+    desc: ['多→少', 'high→low'],
+  },
 ]
 
 export const JAV_SORT_RULE_FILTERS = [
@@ -606,4 +617,15 @@ export function normalizeFavoriteRating(value, fallback) {
   const parsed = Number(value)
   if (!Number.isFinite(parsed)) return fallback
   return Math.min(5, Math.max(0, Math.round(parsed * 2) / 2))
+}
+
+// 高潮次数下限：整数、非负；空值/非法值 = 0 = 不限（后端只在 orgasm_min > 0 时过滤）。
+// 0 在这里不是「有效筛选」而是「关闭」，所以不像年龄那样夹到某个下限。
+export function normalizeJavOrgasmMin(value) {
+  if (value === null || value === undefined) return 0
+  const text = String(value).trim()
+  if (text === '') return 0
+  const parsed = Number(text)
+  if (!Number.isFinite(parsed) || parsed < 0) return 0
+  return Math.floor(parsed)
 }

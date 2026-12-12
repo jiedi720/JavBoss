@@ -81,8 +81,16 @@ func getJavWatchRanking(c *gin.Context) {
 		respondLocalizedError(c, http.StatusInternalServerError, "读取观看排行失败", "Failed to load the ranking")
 		return
 	}
+	// 高潮榜是累计口径，与 limit 参数无关，固定取前 12 条搭车返回，
+	// 免得统计页为了它多发一次请求。它是附带数据：读失败只记日志、给空表，
+	// 不能把整个观看排行一起拖成 500。
+	orgasmRows, err := dbpkg.Default().JavOrgasmRanking(c.Request.Context(), 12)
+	if err != nil {
+		logging.Error("orgasm ranking: %v", err)
+		orgasmRows = []dbpkg.JavOrgasmRankingEntry{}
+	}
 	c.Header("Cache-Control", "no-store")
-	c.JSON(http.StatusOK, gin.H{"items": rows})
+	c.JSON(http.StatusOK, gin.H{"items": rows, "orgasm_ranking": orgasmRows})
 }
 
 // getJavIdolWatchRanking returns actresses whose titles were watched longest.
