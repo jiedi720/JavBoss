@@ -850,15 +850,15 @@ export function JavIdolEditModal({
               />
               <TextField
                 className="min-w-0 flex-1"
-                label={zh('罗马名', 'Roman name')}
-                value={form.roman_name}
-                onChange={(value) => setField('roman_name', value)}
-              />
-              <TextField
-                className="min-w-0 flex-1"
                 label={zh('中文名', 'Chinese name')}
                 value={form.chinese_name}
                 onChange={(value) => setField('chinese_name', value)}
+              />
+              <TextField
+                className="min-w-0 flex-1"
+                label={zh('罗马名', 'Roman name')}
+                value={form.roman_name}
+                onChange={(value) => setField('roman_name', value)}
               />
             </div>
             <div className="flex flex-wrap items-end gap-2 md:flex-nowrap">
