@@ -650,6 +650,25 @@ body.has-page-scroll .sticky-pagination {
   color: var(--theme-red-text, #dc2626);
 }
 
+/* 1 星清理入口：略带警示的琥珀色，不是红色大按钮 */
+.filter-clear-button--warn {
+  color: #b45309;
+}
+
+.filter-clear-button--warn:hover {
+  background: #fffbeb;
+  color: #92400e;
+}
+
+.dark .filter-clear-button--warn {
+  color: #fbbf24;
+}
+
+.dark .filter-clear-button--warn:hover {
+  background: #422006;
+  color: #fcd34d;
+}
+
 .filter-menu {
   position: absolute;
   top: calc(100% + 8px);

@@ -583,6 +583,7 @@ export default function TopBar({
   statsOpen = false,
   historyOpen = false,
   onOpenVideoDuplicates,
+  onOpenOneStarCleanup,
   onClearFilters,
   onApplyJavFilterPreset,
   onFavoriteGroupSelect,
@@ -896,16 +897,29 @@ export default function TopBar({
             </div>
           ) : null}
 
-          {isJavMode && !isStandalonePage && javTab === 'list' && onOpenVideoDuplicates ? (
+          {isJavMode && !isStandalonePage && javTab === 'list' && (onOpenVideoDuplicates || onOpenOneStarCleanup) ? (
             <div className="flex items-center" style={{ marginLeft: 'auto', marginRight: '12px' }}>
-              <button
-                type="button"
-                className="filter-clear-button"
-                onClick={onOpenVideoDuplicates}
-                title={zh('检查同一作品有多个视频文件的情况', 'Find works that have several video files')}
-              >
-                检查重复视频
-              </button>
+              {onOpenVideoDuplicates ? (
+                <button
+                  type="button"
+                  className="filter-clear-button"
+                  onClick={onOpenVideoDuplicates}
+                  title={zh('检查同一作品有多个视频文件的情况', 'Find works that have several video files')}
+                >
+                  检查重复视频
+                </button>
+              ) : null}
+              {onOpenOneStarCleanup ? (
+                <button
+                  type="button"
+                  className="filter-clear-button filter-clear-button--warn"
+                  onClick={onOpenOneStarCleanup}
+                  title={zh('手动强制清理在库 1 星作品（不看时段）', 'Force-cleanup of 1-star works in library (ignore time window)')}
+                  aria-label={zh('1星清理', '1-star cleanup')}
+                >
+                  {zh('1星清理', '1-star cleanup')}
+                </button>
+              ) : null}
             </div>
           ) : null}
 

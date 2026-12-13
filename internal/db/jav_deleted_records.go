@@ -34,6 +34,23 @@ const activeJavLocationExistsSQL = `EXISTS (
 	  AND COALESCE(d.enabled, 1) <> 0
 	  AND COALESCE(d.missing, 0) = 0)`
 
+// CountOneStarInLibrary counts titles rated exactly one star that still have an
+// active video location. It reuses activeJavLocationExistsSQL on purpose so the
+// preview cannot drift from the "in library" definition used by the JAV list
+// and the deleted-records query. favorite_rating is a REAL column: equality
+// against 1.0 excludes 0.5 and 1.5, which an integer cast or a loose range
+// would wrongly include (the host cleanup also matches favorite_rating=1).
+func (store *Store) CountOneStarInLibrary(ctx context.Context) (int64, error) {
+	var count int64
+	if err := store.conn.WithContext(ctx).Table("jav").
+		Where("jav.favorite_rating = ?", float64(1)).
+		Where(activeJavLocationExistsSQL).
+		Count(&count).Error; err != nil {
+		return 0, fmt.Errorf("count one-star jav in library: %w", err)
+	}
+	return count, nil
+}
+
 // ListJavDeletedRecords searches metadata of titles without any reachable file.
 func (store *Store) ListJavDeletedRecords(ctx context.Context, search string, limit int) ([]JavDeletedRecord, error) {
 	if limit <= 0 || limit > 100 {

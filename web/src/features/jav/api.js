@@ -561,6 +561,30 @@ export async function updateJavItem(id, payload) {
   return res.json()
 }
 
+// 1 星清理（手动强制·不看时段）：只读预览 / 触发 / 轮询，清理由宿主脚本完成。
+export async function fetchOneStarCleanupPreview({ signal } = {}) {
+  const res = await apiFetch('/jav/maintenance/1star-cleanup/preview', { signal })
+  if (!res.ok) throw await apiError(res)
+  return res.json()
+}
+
+export async function triggerOneStarCleanup({ signal } = {}) {
+  const res = await apiFetch('/jav/maintenance/1star-cleanup/trigger', {
+    method: 'POST',
+    headers: jsonHeaders,
+    body: JSON.stringify({ confirm: true }),
+    signal,
+  })
+  if (!res.ok) throw await apiError(res)
+  return res.json()
+}
+
+export async function fetchOneStarCleanupStatus({ signal } = {}) {
+  const res = await apiFetch('/jav/maintenance/1star-cleanup/status', { signal })
+  if (!res.ok) throw await apiError(res)
+  return res.json()
+}
+
 export async function createJavTag(name) {
   const res = await apiFetch('/jav/tags', {
     method: 'POST',

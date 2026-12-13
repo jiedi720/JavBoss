@@ -22,6 +22,7 @@ import useJavSelection from '@/features/jav/hooks/useJavSelection'
 import SideTabs from '@/app/layout/SideTabs'
 import TopBar from '@/app/layout/TopBar'
 import JavVideoDuplicatesModal from '@/features/jav/components/JavVideoDuplicatesModal'
+import OneStarCleanupModal from '@/features/jav/components/OneStarCleanupModal'
 import BackToTopButton from '@/shared/ui/BackToTopButton'
 import JavTagFilter from '@/features/jav/components/JavTagFilter'
 import GlobalSearchModal from '@/app/layout/GlobalSearchModal'
@@ -183,6 +184,7 @@ export default function App() {
   const [searchInput, setSearchInput] = useState('')
   const [javSearchInput, setJavSearchInput] = useState('')
   const [videoDuplicatesOpen, setVideoDuplicatesOpen] = useState(false)
+  const [oneStarCleanupOpen, setOneStarCleanupOpen] = useState(false)
   const [globalSearchOpen, setGlobalSearchOpen] = useState(false)
   const [historyOpen, setHistoryOpen] = useState(false)
   const [historyQuery, setHistoryQuery] = useState('')
@@ -827,6 +829,7 @@ export default function App() {
         searchInput={searchInput}
         javSearchInput={topBarSearchInput}
         onOpenVideoDuplicates={() => setVideoDuplicatesOpen(true)}
+        onOpenOneStarCleanup={() => setOneStarCleanupOpen(true)}
         pinnedItems={isJavMode && javTab === 'list' ? pinnedJavItems : []}
         javTagFilter={
           isJavMode && javTab === 'list' ? (
@@ -845,6 +848,7 @@ export default function App() {
       />
 
       <JavVideoDuplicatesModal open={videoDuplicatesOpen} onClose={() => setVideoDuplicatesOpen(false)} />
+      <OneStarCleanupModal open={oneStarCleanupOpen} onClose={() => setOneStarCleanupOpen(false)} />
       <GlobalSearchModal
         open={globalSearchOpen}
         onClose={() => setGlobalSearchOpen(false)}
