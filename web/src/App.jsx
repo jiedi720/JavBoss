@@ -848,7 +848,11 @@ export default function App() {
       />
 
       <JavVideoDuplicatesModal open={videoDuplicatesOpen} onClose={() => setVideoDuplicatesOpen(false)} />
-      <OneStarCleanupModal open={oneStarCleanupOpen} onClose={() => setOneStarCleanupOpen(false)} />
+      <OneStarCleanupModal
+        open={oneStarCleanupOpen}
+        onClose={() => setOneStarCleanupOpen(false)}
+        onOpenJav={(item) => openJavDetail(item)}
+      />
       <GlobalSearchModal
         open={globalSearchOpen}
         onClose={() => setGlobalSearchOpen(false)}

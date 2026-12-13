@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Button, CircularProgress, LinearProgress } from '@mui/material'
 import AppModal from '@/shared/ui/AppModal'
+import JavHoverCard from '@/features/jav/components/JavHoverCard'
 import { zh } from '@/utils/i18n'
 import { getErrorMessage } from '@/utils/errors'
 import {
@@ -26,7 +27,7 @@ function summaryTail(summary) {
 
 // 两步确认：第一步只拉只读预览并说明后果；第二步才 POST trigger，然后 5 秒轮询状态。
 // 真正的删除由宿主脚本完成，这里只负责确认 / 触发 / 展示结果。
-export default function OneStarCleanupModal({ open, onClose }) {
+export default function OneStarCleanupModal({ open, onClose, onOpenJav }) {
   const [preview, setPreview] = useState(null)
   const [previewItems, setPreviewItems] = useState([])
   const [previewLoading, setPreviewLoading] = useState(false)
@@ -185,7 +186,15 @@ export default function OneStarCleanupModal({ open, onClose }) {
             <ul className="max-h-40 overflow-auto rounded border border-zinc-200 px-3 py-1.5 text-xs dark:border-ui-border">
               {previewItems.map((item) => (
                 <li key={item.jav_id} className="flex gap-2 py-0.5">
-                  <span className="shrink-0 font-medium tabular-nums">{item.code}</span>
+                  <JavHoverCard
+                    javId={item.jav_id}
+                    code={item.code}
+                    onOpenItem={onOpenJav}
+                    zIndex={1700}   // AppModal 的 MUI Modal root 是 1600，1400 会被弹窗盖住
+                    className="shrink-0 font-medium tabular-nums"
+                  >
+                    {item.code}
+                  </JavHoverCard>
                   <span className="min-w-0 truncate text-zinc-500 dark:text-ui-faint">
                     {item.zh_title || item.title}
                   </span>
