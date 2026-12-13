@@ -913,7 +913,17 @@ export default function JavDetailModal({
     setSampleImagesLoading(true)
     setSampleImagesError('')
     void resolveJavSampleImages(itemId, { refresh: true })
-      .then((images) => setSampleImages(normalizeSampleImages(images)))
+      .then((images) => {
+        const next = normalizeSampleImages(images)
+        if (next.length > 0) {
+          setSampleImages(next)
+        } else if (sampleImages.length > 0) {
+          // 刷新拿到空列表时不能把原图清掉，否则弹窗里剧照整块消失
+          setSampleImagesError(zh('新剧照不可用，已保留原图', 'New stills unavailable; kept the originals'))
+        } else {
+          setSampleImages([])
+        }
+      })
       .catch((error) => setSampleImagesError(getErrorMessage(error)))
       .finally(() => setSampleImagesLoading(false))
   }
