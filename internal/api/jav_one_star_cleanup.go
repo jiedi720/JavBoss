@@ -211,6 +211,11 @@ func previewOneStarCleanup(c *gin.Context) {
 		respondLocalizedError(c, http.StatusInternalServerError, "读取 1 星清理预览失败", "Failed to load the one-star cleanup preview")
 		return
 	}
+	items, err := dbpkg.Default().ListOneStarInLibrary(c.Request.Context(), 200)
+	if err != nil {
+		respondLocalizedError(c, http.StatusInternalServerError, "读取 1 星清理预览失败", "Failed to load the one-star cleanup preview")
+		return
+	}
 	c.Header("Cache-Control", "no-store")
-	c.JSON(http.StatusOK, gin.H{"rating1_in_library": count})
+	c.JSON(http.StatusOK, gin.H{"rating1_in_library": count, "items": items})
 }

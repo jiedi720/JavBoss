@@ -28,6 +28,7 @@ function summaryTail(summary) {
 // 真正的删除由宿主脚本完成，这里只负责确认 / 触发 / 展示结果。
 export default function OneStarCleanupModal({ open, onClose }) {
   const [preview, setPreview] = useState(null)
+  const [previewItems, setPreviewItems] = useState([])
   const [previewLoading, setPreviewLoading] = useState(false)
   const [state, setState] = useState('idle')
   const [statusData, setStatusData] = useState(null)
@@ -61,6 +62,7 @@ export default function OneStarCleanupModal({ open, onClose }) {
     }
     let cancelled = false
     setPreview(null)
+    setPreviewItems([])
     setPreviewLoading(true)
     setState('idle')
     setStatusData(null)
@@ -68,7 +70,10 @@ export default function OneStarCleanupModal({ open, onClose }) {
     setTriggering(false)
     runRequest((signal) => fetchOneStarCleanupPreview({ signal }))
       .then((data) => {
-        if (!cancelled) setPreview(Number(data?.rating1_in_library) || 0)
+        if (!cancelled) {
+          setPreview(Number(data?.rating1_in_library) || 0)
+          setPreviewItems(Array.isArray(data?.items) ? data.items : [])
+        }
       })
       .catch((err) => {
         if (!cancelled && !isAbortError(err)) setError(getErrorMessage(err))
@@ -174,6 +179,26 @@ export default function OneStarCleanupModal({ open, onClose }) {
             )}
           </p>
         )}
+
+        {!previewLoading && previewItems.length ? (
+          <div className="mt-2">
+            <ul className="max-h-40 overflow-auto rounded border border-zinc-200 px-3 py-1.5 text-xs dark:border-ui-border">
+              {previewItems.map((item) => (
+                <li key={item.jav_id} className="flex gap-2 py-0.5">
+                  <span className="shrink-0 font-medium tabular-nums">{item.code}</span>
+                  <span className="min-w-0 truncate text-zinc-500 dark:text-ui-faint">
+                    {item.zh_title || item.title}
+                  </span>
+                </li>
+              ))}
+            </ul>
+            {preview > previewItems.length ? (
+              <p className="mt-1 text-[11px] text-zinc-400 dark:text-ui-faint">
+                {zh(`仅列出前 ${previewItems.length} 部`, `Showing the first ${previewItems.length} only`)}
+              </p>
+            ) : null}
+          </div>
+        ) : null}
 
         <p className="mt-3">{zh('点击「强制清理」后，后台脚本将执行：', 'Clicking “Force cleanup” makes the host script:')}</p>
         <ul className="mt-1 list-disc pl-6">

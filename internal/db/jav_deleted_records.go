@@ -51,6 +51,38 @@ func (store *Store) CountOneStarInLibrary(ctx context.Context) (int64, error) {
 	return count, nil
 }
 
+// OneStarInLibraryEntry is one title the cleanup button would target. The UI
+// shows these codes instead of a bare number so a wrong rating is caught
+// before the irreversible cleanup runs.
+type OneStarInLibraryEntry struct {
+	JavID   int64  `json:"jav_id"`
+	Code    string `json:"code"`
+	Title   string `json:"title"`
+	ZhTitle string `json:"zh_title"`
+}
+
+// ListOneStarInLibrary returns the same set as CountOneStarInLibrary, capped
+// so a huge library cannot blow up the modal. The count remains authoritative
+// even when this list is truncated.
+func (store *Store) ListOneStarInLibrary(ctx context.Context, limit int) ([]OneStarInLibraryEntry, error) {
+	if limit <= 0 || limit > 500 {
+		limit = 200
+	}
+	var rows []OneStarInLibraryEntry
+	err := store.conn.WithContext(ctx).Table("jav").
+		Select("jav.id AS jav_id, jav.code, COALESCE(jav.title, '') AS title, COALESCE(jav.zh_title, '') AS zh_title").
+		Where("jav.favorite_rating = ?", float64(1)).
+		Where(activeJavLocationExistsSQL).
+		Order("jav.code ASC").Limit(limit).Scan(&rows).Error
+	if err != nil {
+		return nil, fmt.Errorf("list one-star jav in library: %w", err)
+	}
+	if rows == nil {
+		rows = []OneStarInLibraryEntry{}
+	}
+	return rows, nil
+}
+
 // ListJavDeletedRecords searches metadata of titles without any reachable file.
 func (store *Store) ListJavDeletedRecords(ctx context.Context, search string, limit int) ([]JavDeletedRecord, error) {
 	if limit <= 0 || limit > 100 {

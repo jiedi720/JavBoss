@@ -347,11 +347,17 @@ func TestOneStarCleanupPreviewCountsLibraryOneStars(t *testing.T) {
 	}
 	var payload struct {
 		Count int64 `json:"rating1_in_library"`
+		Items []struct {
+			Code string `json:"code"`
+		} `json:"items"`
 	}
 	if err := json.Unmarshal(recorder.Body.Bytes(), &payload); err != nil {
 		t.Fatalf("decode preview %q: %v", recorder.Body.String(), err)
 	}
 	if payload.Count != 1 {
 		t.Errorf("rating1_in_library = %d, want 1; body=%s", payload.Count, recorder.Body.String())
+	}
+	if len(payload.Items) != 1 || payload.Items[0].Code != "ONESTAR-001" {
+		t.Errorf("preview items = %#v, want exactly ONESTAR-001; body=%s", payload.Items, recorder.Body.String())
 	}
 }
