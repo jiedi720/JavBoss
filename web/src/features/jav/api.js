@@ -412,16 +412,20 @@ export function getResolvedJavSampleImages(id) {
   return javSampleImagesResolved.get(requestKey) || null
 }
 
-export function resolveJavSampleImages(id) {
+export function resolveJavSampleImages(id, { refresh = false } = {}) {
   const { javId, requestKey } = javSampleImagesRequest(id)
   if (!Number.isFinite(javId) || javId <= 0) return Promise.resolve([])
-  const resolved = javSampleImagesResolved.get(requestKey)
-  if (resolved) return Promise.resolve(resolved)
+  // 重新获取必须绕过已解析缓存，否则点了还是同一组剧照
+  if (!refresh) {
+    const resolved = javSampleImagesResolved.get(requestKey)
+    if (resolved) return Promise.resolve(resolved)
+  }
 
   const existing = javSampleImagesResolveInFlight.get(requestKey)
   if (existing) return existing
 
-  const request = apiFetch(`/jav/items/${encodeURIComponent(javId)}/sample-images`, {
+  const url = `/jav/items/${encodeURIComponent(javId)}/sample-images`
+  const request = apiFetch(refresh ? `${url}?refresh=1` : url, {
     method: 'POST',
     cache: 'no-store',
   })

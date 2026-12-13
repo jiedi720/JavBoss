@@ -398,21 +398,34 @@ func resolveJavSampleImages(c *gin.Context) {
 		respondLocalizedError(c, http.StatusInternalServerError, "加载样品图失败", "Failed to load sample images")
 		return
 	}
-	if len(item.SampleImages) > 0 && !item.SampleImages.IsNotFound() {
+	refresh := queryBool(c, "refresh", false)
+	if !refresh && len(item.SampleImages) > 0 && !item.SampleImages.IsNotFound() {
 		c.JSON(http.StatusOK, gin.H{"sample_images": item.SampleImages})
 		return
 	}
 
-	images, lookupErr := lookupJavSampleImagesByProvider(
-		c.Request.Context(),
-		item.Code,
-		scrape.LookupJavByCode,
-		validateJavSampleImageDetailURL,
-	)
+	var images models.JavSampleImages
+	var lookupErr error
+	if refresh {
+		images, lookupErr = lookupJavSampleImagesForRefresh(
+			c.Request.Context(), item, scrape.LookupJavByCode, validateJavSampleImageDetailURL)
+	} else {
+		images, lookupErr = lookupJavSampleImagesByProvider(
+			c.Request.Context(),
+			item.Code,
+			scrape.LookupJavByCode,
+			validateJavSampleImageDetailURL,
+		)
+	}
 	if len(images) == 0 {
 		if lookupErr != nil {
 			logging.Error("lookup JAV sample images code=%s: %v", item.Code, lookupErr)
 			respondLocalizedError(c, http.StatusBadGateway, "样品图来源暂时不可用，请稍后重试", "Sample image providers are temporarily unavailable; try again later")
+			return
+		}
+		if refresh {
+			// 找不到另一组时保留原图，不能把已有剧照写成「未找到」
+			respondLocalizedError(c, http.StatusNotFound, "未找到其他可用的剧照", "No alternative stills found")
 			return
 		}
 		if err := dbpkg.Default().MarkJavSampleImagesNotFound(c.Request.Context(), item.ID); err != nil {
@@ -424,7 +437,12 @@ func resolveJavSampleImages(c *gin.Context) {
 		return
 	}
 
-	stored, err := dbpkg.Default().SetJavSampleImagesIfEmpty(c.Request.Context(), item.ID, images)
+	var stored models.JavSampleImages
+	if refresh {
+		stored, err = dbpkg.Default().ReplaceJavSampleImages(c.Request.Context(), item.ID, images)
+	} else {
+		stored, err = dbpkg.Default().SetJavSampleImagesIfEmpty(c.Request.Context(), item.ID, images)
+	}
 	if err != nil {
 		logging.Error("save JAV sample images id=%d code=%s: %v", item.ID, item.Code, err)
 		respondLocalizedError(c, http.StatusInternalServerError, "保存样品图失败", "Failed to save sample images")

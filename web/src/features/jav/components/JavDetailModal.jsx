@@ -10,6 +10,7 @@ import FavoriteBorderRoundedIcon from '@mui/icons-material/FavoriteBorderRounded
 import FavoriteRoundedIcon from '@mui/icons-material/FavoriteRounded'
 import { MovieEdit } from '@mui/icons-material'
 import LockOutlinedIcon from '@mui/icons-material/LockOutlined'
+import RefreshRoundedIcon from '@mui/icons-material/RefreshRounded'
 import LockOpenOutlinedIcon from '@mui/icons-material/LockOpenOutlined'
 import PlayArrowIcon from '@mui/icons-material/PlayArrow'
 import RemoveCircleOutlineRoundedIcon from '@mui/icons-material/RemoveCircleOutlineRounded'
@@ -906,6 +907,17 @@ export default function JavDetailModal({
     }
   }, [itemId, itemSampleImages])
 
+  // 重新获取：换另一来源的剧照；找不到时后端 404，这里保留原图只显示提示
+  const handleRefreshSampleImages = () => {
+    if (!itemId || sampleImagesLoading) return
+    setSampleImagesLoading(true)
+    setSampleImagesError('')
+    void resolveJavSampleImages(itemId, { refresh: true })
+      .then((images) => setSampleImages(normalizeSampleImages(images)))
+      .catch((error) => setSampleImagesError(getErrorMessage(error)))
+      .finally(() => setSampleImagesLoading(false))
+  }
+
   const clearHoverCloseTimer = () => {
     if (!hoverCloseTimerRef.current) return
     window.clearTimeout(hoverCloseTimerRef.current)
@@ -1466,23 +1478,39 @@ export default function JavDetailModal({
                 className="border-t border-gray-200 pt-5 dark:border-ui-border"
                 aria-labelledby={`${titleId}-sample-images`}
               >
-                <h3
-                  id={`${titleId}-sample-images`}
-                  className="mb-3 text-base font-semibold text-gray-900 dark:text-ui-text"
-                >
-                  {zh('样品图像', 'Sample images')}
-                </h3>
+                <div className="mb-3 flex items-center justify-between gap-2">
+                  <h3
+                    id={`${titleId}-sample-images`}
+                    className="text-base font-semibold text-gray-900 dark:text-ui-text"
+                  >
+                    {zh('剧照', 'Stills')}
+                  </h3>
+                  <button
+                    type="button"
+                    disabled={sampleImagesLoading}
+                    onClick={handleRefreshSampleImages}
+                    title={zh('查找另一组剧照，找不到时保留原图', 'Find another set of stills; keep current ones if none found')}
+                    className="inline-flex items-center gap-1 rounded px-2 py-1 text-xs font-medium text-gray-600 hover:bg-gray-100 disabled:opacity-50 dark:text-ui-secondary dark:hover:bg-white/10"
+                  >
+                    <RefreshRoundedIcon className={sampleImagesLoading ? 'animate-spin' : ''} sx={{ fontSize: 16 }} />
+                    {zh('重新获取', 'Refresh')}
+                  </button>
+                </div>
+                {sampleImagesError && !sampleImagesLoading ? (
+                  <div
+                    role="alert"
+                    className="mb-2 rounded border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-700 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-300"
+                  >
+                    {sampleImagesError}
+                  </div>
+                ) : null}
                 {sampleImagesLoading ? (
                   <div className="flex min-h-28 items-center justify-center rounded-lg border border-dashed border-gray-200 text-xs text-gray-500 dark:border-ui-border dark:text-ui-faint">
-                    {zh('正在加载样品图像…', 'Loading sample images...')}
+                    {zh('正在加载剧照…', 'Loading stills...')}
                   </div>
                 ) : sampleImages.length > 0 ? (
                   <JavSampleImageGrid images={sampleImages} itemId={itemId} />
-                ) : (
-                  <div className="rounded border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-700 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-300">
-                    {sampleImagesError}
-                  </div>
-                )}
+                ) : null}
               </section>
             ) : null}
 
