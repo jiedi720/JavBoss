@@ -407,14 +407,15 @@ func resolveJavSampleImages(c *gin.Context) {
 
 	var images models.JavSampleImages
 	var lookupErr error
+	lookup := javSampleImageLookupForItem(item)
 	if refresh {
 		images, lookupErr = lookupJavSampleImagesForRefresh(
-			c.Request.Context(), item, scrape.LookupJavByCode, validateJavSampleImageDetailURL)
+			c.Request.Context(), item, lookup, validateJavSampleImageDetailURL)
 	} else {
 		images, lookupErr = lookupJavSampleImagesByProvider(
 			c.Request.Context(),
 			item.Code,
-			scrape.LookupJavByCode,
+			lookup,
 			validateJavSampleImageDetailURL,
 		)
 	}

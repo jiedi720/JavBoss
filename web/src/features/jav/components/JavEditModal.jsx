@@ -274,6 +274,8 @@ function JavEditForm({
   const [title, setTitle] = useState('')
   const [zhTitle, setZhTitle] = useState('')
   const [refreshedTitle, setRefreshedTitle] = useState(null)
+  const originalMovieType = String(item?.is_uncensored ?? '')
+  const [movieType, setMovieType] = useState(originalMovieType)
   const [coverUrl, setCoverUrl] = useState('')
   const [selectedTagIds, setSelectedTagIds] = useState([])
   const [selectedIdolIds, setSelectedIdolIds] = useState([])
@@ -807,6 +809,7 @@ function JavEditForm({
     if (info.release_date) setReleaseDate(info.release_date)
     if (info.duration_min) setDurationMin(info.duration_min)
     if (info.cover_url) setCoverUrl(info.cover_url)
+    if (info.is_uncensored) setMovieType(info.is_uncensored)
 
     const selectNames = (names, options, addOptions, select, aliases) => {
       const { ids, drafts } = matchJavEditNames(options, names, aliases)
@@ -894,6 +897,9 @@ function JavEditForm({
         ...(series.names.length
           ? { series_name: series.names[0] }
           : { series_id: series.ids[0] || 0 }),
+        ...(movieType !== originalMovieType
+          ? { is_uncensored: movieType === '' ? null : movieType === 'true' }
+          : {}),
         release_date: releaseDate,
         duration_min: duration,
       }
@@ -1139,7 +1145,7 @@ function JavEditForm({
             )}
           </div>
         </div>
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid gap-4 sm:grid-cols-3">
           <label className="block text-[13px] font-semibold text-black dark:text-ui-text">
             {zh('发行日期', 'Release date')}
             <input
@@ -1161,6 +1167,19 @@ function JavEditForm({
               className="form-field mt-2 w-full rounded-md border border-gray-300 px-3 py-2 text-sm font-medium text-gray-900 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
               disabled={saving}
             />
+          </label>
+          <label className="block text-[13px] font-semibold text-black dark:text-ui-text">
+            {zh('影片类型', 'Movie type')}
+            <select
+              className="form-field mt-2 w-full rounded-md border border-gray-300 px-3 py-2 text-sm font-medium text-gray-900 dark:text-ui-text"
+              value={movieType}
+              disabled={saving}
+              onChange={(event) => setMovieType(event.target.value)}
+            >
+              <option value="true">{zh('无码', 'Uncensored')}</option>
+              <option value="false">{zh('有码', 'Censored')}</option>
+              <option value="">{zh('未知', 'Unknown')}</option>
+            </select>
           </label>
         </div>
         <div className="grid gap-4 sm:grid-cols-2">

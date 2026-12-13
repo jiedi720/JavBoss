@@ -10,6 +10,7 @@ import (
 
 	"javboss/internal/jav/scrape"
 	"javboss/internal/models"
+	"javboss/internal/util"
 )
 
 // lookupJavSampleImagesForRefresh is the refresh half of the upstream v2.2.0
@@ -27,6 +28,12 @@ func lookupJavSampleImagesForRefresh(
 		return models.JavSampleImages{}, nil
 	}
 	providers := []scrape.Provider{scrape.ProviderJavMenu, scrape.ProviderJavBus}
+	// Upstream v2.2.0: FC2 stills come from JPHoo instead of the normal
+	// JavMenu/JavBus pair. Normal codes keep dev's existing provider order.
+	if fc2, ok := util.NormalizeFC2Code(code); ok {
+		code = fc2
+		providers = []scrape.Provider{scrape.ProviderJPHoo}
+	}
 	rand.Shuffle(len(providers), func(i, j int) { providers[i], providers[j] = providers[j], providers[i] })
 
 	var lookupErrors []error
