@@ -2,6 +2,7 @@ import SwapVertIcon from '@mui/icons-material/SwapVert'
 import { Popover } from '@mui/material'
 import { useState } from 'react'
 import JavGrid from '@/features/jav/components/JavGrid'
+import JavIdolSidebar from '@/features/jav/components/JavIdolSidebar'
 import BulkPlaybackMenu from '@/features/playback/components/BulkPlaybackMenu'
 import Pagination from '@/shared/ui/Pagination'
 import WaterfallLoader from '@/shared/ui/WaterfallLoader'
@@ -94,8 +95,10 @@ export default function JavView({
   }
 
   return (
-    <>
-      <div className="sticky-pagination pagination-toolbar-grid mb-4 grid md:grid-cols-[1fr_auto_1fr] md:items-center">
+    <div className="jav-list-layout">
+      <JavIdolSidebar buildJavUrl={buildJavUrl} />
+      <div className="jav-list-content min-w-0">
+        <div className="sticky-pagination pagination-toolbar-grid mb-4 grid md:grid-cols-[1fr_auto_1fr] md:items-center">
         <div className="hidden md:block" />
         <div className="flex justify-center overflow-x-auto">
           <Pagination
@@ -269,6 +272,7 @@ export default function JavView({
         loading={loadingMore}
         onLoadMore={onLoadMore}
       />
-    </>
+      </div>
+    </div>
   )
 }

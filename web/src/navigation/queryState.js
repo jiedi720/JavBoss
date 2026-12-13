@@ -67,6 +67,9 @@ const tabs = ['list', 'idol', 'actor', 'studio', 'series', 'download']
 const copyFields = (target, source, fields) => {
   for (const [field, key] of Object.entries(fields)) target[field] = source[key]
 }
+
+// Upstream v2.2.0: baseline JAV list query used by the idol sidebar link builder.
+export const defaultJavListQuery = parseUrlState('?view=jav&tab=list').jav
 export function projectQuery(navigation) {
   const { pages, view, javTab, pins } = navigation
   const fields = {

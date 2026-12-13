@@ -109,6 +109,8 @@ export function createJavSlice({ set, get, lists }) {
     javLoading: false,
     javLoadingMore: false,
     javError: null,
+    // Upstream v2.2.0 idol sidebar selection; reuse dev's own query/navigation sync.
+    selectJavSidebarIdol: ({ id }) => get().selectJavIdol(id),
     selectJavIdol: (id) =>
       get().updateQuery({
         viewMode: 'jav',
