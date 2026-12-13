@@ -425,7 +425,6 @@ func TestIsScreenshotImageName(t *testing.T) {
 }
 
 func TestManualScrapeRequestToJavInfo(t *testing.T) {
-	uncensored := true
 	duration := 170
 
 	info, err := manualScrapeRequestToJavInfo(videoJavManualScrapeRequest{
@@ -438,7 +437,7 @@ func TestManualScrapeRequestToJavInfo(t *testing.T) {
 		Tags:         []string{"美少女", "美少女", "", "接吻"},
 		Actors:       []string{"岬ななみ", "岬ななみ"},
 		CoverURL:     " https://example.test/cover.jpg ",
-		IsUncensored: &uncensored,
+		IsUncensored: json.RawMessage("true"),
 	})
 	if err != nil {
 		t.Fatalf("manualScrapeRequestToJavInfo() error = %v", err)
@@ -474,16 +473,29 @@ func TestManualScrapeRequestToJavInfo(t *testing.T) {
 	}
 }
 
+func TestManualScrapeRequestAllowsUnknownCensorState(t *testing.T) {
+	duration := 120
+	info, err := manualScrapeRequestToJavInfo(videoJavManualScrapeRequest{
+		Code: "ABC-001", Title: "Title", ReleaseDate: "2024-03-05", DurationMin: &duration,
+		IsUncensored: json.RawMessage("null"),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if info.IsUncensored != nil {
+		t.Fatalf("explicit null should stay unknown, got %#v", info.IsUncensored)
+	}
+}
+
 func TestManualScrapeRequestToJavInfoRequiresCoreMetadata(t *testing.T) {
 	duration := 120
-	uncensored := false
 	validRequest := func() videoJavManualScrapeRequest {
 		return videoJavManualScrapeRequest{
 			Code:         "IPX-228",
 			Title:        "Title",
 			ReleaseDate:  "2018-11-13",
 			DurationMin:  &duration,
-			IsUncensored: &uncensored,
+			IsUncensored: json.RawMessage("false"),
 		}
 	}
 	tests := []struct {
@@ -513,11 +525,14 @@ func TestManualScrapeRequestToJavInfoRequiresCoreMetadata(t *testing.T) {
 			wantErr: "duration_min is required",
 		},
 		{
-			name: "missing censor state",
-			mutate: func(req *videoJavManualScrapeRequest) {
-				req.IsUncensored = nil
-			},
-			wantErr: "is_uncensored is required",
+			name:    "missing censor state",
+			mutate:  func(req *videoJavManualScrapeRequest) { req.IsUncensored = nil },
+			wantErr: "is_uncensored must be true, false or null",
+		},
+		{
+			name:    "invalid censor state",
+			mutate:  func(req *videoJavManualScrapeRequest) { req.IsUncensored = json.RawMessage(`"false"`) },
+			wantErr: "is_uncensored must be true, false or null",
 		},
 	}
 

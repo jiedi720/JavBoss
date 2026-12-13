@@ -2,6 +2,7 @@ package api
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -881,19 +882,27 @@ func assignJavTagsCategory(c *gin.Context) {
 }
 
 type javItemUpdateRequest struct {
-	Title             *string  `json:"title"`
-	ZhTitle           *string  `json:"zh_title"`
-	CoverURL          *string  `json:"cover_url"`
-	TagIDs            *[]int64 `json:"tag_ids"`
-	IdolIDs           *[]int64 `json:"idol_ids"`  // female actors
-	ActorIDs          *[]int64 `json:"actor_ids"` // male actors
-	ScrapedTagIDs     *[]int64 `json:"scraped_tag_ids"`
-	StudioID          *int64   `json:"studio_id"`
-	SeriesID          *int64   `json:"series_id"`
-	ReleaseDate       *string  `json:"release_date"`
-	DurationMin       *int     `json:"duration_min"`
-	FavoriteRating    *float64 `json:"favorite_rating"`
-	CoverCropPosition *float64 `json:"cover_crop_position"`
+	// Draft names are created inside the save transaction; cancel never calls
+	// this endpoint, so nothing is persisted until the user actually saves.
+	StudioName        string          `json:"studio_name"`
+	SeriesName        string          `json:"series_name"`
+	IdolNames         []string        `json:"idol_names"`
+	ScrapedTagNames   []string        `json:"scraped_tag_names"`
+	UserTagNames      []string        `json:"tag_names"`
+	IsUncensored      json.RawMessage `json:"is_uncensored"` // omitted keeps, null resets to unknown
+	Title             *string         `json:"title"`
+	ZhTitle           *string         `json:"zh_title"`
+	CoverURL          *string         `json:"cover_url"`
+	TagIDs            *[]int64        `json:"tag_ids"`
+	IdolIDs           *[]int64        `json:"idol_ids"`  // female actors
+	ActorIDs          *[]int64        `json:"actor_ids"` // male actors
+	ScrapedTagIDs     *[]int64        `json:"scraped_tag_ids"`
+	StudioID          *int64          `json:"studio_id"`
+	SeriesID          *int64          `json:"series_id"`
+	ReleaseDate       *string         `json:"release_date"`
+	DurationMin       *int            `json:"duration_min"`
+	FavoriteRating    *float64        `json:"favorite_rating"`
+	CoverCropPosition *float64        `json:"cover_crop_position"`
 }
 
 // bumpJavOrgasm 给一部作品记一次高潮（delta=+1）或撤销一次（delta=-1）。
@@ -946,6 +955,17 @@ func updateJavItem(c *gin.Context) {
 		return
 	}
 
+	// An omitted movie type keeps the current value; explicit null resets it to
+	// the unknown (third) state. Invalid JSON is rejected instead of being
+	// silently treated as "no change".
+	var isUncensored *bool
+	if req.IsUncensored != nil {
+		if err := json.Unmarshal(req.IsUncensored, &isUncensored); err != nil {
+			respondLocalizedError(c, http.StatusBadRequest, "影片类型无效", "Invalid movie type")
+			return
+		}
+	}
+
 	var releaseUnix *int64
 	if req.ReleaseDate != nil {
 		parsed, err := parseJavEditReleaseUnix(*req.ReleaseDate)
@@ -984,6 +1004,13 @@ func updateJavItem(c *gin.Context) {
 		ZhTitle:           req.ZhTitle,
 		StudioID:          req.StudioID,
 		SeriesID:          req.SeriesID,
+		StudioName:        req.StudioName,
+		SeriesName:        req.SeriesName,
+		IdolNames:         req.IdolNames,
+		ScrapedTagNames:   req.ScrapedTagNames,
+		UserTagNames:      req.UserTagNames,
+		IsUncensored:      isUncensored,
+		ClearMovieType:    req.IsUncensored != nil && isUncensored == nil,
 		IdolIDs:           req.IdolIDs,
 		ActorIDs:          req.ActorIDs,
 		UserTagIDs:        req.TagIDs,

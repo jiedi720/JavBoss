@@ -106,6 +106,15 @@ type JavScanVideo struct {
 
 // JavUpdateInput contains user-editable JAV metadata fields.
 type JavUpdateInput struct {
+	// Draft names from the edit dialog are resolved to rows inside the same
+	// transaction, so cancelling (which never calls UpdateJav) persists nothing.
+	StudioName        string
+	SeriesName        string
+	IdolNames         []string
+	ScrapedTagNames   []string
+	UserTagNames      []string
+	IsUncensored      *bool // nil keeps the stored value unless ClearMovieType is set
+	ClearMovieType    bool  // explicit null resets is_uncensored to unknown
 	Title             *string
 	ZhTitle           *string
 	StudioID          *int64
@@ -587,6 +596,21 @@ func (store *Store) UpdateJav(ctx context.Context, javID int64, input JavUpdateI
 			}
 			updates["cover_crop_position"] = position
 		}
+		if input.IsUncensored != nil {
+			updates["is_uncensored"] = *input.IsUncensored
+		} else if input.ClearMovieType {
+			updates["is_uncensored"] = nil
+		}
+		// Draft studio/series names are only ever created here, on save. A
+		// cancelled edit never reaches UpdateJav, so nothing is left behind.
+		if input.StudioID == nil && strings.TrimSpace(input.StudioName) != "" {
+			studio, err := ensureStudioTx(tx, input.StudioName)
+			if err != nil {
+				return err
+			}
+			updates["studio_id"] = studio.ID
+			javRec.StudioID = &studio.ID
+		}
 		if input.StudioID != nil {
 			studioID := *input.StudioID
 			if studioID <= 0 {
@@ -600,6 +624,13 @@ func (store *Store) UpdateJav(ctx context.Context, javID int64, input JavUpdateI
 				updates["studio_id"] = studio.ID
 				javRec.StudioID = &studio.ID
 			}
+		}
+		if input.SeriesID == nil && strings.TrimSpace(input.SeriesName) != "" {
+			series, err := ensureSeriesWithStudioTx(tx, input.SeriesName, false, javRec.StudioID)
+			if err != nil {
+				return err
+			}
+			updates["series_id"] = series.ID
 		}
 		if input.SeriesID != nil {
 			seriesID := *input.SeriesID
@@ -635,6 +666,42 @@ func (store *Store) UpdateJav(ctx context.Context, javID int64, input JavUpdateI
 		}
 		if input.ScrapedTagIDs != nil {
 			if err := replaceJavScrapedTagsTx(tx, javID, *input.ScrapedTagIDs); err != nil {
+				return err
+			}
+		}
+		// Draft names extend an explicit ID selection rather than replacing it.
+		// They run after the ID blocks above so both sources end up merged.
+		if len(input.IdolNames) > 0 {
+			created, err := ensureJavIdolsTx(tx, input.IdolNames)
+			if err != nil {
+				return err
+			}
+			ids := make([]int64, 0, len(created))
+			if input.IdolIDs != nil {
+				ids = append(ids, (*input.IdolIDs)...)
+			}
+			for _, idol := range created {
+				ids = append(ids, idol.ID)
+			}
+			if err := replaceJavIdolsForGenderTx(tx, javID, ids, models.ActorGenderFemale); err != nil {
+				return err
+			}
+		}
+		if len(input.UserTagNames) > 0 {
+			ids, err := resolveJavEditTagIDsTx(tx, input.UserTagIDs, input.UserTagNames, metadata.ProviderUser)
+			if err != nil {
+				return err
+			}
+			if err := replaceJavUserTagsTx(tx, []int64{javID}, ids); err != nil {
+				return err
+			}
+		}
+		if len(input.ScrapedTagNames) > 0 {
+			ids, err := resolveJavEditTagIDsTx(tx, input.ScrapedTagIDs, input.ScrapedTagNames, metadata.ProviderManualScrape)
+			if err != nil {
+				return err
+			}
+			if err := replaceJavScrapedTagsTx(tx, javID, ids); err != nil {
 				return err
 			}
 		}

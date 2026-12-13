@@ -435,7 +435,7 @@ export default function VideoScrapeSettingsModal({
     /^\d+$/.test(manualDuration) &&
     Number.isFinite(Number.parseInt(manualDuration, 10)) &&
     Number.parseInt(manualDuration, 10) >= 0
-  const manualCensorStateValid = ['true', 'false'].includes(manualInfo.is_uncensored)
+  const manualCensorStateValid = ['', 'true', 'false'].includes(manualInfo.is_uncensored)
   const manualRequiredFieldsValid =
     manualTitleValid && manualReleaseDateValid && manualDurationValid && manualCensorStateValid
   const manualTags = textToList(manualInfo.tags_text)
@@ -932,7 +932,7 @@ export default function VideoScrapeSettingsModal({
                 </div>
                 <div>
                   <label className="mb-1 block text-xs font-medium text-gray-500 dark:text-ui-faint">
-                    {zh('有码状态 *', 'Censor State *')}
+                    {zh('有码状态', 'Censor State')}
                   </label>
                   <select
                     value={manualInfo.is_uncensored}
@@ -941,7 +941,6 @@ export default function VideoScrapeSettingsModal({
                       setManualCensorError(false)
                     }}
                     disabled={saving}
-                    required
                     aria-invalid={manualCensorError}
                     className={`form-field w-full rounded border px-3 py-1.5 text-sm focus:outline-none focus:ring-1 disabled:bg-gray-50 ${
                       manualCensorError
@@ -949,9 +948,7 @@ export default function VideoScrapeSettingsModal({
                         : 'focus:border-blue-500 focus:ring-blue-500'
                     }`}
                   >
-                    <option value="" disabled>
-                      {zh('请选择', 'Select')}
-                    </option>
+                    <option value="">{zh('未知', 'Unknown')}</option>
                     <option value="false">{zh('有码', 'Censored')}</option>
                     <option value="true">{zh('无码', 'Uncensored')}</option>
                   </select>

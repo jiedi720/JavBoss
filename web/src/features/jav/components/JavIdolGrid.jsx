@@ -844,13 +844,13 @@ export function JavIdolEditModal({
             <div className="flex flex-wrap items-end gap-2 md:flex-nowrap">
               <TextField
                 className="min-w-0 flex-1"
-                label={zh('日文名', 'Japanese name')}
-                value={form.japanese_name}
-                onChange={(value) => setField('japanese_name', value)}
+                label={zh('日文原名', 'Original Japanese name')}
+                value={form.name}
+                onChange={(value) => setField('name', value)}
               />
               <TextField
                 className="min-w-0 flex-1"
-                label={zh('英文名', 'Roman name')}
+                label={zh('罗马名', 'Roman name')}
                 value={form.roman_name}
                 onChange={(value) => setField('roman_name', value)}
               />

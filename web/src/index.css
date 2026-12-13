@@ -1106,6 +1106,21 @@ body.has-page-scroll .sticky-pagination {
   }
 }
 
+/* Upstream #525: keep the portrait date/duration readable instead of hiding icons. */
+@container (max-width: 190px) {
+  .jav-card-portrait-timing {
+    letter-spacing: -0.05em;
+    font-size: 10px;
+  }
+}
+
+@container (max-width: 180px) {
+  .jav-card-portrait-timing > div svg {
+    width: 10px;
+    height: 10px;
+  }
+}
+
 /* Restored modal-trigger focus must not keep cover actions visible on mouse leave. */
 .card-hover-scope:has(:focus-visible:not(.card-modal-trigger)) .card-hover-focus-visible {
   opacity: 1;
