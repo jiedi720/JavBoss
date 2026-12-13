@@ -35,6 +35,8 @@ type oneStarCleanupStatus struct {
 	FinishedAt  int64  `json:"finished_at"`
 	RC          int    `json:"rc"`
 	Summary     string `json:"summary"`
+	Progress    int    `json:"progress"`
+	Stage       string `json:"stage"`
 }
 
 func oneStarCleanupDir() string {

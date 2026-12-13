@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Button, CircularProgress } from '@mui/material'
+import { Button, CircularProgress, LinearProgress } from '@mui/material'
 import AppModal from '@/shared/ui/AppModal'
 import { zh } from '@/utils/i18n'
 import { getErrorMessage } from '@/utils/errors'
@@ -9,7 +9,7 @@ import {
   fetchOneStarCleanupStatus,
 } from '@/features/jav/api'
 
-const POLL_MS = 5000
+const POLL_MS = 3000
 const SUMMARY_TAIL_LINES = 20
 
 function isAbortError(err) {
@@ -131,6 +131,8 @@ export default function OneStarCleanupModal({ open, onClose }) {
   const isRunning = state === 'queued' || state === 'running'
   const isTerminal = state === 'done' || state === 'failed'
   const rc = statusData?.rc
+  const cleanupProgress = Math.max(0, Math.min(100, Math.floor(Number(statusData?.progress) || 0)))
+  const cleanupStage = typeof statusData?.stage === 'string' ? statusData.stage.trim() : ''
   let statusLabel = ''
   if (state === 'queued') statusLabel = zh('已排队，等待后台开始…', 'Queued, waiting for the job to start…')
   else if (state === 'running') statusLabel = zh('运行中…', 'Running…')
@@ -181,10 +183,6 @@ export default function OneStarCleanupModal({ open, onClose }) {
           <li>{zh('SakuraMedia 屏蔽', 'Block entries in SakuraMedia')}</li>
         </ul>
 
-        <p className="mt-3 rounded border border-amber-300 bg-amber-50 px-3 py-2 font-semibold text-amber-800 dark:border-amber-700 dark:bg-amber-950 dark:text-amber-200">
-          {zh('不做 LTX 打标 / 归档', 'NO LTX tagging / archiving')}
-        </p>
-
         <p className="mt-3 text-zinc-500 dark:text-ui-faint">
           {zh(
             '删除不可撤销，后台最多等 1 分钟开始；若例行任务正占锁，会等它跑完（最长 15 分钟）。',
@@ -206,6 +204,16 @@ export default function OneStarCleanupModal({ open, onClose }) {
               {statusLabel}
             </span>
             {isRunning ? <CircularProgress size={14} /> : null}
+          </div>
+        ) : null}
+
+        {isRunning || isTerminal ? (
+          <div className="mt-3">
+            <LinearProgress variant="determinate" value={cleanupProgress} />
+            <div className="mt-1 flex justify-between gap-2 text-[11px] text-zinc-500 dark:text-ui-faint">
+              <span className="min-w-0 truncate">{cleanupStage || statusLabel}</span>
+              <span className="shrink-0 tabular-nums">{cleanupProgress}%</span>
+            </div>
           </div>
         ) : null}
 
