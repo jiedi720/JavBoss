@@ -11,7 +11,7 @@ import { getJavDisplayTitle } from '@/utils/jav'
 import { normalizeJavTitleMaxRows } from '@/features/jav/presentation'
 import { openJavDBWithAssist } from '@/utils/javdb'
 import { buildExternalLinks } from '@/features/jav/externalLinks'
-import { updateJavItem, bumpJavOrgasm } from '@/features/jav/api'
+import { bumpJavOrgasm } from '@/features/jav/api'
 import { useStore } from '@/store'
 import { getErrorMessage } from '@/utils/errors'
 import { isUserJavTag } from '@/constants/jav'
@@ -250,7 +250,8 @@ export default function useJavItemActions({
     setFavoriteRatingSaving(true)
     setFavoriteRatingError('')
     try {
-      const updated = await updateJavItem(javID, { favorite_rating: nextRating })
+      // 用 saveJavItem 保存：列表缓存要按当前筛选重新对齐，直接 PUT 会留下过期的卡
+      const updated = await useStore.getState().saveJavItem(javID, { favorite_rating: nextRating })
       detailView?.onItemUpdated?.(updated)
       const savedRating = Number(updated?.favorite_rating) || nextRating
       setFavoriteRating(savedRating)

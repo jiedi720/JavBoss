@@ -1844,6 +1844,16 @@ func replaceJavUserTagsTx(tx *gorm.DB, javIDs, tagIDs []int64) error {
 	return nil
 }
 
+// JavMatchesFilter checks one edited record against the list's visibility and filters.
+func (store *Store) JavMatchesFilter(ctx context.Context, id int64, idolIDs, tagIDs []int64, search, prefix string, filters JavSearchFilters) (bool, error) {
+	query := store.buildJavFilter(ctx, uniqueInt64s(idolIDs), uniqueInt64s(tagIDs), strings.TrimSpace(search), normalizeJavCodePrefix(prefix), nil, filters)
+	var ids []int64
+	if err := query.Where("jav.id = ?", id).Pluck("jav.id", &ids).Error; err != nil {
+		return false, fmt.Errorf("check jav filter: %w", err)
+	}
+	return len(ids) > 0, nil
+}
+
 func (store *Store) buildJavFilter(ctx context.Context, idolIDs []int64, tagIDs []int64, search, prefix string, directoryIDs []int64, filters JavSearchFilters) *gorm.DB {
 	q := store.conn.WithContext(ctx).Model(&models.Jav{})
 	visibleTagProviders := visibleJavTagProviders()
@@ -3862,11 +3872,14 @@ func (store *Store) FindIdolSoloCode(ctx context.Context, idolID int64) (string,
 	return strings.TrimSpace(codes[0]), nil
 }
 
-// ListIdolsMissingProfile returns idols that have no profile fields populated.
-func (store *Store) ListIdolsMissingProfile(ctx context.Context) ([]models.JavIdol, error) {
-	var idols []models.JavIdol
+// ListIdolsMissingProfile returns idols with incomplete profiles plus the
+// alias names the profile lookup may also try.
+func (store *Store) ListIdolsMissingProfile(ctx context.Context) ([]JavIdolSummary, error) {
+	var idols []JavIdolSummary
 	soloIdols := store.buildVisibleIdolCoverQuery(ctx, nil, models.ActorGenderFemale)
 	if err := store.conn.WithContext(ctx).
+		Model(&models.JavIdol{}).
+		Select("jav_idol.id, jav_idol.name, jav_idol.roman_name").
 		Joins("JOIN (?) solo_idols ON solo_idols.jav_idol_id = jav_idol.id", soloIdols).
 		Where(`
 (
@@ -3882,6 +3895,9 @@ func (store *Store) ListIdolsMissingProfile(ctx context.Context) ([]models.JavId
 		Order("id").
 		Find(&idols).Error; err != nil {
 		return nil, fmt.Errorf("list idols missing profile: %w", err)
+	}
+	if err := store.attachJavIdolAliases(ctx, idols); err != nil {
+		return nil, err
 	}
 	return idols, nil
 }

@@ -47,6 +47,25 @@ type javFilterQuery struct {
 	OrgasmMin         *int
 }
 
+func (q javFilterQuery) filters() dbpkg.JavSearchFilters {
+	return dbpkg.JavSearchFilters{
+		StudioID:          q.StudioID,
+		SeriesID:          q.SeriesID,
+		SoloOnly:          q.SoloOnly,
+		Watched:           q.Watched,
+		ActorCounts:       q.ActorCounts,
+		MovieType:         q.MovieType,
+		FavoriteGroupID:   q.FavoriteGroupID,
+		FavoriteRatingMin: q.FavoriteRatingMin,
+		FavoriteRatingMax: q.FavoriteRatingMax,
+		WorkAgeMin:        q.WorkAgeMin,
+		WorkAgeMax:        q.WorkAgeMax,
+		FavoriteOnly:      q.FavoriteOnly,
+		FavoriteActress:   q.FavoriteActress,
+		OrgasmMin:         q.OrgasmMin,
+	}
+}
+
 func parseJavFilterQuery(c *gin.Context) (javFilterQuery, bool) {
 	query := javFilterQuery{
 		IdolIDs:  parseInt64CSV(c.Query("idol_ids")),
@@ -955,6 +974,10 @@ func updateJavItem(c *gin.Context) {
 		respondLocalizedError(c, http.StatusBadRequest, "修改 JAV 信息请求无效", "Invalid JAV item update request")
 		return
 	}
+	filterQuery, ok := parseJavFilterQuery(c)
+	if !ok {
+		return
+	}
 
 	// An omitted movie type keeps the current value; explicit null resets it to
 	// the unknown (third) state. Invalid JSON is rejected instead of being
@@ -1025,6 +1048,18 @@ func updateJavItem(c *gin.Context) {
 		logging.Error("update jav item error: %v", err)
 		respondLocalizedError(c, http.StatusBadRequest, "保存 JAV 作品信息失败", "Failed to save JAV item information")
 		return
+	}
+	if c.Request.URL.RawQuery != "" {
+		matches, err := dbpkg.Default().JavMatchesFilter(c.Request.Context(), id, filterQuery.IdolIDs, filterQuery.TagIDs, filterQuery.Search, filterQuery.Prefix, filterQuery.filters())
+		if err == nil {
+			c.JSON(http.StatusOK, struct {
+				*models.Jav
+				MatchesFilter bool `json:"matches_filter"`
+			}{updated, matches})
+			return
+		}
+		// The edit already committed. Let the client recheck the full list.
+		logging.Error("check saved jav filter id=%d: %v", id, err)
 	}
 	c.JSON(http.StatusOK, updated)
 }

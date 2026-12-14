@@ -41,7 +41,6 @@ import {
   fetchJavIdolOptions,
   lookupAvdanyuActors,
   createJavIdol,
-  updateJavItem,
   translateJavTitle,
   deleteJavVideos,
 } from '@/features/jav/api'
@@ -903,7 +902,8 @@ function JavEditForm({
         release_date: releaseDate,
         duration_min: duration,
       }
-      const updated = await updateJavItem(item.id, payload)
+      // 保存走 store：改名/改标签后这张卡可能不再命中当前筛选，列表要重新对齐
+      const updated = await useStore.getState().saveJavItem(item.id, payload)
       void loadJavTags?.({ force: true })
       const resolveLinkedActors = (gender) => {
         const ids = gender === ACTOR_GENDER_MALE ? payload.actor_ids : idols.ids

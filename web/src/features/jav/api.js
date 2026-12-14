@@ -205,8 +205,6 @@ export const javIdolResolveInFlight = new Map()
 
 export const javSampleImagesResolveInFlight = new Map()
 
-export const javSampleImagesResolved = new Map()
-
 export async function updateVideoJavScrapeSettings(videoId, { mode = 'auto', code = '' } = {}) {
   const res = await apiFetch(`/videos/${videoId}/jav-scrape`, {
     method: 'PATCH',
@@ -270,9 +268,9 @@ export async function bumpJavOrgasm(id, delta) {
   return res.json()
 }
 
-export async function fetchJavs({
-  limit = 25,
-  offset = 0,
+// The JAV list filters, without pagination or sorting. Saving an item sends the
+// same filters so the backend can report whether it still belongs to the list.
+export function javFilterParams({
   search = '',
   idolIds = [],
   tagIds = [],
@@ -286,8 +284,6 @@ export async function fetchJavs({
   favoriteRatingEnabled = false,
   favoriteRatingMin = 0.5,
   favoriteRatingMax = 5,
-  sort = '',
-  seed = null,
   favoriteGroupId = null,
   favoriteOnly = false,
   favoriteActress = false,
@@ -295,11 +291,8 @@ export async function fetchJavs({
   workAgeMin = 18,
   workAgeMax = 60,
   orgasmMin = 0,
-  signal,
 } = {}) {
   const params = new URLSearchParams()
-  params.set('limit', String(limit))
-  params.set('offset', String(offset))
   if (search) params.set('search', search)
   if (idolIds.length) params.set('idol_ids', idolIds.join(','))
   if (tagIds.length) params.set('tag_ids', tagIds.join(','))
@@ -314,8 +307,6 @@ export async function fetchJavs({
     params.set('favorite_rating_min', String(favoriteRatingMin))
     params.set('favorite_rating_max', String(favoriteRatingMax))
   }
-  if (sort) params.set('sort', sort)
-  if (seed != null) params.set('seed', String(seed))
   if (favoriteGroupId) params.set('favorite_group_id', String(favoriteGroupId))
   if (favoriteOnly) params.set('favorite_only', '1')
   if (favoriteActress) params.set('favorite_actress', '1')
@@ -325,6 +316,22 @@ export async function fetchJavs({
   }
   // 高潮次数下限：0 = 不限，不发参数（后端语义是 count >= N）
   if (Number(orgasmMin) > 0) params.set('orgasm_min', String(Math.floor(Number(orgasmMin))))
+  return params
+}
+
+export async function fetchJavs({
+  limit = 25,
+  offset = 0,
+  sort = '',
+  seed = null,
+  signal,
+  ...filters
+} = {}) {
+  const params = javFilterParams(filters)
+  params.set('limit', String(limit))
+  params.set('offset', String(offset))
+  if (sort) params.set('sort', sort)
+  if (seed != null) params.set('seed', String(seed))
   const res = await apiFetch(`/jav?${params.toString()}`, { signal })
   if (!res.ok) {
     throw await apiError(res)
@@ -398,30 +405,11 @@ export async function fetchJavFilterOptions({
   return res.json()
 }
 
-export function javSampleImagesRequest(id) {
-  const javId = Number(id)
-  return {
-    javId,
-    requestKey: String(javId),
-  }
-}
-
-export function getResolvedJavSampleImages(id) {
-  const { javId, requestKey } = javSampleImagesRequest(id)
-  if (!Number.isFinite(javId) || javId <= 0) return null
-  return javSampleImagesResolved.get(requestKey) || null
-}
-
 export function resolveJavSampleImages(id, { refresh = false } = {}) {
-  const { javId, requestKey } = javSampleImagesRequest(id)
+  const javId = Number(id)
   if (!Number.isFinite(javId) || javId <= 0) return Promise.resolve([])
-  // 重新获取必须绕过已解析缓存，否则点了还是同一组剧照
-  if (!refresh) {
-    const resolved = javSampleImagesResolved.get(requestKey)
-    if (resolved) return Promise.resolve(resolved)
-  }
-
-  const existing = javSampleImagesResolveInFlight.get(requestKey)
+  // 不再缓存解析结果：剧照会随来源变化，缓存会让弹窗一直显示旧图
+  const existing = javSampleImagesResolveInFlight.get(javId)
   if (existing) return existing
 
   const url = `/jav/items/${encodeURIComponent(javId)}/sample-images`
@@ -433,13 +421,16 @@ export function resolveJavSampleImages(id, { refresh = false } = {}) {
       if (!res.ok) throw await apiError(res)
       const payload = await res.json()
       const images = Array.isArray(payload?.sample_images) ? payload.sample_images : []
-      javSampleImagesResolved.set(requestKey, images)
+      // 重新获取必须拿到真正的新剧照，占位符或空列表都算没找到
+      if (refresh && (!images.length || images[0]?.detail_url === ':not_found')) {
+        throw new Error(zh('未找到可用的剧照', 'No stills found'))
+      }
       return images
     })
     .finally(() => {
-      javSampleImagesResolveInFlight.delete(requestKey)
+      javSampleImagesResolveInFlight.delete(javId)
     })
-  javSampleImagesResolveInFlight.set(requestKey, request)
+  javSampleImagesResolveInFlight.set(javId, request)
   return request
 }
 
@@ -553,12 +544,15 @@ export async function deleteJavVideos(id) {
   return res.json()
 }
 
-export async function updateJavItem(id, payload) {
-  const res = await apiFetch(`/jav/items/${encodeURIComponent(id)}`, {
-    method: 'PUT',
-    headers: jsonHeaders,
-    body: JSON.stringify(payload || {}),
-  })
+export async function updateJavItem(id, payload, filters = '') {
+  const res = await apiFetch(
+    `/jav/items/${encodeURIComponent(id)}${filters ? `?${filters}` : ''}`,
+    {
+      method: 'PUT',
+      headers: jsonHeaders,
+      body: JSON.stringify(payload || {}),
+    }
+  )
   if (!res.ok) {
     throw await apiError(res)
   }

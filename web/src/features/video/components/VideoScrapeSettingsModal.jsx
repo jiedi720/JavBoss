@@ -147,8 +147,9 @@ function initialManualInfo(video) {
 
 function manualPayload(info) {
   const duration = String(info.duration_min || '').trim()
-  const isUncensored = String(info.is_uncensored || '')
-  const payload = {
+  // 空串表示清空：必须显式传 null，否则后端会保留上一次的无码标记
+  const state = String(info.is_uncensored ?? '')
+  return {
     code: String(info.code || '')
       .trim()
       .toUpperCase(),
@@ -160,10 +161,8 @@ function manualPayload(info) {
     tags: textToList(info.tags_text),
     actors: textToList(info.actors_text),
     cover_url: String(info.cover_url || '').trim(),
+    is_uncensored: state === '' ? null : state === 'true',
   }
-  if (isUncensored === 'true') payload.is_uncensored = true
-  if (isUncensored === 'false') payload.is_uncensored = false
-  return payload
 }
 
 function infoFromProvider(data, fallbackCode = '') {

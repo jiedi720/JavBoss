@@ -20,7 +20,6 @@ import { CircularProgress, IconButton, Menu, MenuItem, Popper, Rating } from '@m
 
 import { deleteVideoScreenshot, fetchVideoScreenshotsByIds } from '@/features/video/api'
 import {
-  getResolvedJavSampleImages,
   resolveJavSampleImages,
   translateJavDescription,
   applyJavField,
@@ -32,7 +31,10 @@ import { IdolCard, getIdolCardLayoutProps } from '@/features/jav/components/JavI
 import { SeriesCard } from '@/features/jav/components/JavSeriesView'
 import { StudioCard } from '@/features/jav/components/JavStudioView'
 import VideoGrid from '@/features/video/components/VideoGrid'
-import { ScreenshotPreviewModal } from '@/features/video/components/VideoScreenshotsModal'
+import {
+  ScreenshotEmptyHint,
+  ScreenshotPreviewModal,
+} from '@/features/video/components/VideoScreenshotsModal'
 import { isUserJavTag } from '@/constants/jav'
 import { getVideoDisplayName } from '@/utils/display'
 import { getIdolDisplayName } from '@/utils/javIdol'
@@ -262,7 +264,7 @@ function JavSampleImageGrid({ images, itemId }) {
   const previewItems = useMemo(
     () =>
       displayImages.map((image, index) => ({
-        name: zh(`样品图像 ${index + 1}`, `Sample image ${index + 1}`),
+        name: zh(`剧照 ${index + 1}`, `Still ${index + 1}`),
         url: image.detail_url,
       })),
     [displayImages]
@@ -276,12 +278,9 @@ function JavSampleImageGrid({ images, itemId }) {
             data-jb-cover=""
             key={`${image.detail_url}-${index}`}
             src={image.detail_url || image.thumbnail_url}
-            alt={zh(`样品图像 ${index + 1}`, `Sample image ${index + 1}`)}
+            alt={zh(`剧照 ${index + 1}`, `Still ${index + 1}`)}
             onClick={() => setPreviewItem(previewItems[index])}
-            aria-label={zh(
-              `放大查看第 ${index + 1} 张样品图像`,
-              `Enlarge sample image ${index + 1}`
-            )}
+            aria-label={zh(`放大查看第 ${index + 1} 张剧照`, `Enlarge still ${index + 1}`)}
             onKeyDown={(event) => {
               if (event.key === 'Enter' || event.key === ' ') {
                 event.preventDefault()
@@ -310,6 +309,7 @@ function JavSampleImageGrid({ images, itemId }) {
 /* eslint-enable jsx-a11y/no-noninteractive-element-to-interactive-role */
 
 function JavScreenshotGrid({ videos, onPlayAtTime, onCoverChanged, onStatus }) {
+  const playerHotkeys = useStore((state) => state.config?.player_hotkeys)
   const [items, setItems] = useState([])
   const [loading, setLoading] = useState(false)
   const [failedCount, setFailedCount] = useState(0)
@@ -409,18 +409,16 @@ function JavScreenshotGrid({ videos, onPlayAtTime, onCoverChanged, onStatus }) {
     }
   }
 
-  if (loading) {
+  if (loading || items.length === 0) {
     return (
-      <div className="flex min-h-28 items-center justify-center rounded-lg border border-dashed border-gray-200 text-xs text-gray-500 dark:border-ui-border dark:text-ui-faint">
-        {zh('正在加载视频截图…', 'Loading video screenshots...')}
-      </div>
-    )
-  }
-
-  if (items.length === 0) {
-    return (
-      <div className="flex min-h-28 items-center justify-center rounded-lg border border-dashed border-gray-200 px-4 text-center text-xs text-gray-500 dark:border-ui-border dark:text-ui-faint">
-        {failedCount > 0 ? getErrorMessage() : zh('暂无视频截图', 'No video screenshots')}
+      <div className="flex min-h-14 items-center justify-center rounded-lg border border-dashed border-gray-200 px-4 py-3 text-center text-xs leading-5 text-gray-500 dark:border-ui-border dark:text-ui-faint">
+        {loading ? (
+          zh('正在加载视频截图…', 'Loading video screenshots...')
+        ) : failedCount > 0 ? (
+          getErrorMessage()
+        ) : (
+          <ScreenshotEmptyHint playerHotkeys={playerHotkeys} />
+        )}
       </div>
     )
   }
@@ -855,9 +853,7 @@ export default function JavDetailModal({
   const emptyVideoSelection = useMemo(() => new Set(), [])
   const { coverAspectPercent } = useMemo(() => getIdolCardLayoutProps(), [])
   const [hoverPreview, setHoverPreview] = useState(null)
-  const [sampleImages, setSampleImages] = useState(() =>
-    normalizeSampleImages(getResolvedJavSampleImages(itemId) || itemSampleImages)
-  )
+  const [sampleImages, setSampleImages] = useState(() => normalizeSampleImages(itemSampleImages))
   const [sampleImagesLoading, setSampleImagesLoading] = useState(false)
   const [screenshotStatus, setScreenshotStatus] = useState({ loading: true, count: 0 })
   const [sampleImagesError, setSampleImagesError] = useState('')
@@ -879,21 +875,14 @@ export default function JavDetailModal({
       setSampleImagesLoading(false)
       return undefined
     }
-    if (initialImages.length > 0) {
-      setSampleImagesLoading(false)
-      return undefined
-    }
-    const resolvedImages = getResolvedJavSampleImages(itemId)
-    if (resolvedImages) {
-      setSampleImages(normalizeSampleImages(resolvedImages))
-      setSampleImagesLoading(false)
-      return undefined
-    }
-
-    setSampleImagesLoading(true)
+    // 列表自带的剧照先显示，同时向服务端复查一次：剧照来源会变，不能只信列表快照
+    setSampleImagesLoading(initialImages.length === 0)
     void resolveJavSampleImages(itemId)
       .then((images) => {
-        if (!cancelled) setSampleImages(normalizeSampleImages(images))
+        if (cancelled) return
+        const next = normalizeSampleImages(images)
+        // 服务端暂时没有结果时保留列表里的旧图，别把剧照区清空
+        if (next.length > 0 || initialImages.length === 0) setSampleImages(next)
       })
       .catch((error) => {
         if (!cancelled) setSampleImagesError(getErrorMessage(error))
@@ -922,6 +911,7 @@ export default function JavDetailModal({
           setSampleImagesError(zh('新剧照不可用，已保留原图', 'New stills unavailable; kept the originals'))
         } else {
           setSampleImages([])
+          setSampleImagesError(zh('未找到可用的剧照', 'No stills found'))
         }
       })
       .catch((error) => setSampleImagesError(getErrorMessage(error)))
@@ -1483,7 +1473,7 @@ export default function JavDetailModal({
                 </p>
               )}
             </section>
-            {sampleImagesLoading || sampleImagesError || sampleImages.length > 0 ? (
+            {itemId ? (
               <section
                 className="border-t border-gray-200 pt-5 dark:border-ui-border"
                 aria-labelledby={`${titleId}-sample-images`}
@@ -1520,11 +1510,15 @@ export default function JavDetailModal({
                   </div>
                 ) : sampleImages.length > 0 ? (
                   <JavSampleImageGrid images={sampleImages} itemId={itemId} />
-                ) : null}
+                ) : (
+                  <div className="text-xs text-gray-500 dark:text-ui-faint">
+                    {zh('暂无剧照', 'No stills')}
+                  </div>
+                )}
               </section>
             ) : null}
 
-            {screenshotStatus.loading || screenshotStatus.count > 0 ? (
+            {screenshotStatus.loading || screenshotStatus.count > 0 || videos.length > 0 ? (
               <section
                 className="border-t border-gray-200 pt-5 dark:border-ui-border"
                 aria-labelledby={`${titleId}-screenshots`}

@@ -25,18 +25,28 @@ import (
 const (
 	localePath       = "/zh-TW"
 	maxResponseBytes = 4 << 20
+	// cooldownDuration is how long the client stops asking JPHoo after a
+	// rate-limit answer, so a throttled host is not hammered by every lookup.
+	cooldownDuration = 3 * time.Hour
 )
 
 // DefaultBaseURL is the official JPHoo origin used without an override.
 const DefaultBaseURL = "https://www.jphoo.net"
 
+// ErrRateLimited covers both HTTP 429 and JPHoo's HTTP 200 throttle pages.
+var ErrRateLimited = errors.New("jphoo: rate limited")
+
+// ErrCooldown indicates that a request was skipped during an existing cooldown.
+var ErrCooldown = errors.New("jphoo: cooldown active")
+
 var workPath = regexp.MustCompile(`^/zh-TW/works/[0-9]+$`)
 
 type JPHooClient struct {
-	httpClient *http.Client
-	limiter    *ratelimit.Limiter
-	baseURLMu  sync.RWMutex
-	baseURL    string
+	httpClient    *http.Client
+	limiter       *ratelimit.Limiter
+	baseURLMu     sync.RWMutex
+	baseURL       string
+	cooldownUntil time.Time
 }
 
 // New creates a provider using the supplied non-nil HTTP client.
@@ -62,6 +72,29 @@ func (p *JPHooClient) SetBaseURL(raw string) {
 }
 
 func (p *JPHooClient) OriginURL() string { return p.BaseURL() }
+
+// InCooldown reports whether requests are paused after a rate-limit response.
+func (p *JPHooClient) InCooldown() bool {
+	return p.cooldownError() != nil
+}
+
+func (p *JPHooClient) cooldownError() error {
+	p.baseURLMu.RLock()
+	until := p.cooldownUntil
+	p.baseURLMu.RUnlock()
+	if time.Now().Before(until) {
+		return fmt.Errorf("%w until %s", ErrCooldown, until.Format(time.RFC3339))
+	}
+	return nil
+}
+
+func (p *JPHooClient) startCooldown() {
+	p.baseURLMu.Lock()
+	until := time.Now().Add(cooldownDuration)
+	p.cooldownUntil = until
+	p.baseURLMu.Unlock()
+	logging.Info("jphoo: rate limited, pausing requests until %s", until.Format(time.RFC3339))
+}
 
 func (p *JPHooClient) LookupJavByCode(ctx context.Context, code string) (*metadata.JavInfo, error) {
 	info, _, err := p.lookup(ctx, code, true)
@@ -137,6 +170,9 @@ func (p *JPHooClient) lookup(ctx context.Context, code string, includeActors boo
 }
 
 func (p *JPHooClient) fetch(ctx context.Context, target string) (*goquery.Document, error) {
+	if err := p.cooldownError(); err != nil {
+		return nil, err
+	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, target, nil)
 	if err != nil {
 		return nil, fmt.Errorf("jphoo: build request: %w", err)
@@ -153,6 +189,10 @@ func (p *JPHooClient) fetch(ctx context.Context, target string) (*goquery.Docume
 	if err := p.limiter.Wait(ctx); err != nil {
 		return nil, err
 	}
+	// Another request may have triggered a cooldown while we waited.
+	if err := p.cooldownError(); err != nil {
+		return nil, err
+	}
 	logging.Info("jphoo request: %s", target)
 	resp, err := p.httpClient.Do(req)
 	if err != nil {
@@ -160,6 +200,10 @@ func (p *JPHooClient) fetch(ctx context.Context, target string) (*goquery.Docume
 	}
 	defer resp.Body.Close()
 	logging.Info("jphoo response status: %d", resp.StatusCode)
+	if resp.StatusCode == http.StatusTooManyRequests {
+		p.startCooldown()
+		return nil, fmt.Errorf("%w: http %d", ErrRateLimited, resp.StatusCode)
+	}
 	if resp.Header.Get("cf-mitigated") == "challenge" {
 		return nil, fmt.Errorf("jphoo: http %d: cloudflare browser verification required", resp.StatusCode)
 	}
@@ -179,6 +223,13 @@ func (p *JPHooClient) fetch(ctx context.Context, target string) (*goquery.Docume
 	doc, err := goquery.NewDocumentFromReader(bytes.NewReader(body))
 	if err != nil {
 		return nil, fmt.Errorf("jphoo: parse html: %w", err)
+	}
+	// Normal pages also embed throttle messages in their translation scripts.
+	title, _, _ := strings.Cut(doc.Find("title").First().Text(), " — ")
+	if strings.Contains(doc.Find("main p").Text(), "訪問過於頻繁") ||
+		title == "作品暫時無法訪問" || title == "Title temporarily inaccessible" {
+		p.startCooldown()
+		return nil, ErrRateLimited
 	}
 	return doc, nil
 }

@@ -6,6 +6,7 @@ import (
 	"math/rand"
 	"strings"
 	"time"
+	"unicode"
 
 	"javboss/internal/common/logging"
 	"javboss/internal/db"
@@ -35,10 +36,10 @@ func EnrichIdolProfiles(ctx context.Context) error {
 		if err := ctx.Err(); err != nil {
 			return err
 		}
-		lookupName := strings.TrimSpace(idol.Name)
-		if lookupName == "" {
-			lookupName = strings.TrimSpace(idol.RomanName)
-		}
+		aliasNames := make([]string, 0, len(idol.Aliases)+1)
+		aliasNames = append(aliasNames, idol.Aliases...)
+		aliasNames = append(aliasNames, idol.RomanName)
+		names := idolLookupNames(idol.Name, aliasNames)
 		var (
 			javDatabaseInfo *scrape.ActressInfo
 			avWikiInfo      *scrape.ActressInfo
@@ -57,28 +58,31 @@ func EnrichIdolProfiles(ctx context.Context) error {
 			}
 		}
 
-		var avWikiLookup, javModelLookup idolActressLookup
-		if lookupName != "" {
-			avWikiLookup = func() (*scrape.ActressInfo, error) {
-				return scrape.LookupActressByJapaneseName(ctx, lookupName, scrape.ProviderAVWiki)
-			}
-			javModelLookup = func() (*scrape.ActressInfo, error) {
-				return scrape.LookupActressByJapaneseName(ctx, lookupName, scrape.ProviderJavModel)
+		// Both name providers accept several spellings; try them in the order
+		// idolLookupNames chose and stop at the first hit.
+		lookupByName := func(provider scrape.Provider) idolActressLookup {
+			return func() (*scrape.ActressInfo, error) {
+				for _, name := range names {
+					info, err := scrape.LookupActressByJapaneseName(ctx, name, provider)
+					if !errors.Is(err, scrape.ErrNotFound) {
+						return info, err
+					}
+				}
+				return nil, scrape.ErrNotFound
 			}
 		}
-
-		lookupResults := lookupActressProfilesConcurrently(avWikiLookup, javDatabaseLookup, javModelLookup)
+		lookupResults := lookupActressProfilesConcurrently(lookupByName(scrape.ProviderAVWiki), javDatabaseLookup, lookupByName(scrape.ProviderJavModel))
 		avWikiInfo = lookupResults[0].info
 		javDatabaseInfo = lookupResults[1].info
 		javModelInfo = lookupResults[2].info
 		if lookupErr := lookupResults[0].err; lookupErr != nil && !errors.Is(lookupErr, scrape.ErrNotFound) {
-			logging.Error("lookup actress (avwiki) failed idol=%d name=%s err=%v", idol.ID, lookupName, lookupErr)
+			logging.Error("lookup actress (avwiki) failed idol=%d name=%v err=%v", idol.ID, names, lookupErr)
 		}
 		if lookupErr := lookupResults[1].err; lookupErr != nil && !errors.Is(lookupErr, scrape.ErrNotFound) {
 			logging.Error("lookup actress (javdatabase) failed idol=%s code=%s err=%v", idol.Name, code, lookupErr)
 		}
 		if lookupErr := lookupResults[2].err; lookupErr != nil && !errors.Is(lookupErr, scrape.ErrNotFound) {
-			logging.Error("lookup actress (javmodel) failed idol=%d name=%s err=%v", idol.ID, lookupName, lookupErr)
+			logging.Error("lookup actress (javmodel) failed idol=%d name=%v err=%v", idol.ID, names, lookupErr)
 		}
 
 		info := mergeActressInfosByPriority(avWikiInfo, javDatabaseInfo, javModelInfo)
@@ -98,4 +102,31 @@ func EnrichIdolProfiles(ctx context.Context) error {
 		}
 	}
 	return nil
+}
+
+// idolLookupNames lists the names to try against the actress providers, keeping
+// names written in Japanese script first: a romanized stage name rarely matches,
+// while an alias or the stored name in kana/kanji usually does. Names are
+// trimmed, de-duplicated and empty values dropped; romanized spellings stay as
+// a fallback.
+func idolLookupNames(name string, aliases []string) []string {
+	var preferred, other []string
+	seen := make(map[string]struct{}, len(aliases)+1)
+	for _, n := range append([]string{name}, aliases...) {
+		n = strings.TrimSpace(n)
+		if n == "" {
+			continue
+		}
+		key := strings.ToLower(n)
+		if _, dup := seen[key]; dup {
+			continue
+		}
+		seen[key] = struct{}{}
+		if strings.IndexFunc(n, func(r rune) bool { return unicode.In(r, unicode.Hiragana, unicode.Katakana, unicode.Han) }) >= 0 {
+			preferred = append(preferred, n)
+		} else {
+			other = append(other, n)
+		}
+	}
+	return append(preferred, other...)
 }
