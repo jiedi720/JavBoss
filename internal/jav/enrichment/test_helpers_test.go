@@ -13,6 +13,11 @@ import (
 	"gorm.io/gorm"
 )
 
+const (
+	// testReleaseUnix is 2024-01-01 UTC; studio jobs only list dated works.
+	testReleaseUnix = 1704067200
+)
+
 type metadataLookupCache struct {
 	mu        sync.Mutex
 	beforeGet func(string)

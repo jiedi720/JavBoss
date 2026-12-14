@@ -1503,6 +1503,8 @@ func visibleScrapedJavTagProviders() []int {
 		int(metadata.ProviderJav321),
 		int(metadata.ProviderFreeJavBT),
 		int(metadata.ProviderCaribbeancom),
+		int(metadata.ProviderAirAV),
+		int(metadata.ProviderR18Dev),
 		int(metadata.ProviderManualScrape),
 	}
 }
@@ -2145,14 +2147,16 @@ func javFilterOptions(values []int64) (int64, int64, bool, int64) {
 
 // JavStudioSummary represents studio info with aggregated work count and a sample code for cover lookup.
 type JavStudioSummary struct {
-	ID            int64                        `json:"id"`
-	Name          string                       `json:"name"`
-	Aliases       []string                     `json:"aliases,omitempty" gorm:"-"`
-	WorkCount     int64                        `json:"work_count"`
-	SampleCode    string                       `json:"sample_code"`
-	FavoriteCount int64                        `json:"favorite_count"`
-	CodePrefixes  []JavStudioCodePrefixSummary `json:"code_prefixes" gorm:"-"`
-	Series        []JavSeriesSummary           `json:"series" gorm:"-"`
+	ID              int64                        `json:"id"`
+	Name            string                       `json:"name"`
+	Aliases         []string                     `json:"aliases,omitempty" gorm:"-"`
+	WorkCount       int64                        `json:"work_count"`
+	CensoredCount   int64                        `json:"censored_count"`
+	UncensoredCount int64                        `json:"uncensored_count"`
+	SampleCode      string                       `json:"sample_code"`
+	FavoriteCount   int64                        `json:"favorite_count"`
+	CodePrefixes    []JavStudioCodePrefixSummary `json:"code_prefixes" gorm:"-"`
+	Series          []JavSeriesSummary           `json:"series" gorm:"-"`
 }
 
 // JavSeriesSummary represents series info with aggregated work count and a sample code for cover lookup.
@@ -2230,15 +2234,22 @@ func applyJavSeriesSearch(q *gorm.DB, search string) *gorm.DB {
 	return q.Where("js.name LIKE ? OR js.zh_name LIKE ?", like, like)
 }
 
+// studioSummaryCountColumns counts visible works, splitting them by censored
+// state so the studio list can be filtered and labelled by movie type.
+const studioSummaryCountColumns = `COUNT(DISTINCT j.id) AS work_count,
+ COUNT(DISTINCT CASE WHEN j.is_uncensored = 0 THEN j.id END) AS censored_count,
+ COUNT(DISTINCT CASE WHEN j.is_uncensored = 1 THEN j.id END) AS uncensored_count`
+
 // ListJavStudios returns studios ordered by visible work count descending.
-func (store *Store) ListJavStudios(ctx context.Context, search string, limit, offset int, directoryIDs []int64, favoriteGroupIDs ...int64) ([]JavStudioSummary, int64, error) {
-	return store.ListJavStudiosSorted(ctx, search, "", limit, offset, directoryIDs, favoriteGroupIDs...)
+func (store *Store) ListJavStudios(ctx context.Context, search, movieType string, limit, offset int, directoryIDs []int64, favoriteGroupIDs ...int64) ([]JavStudioSummary, int64, error) {
+	return store.ListJavStudiosSorted(ctx, search, movieType, "", limit, offset, directoryIDs, favoriteGroupIDs...)
 }
 
 // ListJavStudiosSorted lists studios ordered by sort: "name", "name_desc",
 // "work", "work_asc", "series" or "series_asc". Empty or unknown values keep
-// the historical work-count ordering.
-func (store *Store) ListJavStudiosSorted(ctx context.Context, search, sort string, limit, offset int, directoryIDs []int64, favoriteGroupIDs ...int64) ([]JavStudioSummary, int64, error) {
+// the historical work-count ordering. movieType ("censored" or "uncensored")
+// keeps only studios with at least one visible work of that type.
+func (store *Store) ListJavStudiosSorted(ctx context.Context, search, movieType, sort string, limit, offset int, directoryIDs []int64, favoriteGroupIDs ...int64) ([]JavStudioSummary, int64, error) {
 	if limit <= 0 {
 		limit = 100
 	}
@@ -2248,23 +2259,6 @@ func (store *Store) ListJavStudiosSorted(ctx context.Context, search, sort strin
 	favoriteGroupID := int64(0)
 	if len(favoriteGroupIDs) > 0 && favoriteGroupIDs[0] > 0 {
 		favoriteGroupID = favoriteGroupIDs[0]
-	}
-
-	countBase := store.conn.WithContext(ctx).
-		Table("jav_studio js").
-		Joins("JOIN jav j ON j.studio_id = js.id").
-		Joins("JOIN video_location vl ON vl.jav_id = j.id").
-		Joins("JOIN directory d ON d.id = vl.directory_id").
-		Where(activeDirectoryWhereSQL("d"))
-	countBase = applyDirectoryFilter(countBase, "vl", directoryIDs)
-	countBase = applyJavStudioSearch(countBase, search)
-	if favoriteGroupID > 0 {
-		countBase = countBase.Joins("JOIN jav_favorite_map jfm_filter ON jfm_filter.entity_id = js.id AND jfm_filter.entity_type = ? AND jfm_filter.jav_favorite_group_id = ?", JavFavoriteEntityStudio, favoriteGroupID)
-	}
-
-	var total int64
-	if err := countBase.Distinct("js.id").Count(&total).Error; err != nil {
-		return nil, 0, fmt.Errorf("count jav studios: %w", err)
 	}
 
 	var items []JavStudioSummary
@@ -2279,13 +2273,24 @@ func (store *Store) ListJavStudiosSorted(ctx context.Context, search, sort strin
 	if favoriteGroupID > 0 {
 		base = base.Joins("JOIN jav_favorite_map jfm_filter ON jfm_filter.entity_id = js.id AND jfm_filter.entity_type = ? AND jfm_filter.jav_favorite_group_id = ?", JavFavoriteEntityStudio, favoriteGroupID)
 	}
+	// Filter studios by membership while keeping the full visible work counts.
+	if movieType != "" {
+		base = base.Having("MAX(CASE WHEN j.is_uncensored = ? THEN 1 ELSE 0 END) = 1", movieType == "uncensored")
+	}
+	// The total counts the matching studios, not their works, so it has to run
+	// over the same grouping the page query uses.
+	var total int64
+	ids := base.Session(&gorm.Session{}).Group("js.id").Select("js.id")
+	if err := store.conn.WithContext(ctx).Table("(?) AS matching_studios", ids).Count(&total).Error; err != nil {
+		return nil, 0, fmt.Errorf("count jav studios: %w", err)
+	}
 	order := buildJavStudioOrder(sort)
 	if favoriteGroupID > 0 {
 		order = "jfm_filter.sort_order ASC, js.name ASC, js.id ASC"
 	}
 	if err := base.
 		Joins("LEFT JOIN (?) favorite_counts ON favorite_counts.entity_id = js.id", store.buildFavoriteCountQuery(ctx, JavFavoriteEntityStudio)).
-		Select("js.id, js.name, COUNT(DISTINCT j.id) AS work_count, COUNT(DISTINCT NULLIF(j.series_id, 0)) AS series_count, COUNT(DISTINCT NULLIF(" + javCodePrefixSQL("j.code") + ", '')) AS code_count, MIN(j.code) AS sample_code, COALESCE(favorite_counts.favorite_count, 0) AS favorite_count").
+		Select("js.id, js.name, " + studioSummaryCountColumns + ", COUNT(DISTINCT NULLIF(j.series_id, 0)) AS series_count, COUNT(DISTINCT NULLIF(" + javCodePrefixSQL("j.code") + ", '')) AS code_count, MIN(j.code) AS sample_code, COALESCE(favorite_counts.favorite_count, 0) AS favorite_count").
 		Group("js.id, js.name, favorite_counts.favorite_count").
 		Order(order).
 		Limit(limit).
@@ -2323,7 +2328,7 @@ func (store *Store) GetJavStudioSummary(ctx context.Context, studioID int64, dir
 	query = applyDirectoryFilter(query, "vl", directoryIDs)
 	tx := query.
 		Joins("LEFT JOIN (?) favorite_counts ON favorite_counts.entity_id = js.id", store.buildFavoriteCountQuery(ctx, JavFavoriteEntityStudio)).
-		Select("js.id, js.name, COUNT(DISTINCT j.id) AS work_count, MIN(j.code) AS sample_code, COALESCE(favorite_counts.favorite_count, 0) AS favorite_count").
+		Select("js.id, js.name, " + studioSummaryCountColumns + ", MIN(j.code) AS sample_code, COALESCE(favorite_counts.favorite_count, 0) AS favorite_count").
 		Group("js.id, js.name, favorite_counts.favorite_count").
 		Limit(1).
 		Scan(&item)
@@ -4280,24 +4285,16 @@ func (store *Store) ListJavCodesForDirectory(ctx context.Context, directoryID in
 	return codes, nil
 }
 
-// ListJavsNeedingStudioNames returns coded JAVs whose studio is missing or non-English.
+// ListJavsNeedingStudioNames returns coded JAVs with no linked studio.
+// Only a missing link is enriched: an existing studio is never renamed, and no
+// alias or merge is created behind the user's back.
 func (store *Store) ListJavsNeedingStudioNames(ctx context.Context) ([]JavEnrichmentItem, error) {
-	var studios []models.JavStudio
-	if err := store.conn.WithContext(ctx).Select("id", "name").Find(&studios).Error; err != nil {
-		return nil, fmt.Errorf("list studios for name reconciliation: %w", err)
-	}
-	var localIDs []int64
-	for _, studio := range studios {
-		if !isEnglishStudioName(studio.Name) {
-			localIDs = append(localIDs, studio.ID)
-		}
-	}
 	var items []JavEnrichmentItem
 	if err := store.conn.WithContext(ctx).
 		Model(&models.Jav{}).
 		Select("id, code, studio_id, is_uncensored").
 		Where("TRIM(COALESCE(code, '')) <> ''").
-		Where("studio_id IS NULL OR studio_id IN ?", localIDs).
+		Where("studio_id IS NULL").
 		Order("created_at ASC, id ASC").
 		Find(&items).Error; err != nil {
 		return nil, fmt.Errorf("list javs needing studio names: %w", err)
@@ -4721,10 +4718,12 @@ func saveJavInfoTx(tx *gorm.DB, info *metadata.JavInfo, now ...time.Time) (*mode
 	// so amateur/mgstage works do not fragment into two rows.
 	info.Code = metadata.DisplayCode(info.Code)
 	javRec.Code = info.Code
-	if javRec.Title != info.Title {
+	// A source that returns no title (a bare search hit, a cached partial, a
+	// blocked page) must not erase the title the record already has.
+	if title := strings.TrimSpace(info.Title); title != "" && title != javRec.Title {
+		javRec.Title = title
 		javRec.ZhTitle = ""
 	}
-	javRec.Title = info.Title
 	// Keep an existing synopsis when a source has none.
 	if desc := strings.TrimSpace(info.Description); desc != "" {
 		javRec.Description = desc

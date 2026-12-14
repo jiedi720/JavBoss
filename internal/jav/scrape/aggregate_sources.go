@@ -34,6 +34,7 @@ const (
 	SourceJavmenu     = "javmenu"
 	SourceFc2         = "fc2"
 	SourceFc2Hub      = "fc2_hub"
+	SourceR18Dev      = "r18dev"
 )
 
 // Code categories map to one priority list each.
@@ -47,7 +48,7 @@ const (
 // DefaultPriority is the reference order shown in the settings UI. Sources
 // without a backing provider are queried as no-ops until implemented.
 var DefaultPriority = map[string][]string{
-	CodeCensored:   {SourceJavdatabase, SourceJPHoo, SourceJavmenu, SourceDmm, SourceFaleno, SourceMgstage, SourceJavlibrary, SourceAvbase, SourceHboxJP, SourceJavDB, SourceJavBus, SourceJav321, SourceAvmoo, SourceMmtv, SourceAirav, SourceFreejavbt, SourceMissAV},
+	CodeCensored:   {SourceJavdatabase, SourceJPHoo, SourceJavmenu, SourceDmm, SourceFaleno, SourceMgstage, SourceJavlibrary, SourceAvbase, SourceHboxJP, SourceJavDB, SourceJavBus, SourceJav321, SourceAvmoo, SourceMmtv, SourceAirav, SourceFreejavbt, SourceR18Dev, SourceMissAV},
 	CodeUncensored: {SourceCarib, SourceJavdatabase, SourceJPHoo, SourceJavmenu, Source1Pondo, Source10Musume, SourceAvbase, SourceJavBus, SourceJavDB, SourceAvsox, SourceMmtv, SourceAirav, SourceFreejavbt, SourceMissAV},
 	CodeAmateur:    {SourceAVWiki, SourceJavdatabase, SourceJPHoo, SourceJavmenu, SourceMgstage, SourceCarib, Source1Pondo, Source10Musume, SourceJavlibrary, SourceAvsox, SourceAvmoo, SourceJavBus, SourceJavDB, SourceJav321, SourceMmtv, SourceAirav, SourceFreejavbt, SourceMissAV},
 	CodeFC2:        {SourceFc2, SourceFc2Hub, SourceJPHoo, SourceJavDB, SourceAvsox, SourceMmtv, SourceAirav, SourceFreejavbt, SourceMissAV},
@@ -58,7 +59,7 @@ var AllSourceIDs = []string{
 	SourceDmm, SourceFaleno, SourceMgstage, SourceJavlibrary, SourceAvbase, SourceHboxJP,
 	SourceJavDB, SourceJavBus, SourceJav321, SourceAvmoo, SourceMmtv,
 	SourceAirav, SourceFreejavbt, SourceMissAV, SourceCarib, Source1Pondo,
-	Source10Musume, SourceAvsox, SourceAVWiki, SourceJavdatabase, SourceJPHoo, SourceJavmenu, SourceFc2, SourceFc2Hub,
+	Source10Musume, SourceAvsox, SourceAVWiki, SourceJavdatabase, SourceJPHoo, SourceJavmenu, SourceFc2, SourceFc2Hub, SourceR18Dev,
 }
 
 // ConfigKeyForCode returns the config key that stores one category's priority.
@@ -170,6 +171,8 @@ var sourceToProvider = map[string]Provider{
 	SourceJavdatabase: ProviderJavDatabase,
 	SourceJPHoo:       ProviderJPHoo,
 	SourceJavmenu:     ProviderJavMenu,
+	SourceAirav:       ProviderAirAV,
+	SourceR18Dev:      ProviderR18Dev,
 	"machoav":         ProviderMachoAV,
 }
 

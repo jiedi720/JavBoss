@@ -214,7 +214,13 @@ func (c *MetadataClient) CheckAvailability(ctx context.Context, provider Provide
 	case MovieLookup:
 		var info *JavInfo
 		info, lookupErr = lookup.LookupJavByCode(ctx, sample)
-		valid = info != nil && strings.EqualFold(strings.TrimSpace(info.Code), sample) && strings.TrimSpace(info.Title) != "" && !strings.EqualFold(strings.TrimSpace(info.Title), sample)
+		if info != nil && strings.EqualFold(strings.TrimSpace(info.Code), sample) {
+			validTitle := func(title string) bool {
+				title = strings.TrimSpace(title)
+				return title != "" && !strings.EqualFold(title, sample)
+			}
+			valid = validTitle(info.Title) || validTitle(info.ZhTitle)
+		}
 	case SearchProbe:
 		valid, lookupErr = lookup.ProbeSearch(ctx, sample)
 	case ActressNameLookup:
@@ -295,6 +301,8 @@ func availabilitySample(provider Provider) string {
 		return "FNS-259"
 	case ProviderMachoAV:
 		return "BF-557"
+	case ProviderR18Dev:
+		return "IPX-398"
 	default:
 		return "SSIS-001"
 	}
@@ -342,6 +350,10 @@ func availabilitySampleURL(provider Provider, sample string) string {
 		return "https://javmenu.com/" + pathPart
 	case ProviderFreeJavBT:
 		return "https://freejavbt.com/zh/" + pathPart
+	case ProviderR18Dev:
+		return "https://r18.dev/videos/vod/movies/detail/-/dvd_id=" + pathPart + "/"
+	case ProviderAirAV:
+		return "https://airav.io/search_result?kw=" + queryPart
 	case ProviderThePornDB:
 		return "https://theporndb.net/jav/" + strings.ToLower(sample)
 	case ProviderJavModel:

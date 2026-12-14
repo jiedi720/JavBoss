@@ -11,6 +11,12 @@ import {
 } from '@/constants/jav'
 import { normalizeVideoSort } from '@/constants/video'
 
+// The studio tab reuses movie_type but only distinguishes censored/uncensored.
+function movieTypeForTab(tab, value) {
+  if (tab === 'studio') return ['censored', 'uncensored'].includes(value) ? value : ''
+  return tab === 'list' ? normalizeJavMovieType(value) : ''
+}
+
 const RANDOM_SEED_MAX = 2147483646
 
 const clampSeed = (seed) => {
@@ -176,7 +182,7 @@ export const parseUrlState = (searchString = window.location.search, options = {
         : { workAgeEnabled: false, workAgeMin: 18, workAgeMax: 60 }
     })(),
     actorCounts: normalizeJavActorCounts((sp.get('actor_counts') || '').split(',')),
-    movieType: normalizeJavMovieType(sp.get('movie_type')),
+    movieType: movieTypeForTab(javTab, sp.get('movie_type')),
     favoriteRatingEnabled,
     favoriteRatingMin: favoriteRatingEnabled ? favoriteRatingMin : 0.5,
     favoriteRatingMax: favoriteRatingEnabled ? favoriteRatingMax : 5,
@@ -232,9 +238,8 @@ export const buildUrlFromState = (state, basePath = window.location.pathname) =>
     if (state.jav.tab === 'list' && state.jav.prefix) {
       sp.set('prefix', state.jav.prefix)
     }
-    if (state.jav.tab === 'list' && state.jav.movieType) {
-      sp.set('movie_type', normalizeJavMovieType(state.jav.movieType))
-    }
+    const movieType = movieTypeForTab(state.jav.tab, state.jav.movieType)
+    if (movieType) sp.set('movie_type', movieType)
     if (state.jav.tab === 'list' && state.jav.actorCounts?.length) {
       sp.set('actor_counts', normalizeJavActorCounts(state.jav.actorCounts).join(','))
     } else if (state.jav.tab === 'list' && state.jav.soloOnly) {
@@ -401,7 +406,10 @@ export const normalizeUrlStateFromStore = (store, tagsByName) => {
       workAgeMin: store.javWorkAgeMin || 18,
       workAgeMax: store.javWorkAgeMax || 60,
       actorCounts: normalizeJavActorCounts(store.javActorCounts),
-      movieType: normalizeJavMovieType(store.javMovieType),
+      movieType:
+        store.javTab === 'studio'
+          ? normalizeJavMovieType(store.studioMovieType)
+          : normalizeJavMovieType(store.javMovieType),
       favoriteRatingEnabled: Boolean(store.javFavoriteRatingEnabled),
       favoriteRatingMin: store.javFavoriteRatingMin ?? 0.5,
       favoriteRatingMax: store.javFavoriteRatingMax ?? 5,

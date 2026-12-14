@@ -191,6 +191,13 @@ export async function saveJavSettings(draft, onWaterfallChange, tab) {
         seriesPage: Math.min(seriesPage, Math.max(1, Math.ceil((seriesTotal || 0) / seriesSize))),
       },
     },
+    general: {
+      config: {
+        jav_tag_show_simplified: Boolean(javTagShowSimplifiedInput),
+        jav_idol_prefer_chinese_name: Boolean(javIdolPreferChineseNameInput),
+      },
+      state: {},
+    },
     tag: {
       config: { jav_tag_show_simplified: Boolean(javTagShowSimplifiedInput) },
       state: {},

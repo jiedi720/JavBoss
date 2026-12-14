@@ -5,8 +5,8 @@ import (
 	"net/http"
 	"strings"
 
-	dbpkg "javboss/internal/db"
 	"javboss/internal/common/logging"
+	dbpkg "javboss/internal/db"
 
 	"github.com/gin-gonic/gin"
 )

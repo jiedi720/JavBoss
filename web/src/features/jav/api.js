@@ -1,4 +1,5 @@
 import { apiFetch, jsonHeaders, apiError } from '@/api/client'
+import { fetchLibraryMutation } from '@/query/libraryInvalidation'
 import { zh } from '@/utils/i18n'
 import { ACTOR_GENDER_FEMALE, isMaleActor } from '@/utils/actorTabs'
 
@@ -1037,6 +1038,7 @@ export async function fetchJavStudios({
   search = '',
   favoriteGroupId = null,
   sort = '',
+  movieType = '',
   signal,
 } = {}) {
   const params = new URLSearchParams()
@@ -1044,6 +1046,7 @@ export async function fetchJavStudios({
   params.set('offset', String(offset))
   if (search) params.set('search', search)
   if (favoriteGroupId) params.set('favorite_group_id', String(favoriteGroupId))
+  if (movieType) params.set('movie_type', movieType)
   if (sort) params.set('sort', sort)
   const res = await apiFetch(`/jav/studios?${params.toString()}`, { signal })
   if (!res.ok) {
@@ -1316,4 +1319,14 @@ export async function fetchJavIdolSidebar({ search = '', favoriteGroupId, signal
   const res = await apiFetch(`/jav/idols/sidebar${query}`, { signal })
   if (!res.ok) throw await apiError(res)
   return res.json()
+}
+
+// Clears every studio row and alias; the backend rebuilds them from the library.
+export async function rebuildJavStudios() {
+  const res = await fetchLibraryMutation('/jav/studios/rebuild', {
+    method: 'POST',
+    headers: jsonHeaders,
+    body: JSON.stringify({ confirm: true }),
+  })
+  if (!res.ok) throw await apiError(res)
 }

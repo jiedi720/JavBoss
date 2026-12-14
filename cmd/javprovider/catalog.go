@@ -26,12 +26,13 @@ type command struct {
 }
 
 func newCommand() command {
-	providers := make([]providerOption, 0, 11)
+	providers := make([]providerOption, 0, 16)
 	for _, provider := range []scrape.Provider{
 		scrape.ProviderJavBus, scrape.ProviderJavDatabase, scrape.ProviderJavDB, scrape.ProviderJavDBAPI,
 		scrape.ProviderAvmoo, scrape.ProviderAvsox, scrape.ProviderJavMenu, scrape.ProviderJavModel,
 		scrape.ProviderThePornDB, scrape.ProviderMinnanoAV, scrape.ProviderAVWiki, scrape.ProviderDMM, scrape.ProviderJav321,
 		scrape.ProviderMgstage, scrape.ProviderFreeJavBT,
+		scrape.ProviderAirAV, scrape.ProviderR18Dev,
 	} {
 		providers = append(providers, providerOption{name: provider.String(), provider: provider})
 	}
@@ -93,6 +94,9 @@ func (cmd command) supportedProviders(method methodOption) []providerOption {
 }
 
 func (cmd command) findProvider(name string) (providerOption, error) {
+	if strings.EqualFold(strings.TrimSpace(name), "r18.dev") {
+		name = scrape.ProviderR18Dev.String()
+	}
 	for _, provider := range cmd.providers {
 		if strings.EqualFold(provider.name, strings.TrimSpace(name)) {
 			return provider, nil

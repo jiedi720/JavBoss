@@ -19,6 +19,10 @@ func StartCensoredIdolEnrichment(ctx context.Context, interval time.Duration) {
 // EnrichCensoredIdols fills missing idols from JPHoo (original names) and
 // falls back to JavDatabase. Unknown censor states are treated as censored.
 func EnrichCensoredIdols(ctx context.Context) error {
+	return enrichCensoredIdols(ctx, scrape.LookupJavByCode)
+}
+
+func enrichCensoredIdols(ctx context.Context, lookup studioLookup) error {
 	items, err := db.Default().ListJavsMissingIdols(ctx)
 	if err != nil {
 		return err
@@ -37,7 +41,7 @@ func EnrichCensoredIdols(ctx context.Context) error {
 		}
 		// JPHoo 给的是作品页原名，优先用它补全演员；查不到再退回 JavDatabase。
 		for _, provider := range []scrape.Provider{scrape.ProviderJPHoo, scrape.ProviderJavDatabase} {
-			info, err := scrape.LookupJavByCode(ctx, code, provider)
+			info, err := lookup(ctx, code, provider)
 			if ctxErr := ctx.Err(); ctxErr != nil {
 				return ctxErr
 			}

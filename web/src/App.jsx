@@ -110,6 +110,7 @@ export default function App() {
     javItems,
     loadJavTags,
     idolProfileFilters,
+    studioMovieType,
     favoriteGroupsByType,
     favoriteGroupsLoadingByType,
     favoriteGroupsErrorByType,
@@ -164,6 +165,7 @@ export default function App() {
       javItems: s.javItems,
       loadJavTags: s.loadJavTags,
       idolProfileFilters: s.idolProfileFilters,
+      studioMovieType: s.studioMovieType,
       favoriteGroupsByType: s.favoriteGroupsByType,
       favoriteGroupsLoadingByType: s.favoriteGroupsLoadingByType,
       favoriteGroupsErrorByType: s.favoriteGroupsErrorByType,
@@ -736,7 +738,7 @@ export default function App() {
             prefix: '',
             soloOnly: false,
             actorCounts: [],
-            movieType: '',
+            movieType: javTab === 'studio' ? studioMovieType : '',
             favoriteRatingEnabled: false,
             idolProfileFilters: createDefaultIdolProfileFilters(),
             favoriteGroupId: targetGroupId,
@@ -753,6 +755,12 @@ export default function App() {
         favoriteRatingMin={javFavoriteRatingMin}
         favoriteRatingMax={javFavoriteRatingMax}
         idolProfileFilters={idolProfileFilters}
+        studioMovieType={studioMovieType}
+        onStudioMovieTypeChange={(value) => {
+          if (value === studioMovieType) return
+          saveScrollBeforeUrlStateChange()
+          useStore.getState().updateQuery({ studioMovieType: value, studioPage: 1 })
+        }}
         filterItems={activeFilterItems}
         hasActiveControlFilter={
           isJavMode &&

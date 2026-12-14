@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"javboss/internal/common/logging"
+	"javboss/internal/jav/scrape/airav"
 	"javboss/internal/jav/scrape/avbase"
 	"javboss/internal/jav/scrape/avmoo"
 	"javboss/internal/jav/scrape/avsox"
@@ -17,6 +18,7 @@ import (
 	"javboss/internal/jav/scrape/faleno"
 	"javboss/internal/jav/scrape/freejavbt"
 	"javboss/internal/jav/scrape/internal/baseurl"
+	"javboss/internal/jav/scrape/internal/moviepage"
 	"javboss/internal/jav/scrape/jav321"
 	"javboss/internal/jav/scrape/javbus"
 	"javboss/internal/jav/scrape/javdatabase"
@@ -29,6 +31,7 @@ import (
 	"javboss/internal/jav/scrape/mgstage"
 	"javboss/internal/jav/scrape/minnanoav"
 	"javboss/internal/jav/scrape/pondo"
+	"javboss/internal/jav/scrape/r18dev"
 	"javboss/internal/jav/scrape/theporndb"
 	"javboss/internal/util"
 )
@@ -62,7 +65,7 @@ var defaultMetadataClient = NewMetadataClient(nil, nil)
 
 func defaultProviders() map[Provider]any {
 	result := make(map[Provider]any)
-	for _, id := range []Provider{ProviderJavBus, ProviderJavDatabase, ProviderJavDB, ProviderAvmoo, ProviderAvsox, ProviderJavMenu, ProviderJavModel, ProviderMinnanoAV, ProviderThePornDB, ProviderAVWiki, ProviderAVBase, ProviderDMM, ProviderJav321, ProviderMgstage, ProviderFreeJavBT, ProviderCaribbeancom, Provider1Pondo, Provider10Musume, ProviderFaleno, ProviderAVDanyu, ProviderJPHoo, ProviderMachoAV} {
+	for _, id := range []Provider{ProviderJavBus, ProviderJavDatabase, ProviderJavDB, ProviderAvmoo, ProviderAvsox, ProviderJavMenu, ProviderJavModel, ProviderMinnanoAV, ProviderThePornDB, ProviderAVWiki, ProviderAVBase, ProviderDMM, ProviderJav321, ProviderMgstage, ProviderFreeJavBT, ProviderCaribbeancom, Provider1Pondo, Provider10Musume, ProviderFaleno, ProviderAVDanyu, ProviderJPHoo, ProviderMachoAV, ProviderAirAV, ProviderR18Dev} {
 		httpClient := newCachedProviderHTTPClient(id)
 		result[id], _ = newProvider(id, httpClient)
 	}
@@ -72,7 +75,11 @@ func defaultProviders() map[Provider]any {
 // Normal lookups cache failed URLs for every provider. Availability checks use
 // newProviderHTTPClient directly so they always reach the network.
 func newCachedProviderHTTPClient(id Provider) *http.Client {
-	return util.WithNegativeCache(newProviderHTTPClient(id))
+	client := newProviderHTTPClient(id)
+	if id == ProviderJavDatabase {
+		return util.WithNegativeCachePolicy(client, javdatabase.NegativeCachePolicy())
+	}
+	return util.WithNegativeCache(client)
 }
 
 // newProviderHTTPClient creates a new connection pool with the site's settings.
@@ -83,6 +90,8 @@ func newProviderHTTPClient(id Provider) *http.Client {
 		return throttleJavDBClient(javdb.NewHTTPClient(), javdbWebLimiter)
 	case ProviderJavDBAPI:
 		return throttleJavDBClient(util.NewHTTPClient(20*time.Second), javdbAPILimiter)
+	case ProviderAirAV, ProviderR18Dev:
+		return moviepage.NewHTTPClient()
 	case ProviderAvmoo:
 		return avmoo.NewHTTPClient()
 	case ProviderAvsox:
@@ -140,6 +149,10 @@ func newProvider(id Provider, httpClient *http.Client) (any, error) {
 		return faleno.New(httpClient), nil
 	case ProviderAVDanyu:
 		return newAvdanyuProvider(), nil
+	case ProviderAirAV:
+		return airav.New(httpClient), nil
+	case ProviderR18Dev:
+		return r18dev.New(httpClient), nil
 	default:
 		return nil, ErrUnsupportedProvider
 	}

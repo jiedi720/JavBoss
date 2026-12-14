@@ -161,15 +161,16 @@ export default function SideTabs({
             label={zh('番号', 'JAV codes')}
             onClick={() => setPrefixModalOpen(true)}
           />
-          <RailButton
-            icon={DisplaySettingsOutlinedIcon}
-            label={zh('显示', 'Display')}
-            onClick={onOpenDisplaySettings}
-          />
         </div>
       </nav>
 
       <div className="side-tabs__tools">
+        <RailButton
+          className="w-full"
+          icon={DisplaySettingsOutlinedIcon}
+          label={zh('显示', 'Display')}
+          onClick={onOpenDisplaySettings}
+        />
         <RailButton
           className="w-full"
           icon={DownloadOutlinedIcon}

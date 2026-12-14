@@ -165,6 +165,9 @@ type javMenuMovieFields struct {
 	Runtime     string
 	Tags        []string
 	Actors      []string
+	// MaleActors holds cast links javmenu marks as male (a.actress.text-primary).
+	// They are reported separately so they never reach the actress list.
+	MaleActors []string
 }
 
 func parseJavMenuMovieInfo(root *html.Node, detailURL string) *metadata.JavInfo {
@@ -188,9 +191,11 @@ func parseJavMenuMovieInfo(root *html.Node, detailURL string) *metadata.JavInfo 
 		DurationMin:  parseutil.ParseRuntimeMinutes(fields.Runtime),
 		Tags:         parseutil.DedupeNonEmpty(fields.Tags),
 		Actors:       parseutil.DedupeNonEmpty(fields.Actors),
+		MaleActors:   parseutil.DedupeNonEmpty(fields.MaleActors),
 		CoverURL:     parseJavMenuCoverURL(root, detailURL),
 		SampleImages: parseutil.ParseSampleImages(root, detailURL),
 		Provider:     metadata.ProviderJavMenu,
+		IsUncensored: parseutil.CensorStateFromLinks(htmlutil.DocumentSelection(cardBody)),
 	}
 	if info.Title == "" && info.Code == "" && info.Studio == "" && info.Series == "" && info.ReleaseUnix == 0 && info.DurationMin == 0 && len(info.Tags) == 0 && len(info.Actors) == 0 {
 		return nil
@@ -255,7 +260,8 @@ func extractJavMenuMovieFields(cardBody *html.Node) javMenuMovieFields {
 		case "類別", "类别", "主題", "主题", "genre", "genres", "tags":
 			out.Tags = append(out.Tags, htmlutil.SelectionTexts(row.Find("a.genre"))...)
 		case "女優", "女优", "演員", "演员", "actress", "actor", "actors":
-			out.Actors = append(out.Actors, htmlutil.SelectionTexts(row.Find("a.actress"))...)
+			out.Actors = append(out.Actors, htmlutil.SelectionTexts(row.Find("a.actress:not(.text-primary)"))...)
+			out.MaleActors = append(out.MaleActors, htmlutil.SelectionTexts(row.Find("a.actress.text-primary"))...)
 		}
 	})
 	return out

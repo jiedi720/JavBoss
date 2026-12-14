@@ -298,10 +298,9 @@ func run() int {
 		case <-timer.C:
 			directory.StartAutomaticDirectoryScanScheduler(ctx, 30*time.Second)
 			download.Start(ctx)
-			enrichment.StartCensoredStudioEnrichment(ctx, 10*time.Minute)
+			enrichment.StartStudioEnrichment(ctx, 10*time.Minute)
 			enrichment.StartCensoredSeriesEnrichment(ctx, 10*time.Minute)
 			enrichment.StartCensoredIdolEnrichment(ctx, 10*time.Minute)
-			enrichment.StartUncensoredStudioEnrichment(ctx, 10*time.Minute)
 			enrichment.StartUncensoredSeriesEnrichment(ctx, 10*time.Minute)
 			enrichment.StartUncensoredIdolEnrichment(ctx, 10*time.Minute)
 			enrichment.StartIdolProfileEnrichment(ctx, 10*time.Minute)

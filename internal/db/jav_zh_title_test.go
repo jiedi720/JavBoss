@@ -108,3 +108,28 @@ func TestSearchJavMatchesChineseTitlesAndKeepsFilters(t *testing.T) {
 		}
 	}
 }
+
+// A rescrape whose source returns no title (a bare search hit, a cached
+// partial, a blocked page) must keep the original title instead of clearing it.
+func TestSaveJavInfoKeepsTitleWhenSourceReturnsNone(t *testing.T) {
+	deps := newTestDependencies()
+	gdb := openTestDB(deps, t)
+	ctx := context.Background()
+	if err := gdb.Create(&models.Jav{Code: "ABC-901", Title: "原題", ZhTitle: "人工译名"}).Error; err != nil {
+		t.Fatal(err)
+	}
+	item, err := deps.store.SaveJavInfo(ctx, &metadata.JavInfo{Code: "ABC-901", Title: "  "})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if item.Title != "原題" || item.ZhTitle != "人工译名" {
+		t.Fatalf("blank source title changed the record: title=%q zh=%q", item.Title, item.ZhTitle)
+	}
+	item, err = deps.store.SaveJavInfo(ctx, &metadata.JavInfo{Code: "ABC-901", Title: "新原題"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if item.Title != "新原題" || item.ZhTitle != "" {
+		t.Fatalf("new original title did not reset the translation: title=%q zh=%q", item.Title, item.ZhTitle)
+	}
+}

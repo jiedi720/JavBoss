@@ -5,4 +5,4 @@ var Version = "dev"
 
 // UpstreamVersion records which upstream release this fork is based on.
 // Bump it whenever upstream releases are merged into the development branch.
-var UpstreamVersion = "v2.2.0"
+var UpstreamVersion = "v2.2.1"

@@ -1,3 +1,5 @@
+import SettingsTabs from '@/features/settings/components/SettingsTabs'
+import StudioRebuildSettings from '@/features/settings/components/StudioRebuildSettings'
 import SubtitleSettings from '@/features/settings/components/SubtitleSettings'
 import { useEffect, useState } from 'react'
 import { Switch } from '@mui/material'
@@ -57,17 +59,12 @@ const SETTINGS_SECTIONS = [
     summary: { zh: '数据源域名与可用性检测', en: 'Provider domains and availability checks' },
   },
   {
-    id: 'ai-translation',
-    title: { zh: 'AI 翻译', en: 'AI Translation' },
-    summary: {
-      zh: '自动翻译、服务商配置与批量任务',
-      en: 'Automatic translation, provider configuration and batch tasks',
-    },
-  },
-  {
     id: 'tools',
     title: { zh: '工具', en: 'Tools' },
-    summary: { zh: '下载与管理运行工具', en: 'Download and manage runtime tools' },
+    summary: {
+      zh: '运行工具、AI 翻译与数据维护',
+      en: 'Runtime tools, AI translation and data maintenance',
+    },
   },
   {
     id: 'player',
@@ -107,6 +104,35 @@ const BROWSER_PLAYER_DEFAULTS = {
 }
 
 const DEFAULT_PROXY_HOST = '127.0.0.1'
+
+const TOOLS_TABS = [
+  { key: 'runtime', label: { zh: '运行工具', en: 'Runtime Tools' } },
+  { key: 'ai-translation', label: { zh: 'AI 翻译', en: 'AI Translation' } },
+  { key: 'maintenance', label: { zh: '数据维护', en: 'Data Maintenance' } },
+]
+
+function ToolsPanel({ children }) {
+  const [tab, setTab] = useState('runtime')
+  return (
+    <div className="flex h-full min-w-0 flex-col">
+      <div className="shrink-0">
+        <SettingsTabs
+          label={zh('工具', 'Tools')}
+          value={tab}
+          onChange={setTab}
+          tabs={TOOLS_TABS.map(({ key, label }) => ({ key, label: zh(label.zh, label.en) }))}
+        />
+      </div>
+      <div className="min-h-0 flex-1 space-y-5 overflow-y-auto py-4">
+        <div hidden={tab !== 'runtime'}>{children}</div>
+        {tab === 'ai-translation' ? <TitleTranslationToolSettings /> : null}
+        <div hidden={tab !== 'maintenance'}>
+          <StudioRebuildSettings />
+        </div>
+      </div>
+    </div>
+  )
+}
 
 function versionParts(value) {
   return String(value || '')
@@ -499,28 +525,23 @@ export default function GlobalSettingsModal({
           </div>
         ) : (
           <>
-            <div className="flex items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center justify-between gap-3">
               <h4 className="text-sm font-semibold text-zinc-800 dark:text-ui-text">
                 {zh('默认播放器', 'Default Player')}
               </h4>
-              <span className="relative inline-block">
-                <select
-                  value={defaultPlayerInput}
-                  onChange={(event) => handleChangeDefaultPlayer(event.target.value)}
-                  disabled={savingDefaultPlayer || !onSaveDefaultPlayer}
-                  className="form-field w-auto appearance-none rounded-xl border border-zinc-200 bg-white py-1.5 pl-3 pr-7 text-sm text-zinc-800 outline-none focus:border-zinc-200 focus:outline-none focus:ring-0"
-                >
-                  <option value="mpv">MPV</option>
-                  <option value="browser">{zh('网页播放器', 'Web Player')}</option>
-                  {desktopIntegrationEnabled ? (
-                    <option value="system">{zh('系统播放器', 'System Player')}</option>
-                  ) : null}
-                </select>
-                <span
-                  aria-hidden="true"
-                  className="pointer-events-none absolute right-4 top-1/2 h-1.5 w-1.5 -translate-y-1/2 rotate-45 border-b border-r border-zinc-500 dark:border-ui-secondary"
-                />
-              </span>
+              <SegmentedControl
+                label={zh('默认播放器', 'Default Player')}
+                value={defaultPlayerInput}
+                onChange={handleChangeDefaultPlayer}
+                disabled={savingDefaultPlayer || !onSaveDefaultPlayer}
+                options={[
+                  { value: 'mpv', label: 'MPV' },
+                  { value: 'browser', label: zh('网页播放器', 'Web Player') },
+                  ...(desktopIntegrationEnabled
+                    ? [{ value: 'system', label: zh('系统播放器', 'System Player') }]
+                    : []),
+                ]}
+              />
             </div>
             {defaultPlayerInput === 'mpv' ? (
               <p className="mt-1 text-sm text-zinc-500 dark:text-ui-faint">
@@ -1300,7 +1321,7 @@ export default function GlobalSettingsModal({
     }
 
     return (
-      <div className="space-y-5">
+      <ToolsPanel>
         <section className="rounded-2xl border border-zinc-200 bg-white p-5 shadow-sm dark:border-ui-border dark:bg-ui-surface">
           <div className="flex flex-col gap-5">
             <div className="flex flex-wrap items-start justify-between gap-4">
@@ -1385,7 +1406,7 @@ export default function GlobalSettingsModal({
             ) : null}
           </div>
         </section>
-      </div>
+      </ToolsPanel>
     )
   }
 
@@ -1715,13 +1736,13 @@ export default function GlobalSettingsModal({
         </aside>
 
         <section
-          className={`min-h-0 flex-1 overflow-y-auto px-4 pb-4 md:px-6 md:pb-6 ${
-            currentSection === 'ai-translation'
-              ? 'pt-2 md:pt-2'
-              : currentSection === 'directories'
-                ? 'pt-4 md:pt-3'
-                : 'pt-4 md:pt-6'
-          }`}
+          className={
+            currentSection === 'tools'
+              ? 'min-h-0 min-w-0 flex-1 overflow-hidden px-4 pb-4 pt-4 md:px-6 md:pb-6 md:pt-4'
+              : `min-h-0 flex-1 overflow-y-auto px-4 pb-4 md:px-6 md:pb-6 ${
+                  currentSection === 'directories' ? 'pt-4 md:pt-3' : 'pt-4 md:pt-6'
+                }`
+          }
         >
           {currentSection === 'download' && <LocalDownloadSettings />}
           {currentSection === 'display' && renderDisplayPanel()}
@@ -1739,7 +1760,6 @@ export default function GlobalSettingsModal({
               <MachoAVCookiePanel />
             </div>
           )}
-          {currentSection === 'ai-translation' && <TitleTranslationToolSettings />}
           {currentSection === 'tools' && renderToolsPanel()}
           {currentSection === 'player' && renderPlayerPanel()}
           {currentSection === 'directories' && renderDirectoriesPanel()}

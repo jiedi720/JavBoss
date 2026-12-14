@@ -19,6 +19,7 @@ import { STUDIO_SORT_OPTIONS } from '@/constants/jav'
 import { useStore } from '@/store'
 import { SORT_SCOPES, readSortPreference } from '@/utils/sortPreference'
 import { StudioDetailNavigationContext } from '@/navigation/studioDetailNavigation'
+import UncensoredBadge from '@/features/jav/components/UncensoredBadge'
 import { getStudioCodePrefixes, getStudioSeries } from '@/utils/javStudio'
 import { getErrorMessage } from '@/utils/errors'
 import { zh } from '@/utils/i18n'
@@ -423,12 +424,13 @@ export function StudioCard({
               href={href || '#'}
               onClick={handleStudioClick}
               className={`min-w-0 truncate text-sm font-semibold hover:text-ui-primary-hover hover:underline dark:hover:text-blue-300 ${
-                aliases.length > 0 ? 'max-w-[65%]' : 'flex-1'
+                aliases.length > 0 ? 'max-w-[65%]' : ''
               }`}
               title={name}
             >
               {name}
             </a>
+            {item?.uncensored_count > 0 ? <UncensoredBadge /> : null}
             {aliases.length > 0 ? (
               <span
                 className="min-w-0 flex-1 truncate text-[10px] text-gray-500 dark:text-ui-faint"

@@ -48,6 +48,9 @@ const javSettingsFieldsByTab = {
   ],
   studio: ['studioPageSizeInput', 'studioWaterfallDefaultInput'],
   series: ['seriesPageSizeInput', 'seriesWaterfallDefaultInput'],
+  // 「通用」tab holds the language-level switches; `tag`/`idol` keep their own
+  // legacy field lists so a save from an older tab still persists the same keys.
+  general: ['javTagShowSimplifiedInput', 'javIdolPreferChineseNameInput'],
   tag: ['javTagShowSimplifiedInput'],
 }
 

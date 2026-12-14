@@ -93,6 +93,7 @@ export const studioQuery = (state) => ({
   search: state.javSearchTerm || '',
   favoriteGroupId: state.studioFavoriteGroupId,
   sort: state.studioTempSort || readSortPreference(SORT_SCOPES.studio) || state.studioSort,
+  movieType: state.studioMovieType,
 })
 export const seriesQuery = (state) => ({
   limit: state.seriesPageSize,
