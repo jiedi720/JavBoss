@@ -217,10 +217,15 @@ func fillJavActressProfile(c *gin.Context) {
 
 	profile := dbpkg.JavIdolProfileInput{}
 	source := "preview"
+	// originalName is the spelling the source used. An idol row now keeps a
+	// single name, so a different original spelling is carried as an alias
+	// instead of being dropped.
+	originalName := ""
 	if req.Profile != nil && strings.TrimSpace(req.Profile.JapaneseName) != "" {
 		profile = javIdolProfileFromPayload(*req.Profile)
+		originalName = strings.TrimSpace(req.Profile.JapaneseName)
 		if name == "" {
-			name = profile.JapaneseName
+			name = profile.Name
 		}
 	} else {
 		if name == "" {
@@ -241,11 +246,16 @@ func fillJavActressProfile(c *gin.Context) {
 			info.ChineseName = util.SimplifyChineseName(info.ChineseName)
 		}
 		source = resolvedSource
+		originalName = strings.TrimSpace(info.JapaneseName)
 		profile = javIdolProfileFromInfo(name, info)
 	}
+	if name == "" {
+		respondLocalizedError(c, http.StatusBadRequest, "女优名不能为空", "Actress name is required")
+		return
+	}
 	profile.Name = name
-	if strings.TrimSpace(profile.JapaneseName) == "" {
-		profile.JapaneseName = name
+	if originalName != "" && originalName != name {
+		profile.Aliases = append(profile.Aliases, originalName)
 	}
 
 	idol, filled, err := dbpkg.Default().FillJavIdolFromProfile(ctx, dbpkg.JavIdolFillInput{
@@ -278,19 +288,18 @@ func fillJavActressProfile(c *gin.Context) {
 // javIdolProfileFromPayload converts a previewed profile into the persistence input.
 func javIdolProfileFromPayload(payload actressProfilePayload) dbpkg.JavIdolProfileInput {
 	input := dbpkg.JavIdolProfileInput{
-		Name:         strings.TrimSpace(payload.JapaneseName),
-		JapaneseName: payload.JapaneseName,
-		RomanName:    payload.RomanName,
-		ChineseName:  payload.ChineseName,
-		HeightCM:     payload.HeightCM,
-		Bust:         payload.Bust,
-		Waist:        payload.Waist,
-		Hips:         payload.Hips,
-		Cup:          payload.Cup,
-		Aliases:      payload.Aliases,
-		ProfileURL:   payload.ProfileURL,
-		DebutYear:    payload.DebutYear,
-		RetireYear:   payload.RetireYear,
+		Name:        strings.TrimSpace(payload.JapaneseName),
+		RomanName:   payload.RomanName,
+		ChineseName: payload.ChineseName,
+		HeightCM:    payload.HeightCM,
+		Bust:        payload.Bust,
+		Waist:       payload.Waist,
+		Hips:        payload.Hips,
+		Cup:         payload.Cup,
+		Aliases:     payload.Aliases,
+		ProfileURL:  payload.ProfileURL,
+		DebutYear:   payload.DebutYear,
+		RetireYear:  payload.RetireYear,
 	}
 	if raw := strings.TrimSpace(payload.BirthDate); raw != "" {
 		if parsed, err := time.Parse("2006-01-02", raw); err == nil {
@@ -307,7 +316,6 @@ func javIdolProfileFromInfo(name string, info *scrape.ActressInfo) dbpkg.JavIdol
 		Aliases:    info.Aliases,
 		ProfileURL: info.ProfileURL,
 	}
-	input.JapaneseName = info.JapaneseName
 	input.RomanName = info.RomanName
 	input.ChineseName = info.ChineseName
 	input.HeightCM = info.HeightCM

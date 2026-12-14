@@ -35,9 +35,9 @@ func EnrichIdolProfiles(ctx context.Context) error {
 		if err := ctx.Err(); err != nil {
 			return err
 		}
-		lookupName := strings.TrimSpace(idol.JapaneseName)
+		lookupName := strings.TrimSpace(idol.Name)
 		if lookupName == "" {
-			lookupName = strings.TrimSpace(idol.Name)
+			lookupName = strings.TrimSpace(idol.RomanName)
 		}
 		var (
 			javDatabaseInfo *scrape.ActressInfo

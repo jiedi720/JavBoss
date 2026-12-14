@@ -51,7 +51,7 @@ export function getIdolCardLayoutProps() {
 // button + hover-revealed icon row. JavDB keeps its assisted open flow; the
 // other four sites open directly in a new tab.
 export function buildIdolExternalLinks(item, gender) {
-  const searchName = String(item?.japanese_name || item?.name || '').trim()
+  const searchName = String(item?.name || '').trim()
   if (!searchName) return []
   const encodedName = encodeURIComponent(searchName)
   const isMale = String(gender || item?.gender || '').trim().toLowerCase() === 'male'
@@ -295,7 +295,7 @@ export function IdolCard({
   const bwh = formatBwh(item)
   const bwhDisplay = formatBwhDisplay(bwh)
   const cup = formatCup(item?.cup)
-  const javDBSearchName = String(item?.japanese_name || item?.name || '').trim()
+  const javDBSearchName = String(item?.name || '').trim()
   const javDBSearchURL = javDBSearchName
     ? `https://javdb.com/search?f=actor&q=${encodeURIComponent(javDBSearchName)}`
     : ''
@@ -649,9 +649,9 @@ export function JavIdolEditModal({
   }
 
   const handleRecognize = async (sourceKey) => {
-    const name = String(form.japanese_name || form.name || '').trim()
+    const name = String(form.name || '').trim()
     if (!name) {
-      setRecognizeNote(zh('请先填写日文名或名字再识别', 'Enter a Japanese name first'))
+      setRecognizeNote(zh('请先填写名字再识别', 'Enter a name first'))
       return
     }
     setRecognizing(sourceKey)
@@ -679,7 +679,6 @@ export function JavIdolEditModal({
         next[key] = incoming
         changes.push(`${label} ${incoming}`)
       }
-      apply('japanese_name', profile.japanese_name, zh('日文名', 'Japanese'))
       apply('roman_name', profile.roman_name, zh('罗马名', 'Roman'))
       apply('chinese_name', profile.chinese_name, zh('中文名', 'Chinese'))
       apply('birth_date', profile.birth_date, zh('生日', 'Birthday'))
@@ -1304,20 +1303,10 @@ function buildMergeOptionMeta(item) {
   )
 }
 
-function guessJapaneseName(item) {
-  const stored = String(item?.japanese_name || '').trim()
-  if (stored) return stored
-  const name = String(item?.name || '').trim()
-  // A latin-only name is not a Japanese name, so leave the field empty for those.
-  if (!name || /^[\p{ASCII}]+$/u.test(name)) return ''
-  return name
-}
-
 function buildIdolEditForm(item) {
   return {
     name: String(item?.name || ''),
     roman_name: String(item?.roman_name || ''),
-    japanese_name: guessJapaneseName(item),
     chinese_name: String(item?.chinese_name || ''),
     height_cm: valueToInput(item?.height_cm),
     birth_date: formatBirthDate(item?.birth_date),
@@ -1337,7 +1326,6 @@ function buildIdolEditPayload(form) {
   return {
     name: String(form.name || '').trim(),
     roman_name: String(form.roman_name || '').trim(),
-    japanese_name: String(form.japanese_name || '').trim(),
     chinese_name: String(form.chinese_name || '').trim(),
     height_cm: parseNullableInt(form.height_cm),
     birth_date: String(form.birth_date || '').trim() || null,

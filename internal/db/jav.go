@@ -131,16 +131,15 @@ type JavUpdateInput struct {
 
 // JavIdolUpdateInput contains user-editable JAV idol profile fields.
 type JavIdolUpdateInput struct {
-	Name         string
-	RomanName    string
-	JapaneseName string
-	ChineseName  string
-	HeightCM     *int
-	BirthDate    *time.Time
-	Bust         *int
-	Waist        *int
-	Hips         *int
-	Cup          *int
+	Name        string
+	RomanName   string
+	ChineseName string
+	HeightCM    *int
+	BirthDate   *time.Time
+	Bust        *int
+	Waist       *int
+	Hips        *int
+	Cup         *int
 	// DebutYear / RetireYear are hand-editable career years; nil leaves the
 	// stored value untouched, and a zero pointer clears it.
 	DebutYear  *int
@@ -2003,8 +2002,8 @@ func (store *Store) ListJavFilterOptions(ctx context.Context, idolIDs []int64, t
 		Where("ji.gender = ?", models.ActorGenderFemale)
 	idolQuery = applyJavIdolSearch(idolQuery, optionSearches.Idol)
 	if err := idolQuery.
-		Select("ji.id, ji.gender, ji.name, ji.roman_name, ji.japanese_name, ji.chinese_name, COUNT(DISTINCT matched.id) AS work_count").
-		Group("ji.id, ji.gender, ji.name, ji.roman_name, ji.japanese_name, ji.chinese_name").
+		Select("ji.id, ji.gender, ji.name, ji.roman_name, ji.chinese_name, COUNT(DISTINCT matched.id) AS work_count").
+		Group("ji.id, ji.gender, ji.name, ji.roman_name, ji.chinese_name").
 		Order("work_count DESC, ji.name ASC, ji.id ASC").
 		Limit(limit).
 		Scan(&result.Idols).Error; err != nil {
@@ -2794,7 +2793,6 @@ type JavIdolSummary struct {
 	Name          string     `json:"name"`
 	Aliases       []string   `json:"aliases,omitempty" gorm:"-"`
 	RomanName     string     `json:"roman_name"`
-	JapaneseName  string     `json:"japanese_name"`
 	ChineseName   string     `json:"chinese_name"`
 	HeightCM      *int       `json:"height_cm"`
 	BirthDate     *time.Time `json:"birth_date"`
@@ -2871,8 +2869,7 @@ func applyJavIdolSearch(q *gorm.DB, search string) *gorm.DB {
 	}
 	like := fmt.Sprintf("%%%s%%", search)
 	return q.Where(
-		"ji.name LIKE ? OR ji.roman_name LIKE ? OR ji.japanese_name LIKE ? OR ji.chinese_name LIKE ? OR EXISTS (SELECT 1 FROM jav_idol_alias jia WHERE jia.jav_idol_id = ji.id AND jia.alias LIKE ?)",
-		like,
+		"ji.name LIKE ? OR ji.roman_name LIKE ? OR ji.chinese_name LIKE ? OR EXISTS (SELECT 1 FROM jav_idol_alias jia WHERE jia.jav_idol_id = ji.id AND jia.alias LIKE ?)",
 		like,
 		like,
 		like,
@@ -3019,7 +3016,7 @@ func (store *Store) GetJavIdolSummary(ctx context.Context, idolID int64, directo
 	}
 	tx := store.conn.WithContext(ctx).
 		Table("jav_idol ji").
-		Select("ji.id, ji.gender, ji.name, ji.roman_name, ji.japanese_name, ji.chinese_name, ji.height_cm, ji.birth_date, ji.bust, ji.waist, ji.hips, ji.cup, ji.debut_year, ji.retire_year, COALESCE(idol_work_counts.work_count, 0) AS work_count, ji.cover_jav_id, ji.cover_image, COALESCE(NULLIF(cover_jav.code, ''), solo_idols.cover_code) AS cover_code, COALESCE(ji.cover_crop_left, 0.53) AS cover_crop_left, ji.cover_crop_top, COALESCE(favorite_counts.favorite_count, 0) AS favorite_count").
+		Select("ji.id, ji.gender, ji.name, ji.roman_name, ji.chinese_name, ji.height_cm, ji.birth_date, ji.bust, ji.waist, ji.hips, ji.cup, ji.debut_year, ji.retire_year, COALESCE(idol_work_counts.work_count, 0) AS work_count, ji.cover_jav_id, ji.cover_image, COALESCE(NULLIF(cover_jav.code, ''), solo_idols.cover_code) AS cover_code, COALESCE(ji.cover_crop_left, 0.53) AS cover_crop_left, ji.cover_crop_top, COALESCE(favorite_counts.favorite_count, 0) AS favorite_count").
 		Joins("LEFT JOIN (?) idol_work_counts ON idol_work_counts.jav_idol_id = ji.id", store.buildVisibleIdolWorkCountQuery(ctx, directoryIDs)).
 		Joins("LEFT JOIN (?) solo_idols ON solo_idols.jav_idol_id = ji.id", store.buildVisibleIdolCoverQuery(ctx, directoryIDs, actorGender)).
 		Joins("LEFT JOIN jav cover_jav ON cover_jav.id = ji.cover_jav_id").
@@ -3101,7 +3098,7 @@ func (store *Store) ListJavIdolOptions(ctx context.Context, search string, limit
 
 	var items []JavIdolSummary
 	if err := base.
-		Select("ji.id, ji.gender, ji.name, ji.roman_name, ji.japanese_name, ji.chinese_name, ji.height_cm, ji.birth_date, ji.bust, ji.waist, ji.hips, ji.cup, ji.debut_year, ji.retire_year, COALESCE(idol_work_counts.work_count, 0) AS work_count, COALESCE(ji.cover_crop_left, 0.53) AS cover_crop_left, ji.cover_crop_top").
+		Select("ji.id, ji.gender, ji.name, ji.roman_name, ji.chinese_name, ji.height_cm, ji.birth_date, ji.bust, ji.waist, ji.hips, ji.cup, ji.debut_year, ji.retire_year, COALESCE(idol_work_counts.work_count, 0) AS work_count, COALESCE(ji.cover_crop_left, 0.53) AS cover_crop_left, ji.cover_crop_top").
 		Joins("LEFT JOIN (?) idol_work_counts ON idol_work_counts.jav_idol_id = ji.id", store.buildVisibleIdolWorkCountQuery(ctx, directoryIDs)).
 		Order("ji.name ASC, ji.id ASC").
 		Limit(limit).
@@ -3179,8 +3176,8 @@ func (store *Store) ListJavIdols(ctx context.Context, search, sort string, limit
 	base = applyJavIdolFilters(base, filters, filterDate)
 	if err := base.
 		Joins("LEFT JOIN jav cover_jav ON cover_jav.id = ji.cover_jav_id").
-		Select("ji.id, ji.gender, ji.name, ji.roman_name, ji.japanese_name, ji.chinese_name, ji.height_cm, ji.birth_date, ji.bust, ji.waist, ji.hips, ji.cup, ji.debut_year, ji.retire_year, COUNT(DISTINCT j.id) AS work_count, ji.cover_jav_id, ji.cover_image, COALESCE(NULLIF(cover_jav.code, ''), solo_idols.cover_code) AS cover_code, COALESCE(ji.cover_crop_left, 0.53) AS cover_crop_left, ji.cover_crop_top, COALESCE(favorite_counts.favorite_count, 0) AS favorite_count").
-		Group("ji.id, ji.gender, ji.name, ji.roman_name, ji.japanese_name, ji.chinese_name, ji.height_cm, ji.birth_date, ji.bust, ji.waist, ji.hips, ji.cup, ji.debut_year, ji.retire_year, ji.cover_jav_id, ji.cover_image, cover_jav.code, ji.cover_crop_left, ji.cover_crop_top, solo_idols.cover_code, favorite_counts.favorite_count").
+		Select("ji.id, ji.gender, ji.name, ji.roman_name, ji.chinese_name, ji.height_cm, ji.birth_date, ji.bust, ji.waist, ji.hips, ji.cup, ji.debut_year, ji.retire_year, COUNT(DISTINCT j.id) AS work_count, ji.cover_jav_id, ji.cover_image, COALESCE(NULLIF(cover_jav.code, ''), solo_idols.cover_code) AS cover_code, COALESCE(ji.cover_crop_left, 0.53) AS cover_crop_left, ji.cover_crop_top, COALESCE(favorite_counts.favorite_count, 0) AS favorite_count").
+		Group("ji.id, ji.gender, ji.name, ji.roman_name, ji.chinese_name, ji.height_cm, ji.birth_date, ji.bust, ji.waist, ji.hips, ji.cup, ji.debut_year, ji.retire_year, ji.cover_jav_id, ji.cover_image, cover_jav.code, ji.cover_crop_left, ji.cover_crop_top, solo_idols.cover_code, favorite_counts.favorite_count").
 		Order(order).
 		Limit(limit).
 		Offset(offset).
@@ -3289,7 +3286,7 @@ func (store *Store) listMaleJavIdols(ctx context.Context, search, sort string, l
 
 	var items []JavIdolSummary
 	if err := base.
-		Select("ji.id, ji.gender, ji.name, ji.roman_name, ji.japanese_name, ji.chinese_name, ji.height_cm, ji.birth_date, ji.bust, ji.waist, ji.hips, ji.cup, ji.debut_year, ji.retire_year, COALESCE(work_counts.work_count, 0) AS work_count, ji.cover_jav_id, ji.cover_image, COALESCE(NULLIF(cover_jav.code, ''), solo_idols.cover_code) AS cover_code, COALESCE(ji.cover_crop_left, 0.53) AS cover_crop_left, ji.cover_crop_top, COALESCE(favorite_counts.favorite_count, 0) AS favorite_count").
+		Select("ji.id, ji.gender, ji.name, ji.roman_name, ji.chinese_name, ji.height_cm, ji.birth_date, ji.bust, ji.waist, ji.hips, ji.cup, ji.debut_year, ji.retire_year, COALESCE(work_counts.work_count, 0) AS work_count, ji.cover_jav_id, ji.cover_image, COALESCE(NULLIF(cover_jav.code, ''), solo_idols.cover_code) AS cover_code, COALESCE(ji.cover_crop_left, 0.53) AS cover_crop_left, ji.cover_crop_top, COALESCE(favorite_counts.favorite_count, 0) AS favorite_count").
 		Order(order).
 		Limit(limit).
 		Offset(offset).
@@ -3431,13 +3428,10 @@ func newJavActorConflict(kind JavActorConflictKind, value string, other models.J
 }
 
 // javActorConflictLabel renders the conflicting actor the way the UI shows it:
-// display name first, with the Japanese or roman name as a hint when present.
+// display name first, with the roman spelling as a hint when present.
 func javActorConflictLabel(actor models.JavIdol) string {
 	name := strings.TrimSpace(actor.Name)
-	hint := strings.TrimSpace(actor.JapaneseName)
-	if hint == "" {
-		hint = strings.TrimSpace(actor.RomanName)
-	}
+	hint := strings.TrimSpace(actor.RomanName)
 	if hint != "" && hint != name {
 		return fmt.Sprintf("%s / %s", name, hint)
 	}
@@ -3464,17 +3458,9 @@ func (store *Store) UpdateJavIdol(ctx context.Context, idolID int64, input JavId
 			return fmt.Errorf("actor %d belongs to gender %q, not %q", idolID, existing.Gender, input.ExpectedGender)
 		}
 
-		// 用户只改了「日文名」时，名称跟着一起变——列表显示的就是名称，
-		// 否则会出现「我明明改成了 美谷朱音，列表还是旧名」的困惑。
-		if japanese := strings.TrimSpace(input.JapaneseName); japanese != "" &&
-			input.Name == strings.TrimSpace(existing.Name) &&
-			japanese != strings.TrimSpace(existing.JapaneseName) {
-			input.Name = japanese
-		}
-
 		var nameConflict models.JavIdol
 		nameErr := tx.
-			Select("id", "name", "japanese_name", "roman_name", "gender").
+			Select("id", "name", "roman_name", "gender").
 			Where("id <> ? AND name = ? AND gender = ?", idolID, input.Name, existing.Gender).
 			First(&nameConflict).Error
 		if nameErr == nil {
@@ -3492,16 +3478,15 @@ func (store *Store) UpdateJavIdol(ctx context.Context, idolID int64, input JavId
 		}
 
 		updates := map[string]any{
-			"name":          input.Name,
-			"roman_name":    strings.TrimSpace(input.RomanName),
-			"japanese_name": strings.TrimSpace(input.JapaneseName),
-			"chinese_name":  strings.TrimSpace(input.ChineseName),
-			"height_cm":     input.HeightCM,
-			"birth_date":    input.BirthDate,
-			"bust":          input.Bust,
-			"waist":         input.Waist,
-			"hips":          input.Hips,
-			"cup":           input.Cup,
+			"name":         input.Name,
+			"roman_name":   strings.TrimSpace(input.RomanName),
+			"chinese_name": strings.TrimSpace(input.ChineseName),
+			"height_cm":    input.HeightCM,
+			"birth_date":   input.BirthDate,
+			"bust":         input.Bust,
+			"waist":        input.Waist,
+			"hips":         input.Hips,
+			"cup":          input.Cup,
 		}
 		if input.DebutYear != nil {
 			if *input.DebutYear > 0 {
@@ -3573,7 +3558,7 @@ func validateJavIdolAliasesTx(tx *gorm.DB, idolID int64, gender string, aliases 
 	for _, alias := range aliases {
 		var ownerByName models.JavIdol
 		err := tx.
-			Select("id", "name", "japanese_name", "roman_name", "gender").
+			Select("id", "name", "roman_name", "gender").
 			Where("id <> ? AND name = ? AND gender = ?", idolID, alias, gender).
 			First(&ownerByName).Error
 		if err == nil {
@@ -3885,7 +3870,6 @@ func (store *Store) ListIdolsMissingProfile(ctx context.Context) ([]models.JavId
 		Joins("JOIN (?) solo_idols ON solo_idols.jav_idol_id = jav_idol.id", soloIdols).
 		Where(`
 (
-  japanese_name IS NULL OR japanese_name = '' OR
   roman_name IS NULL OR roman_name = '' OR
   chinese_name IS NULL OR chinese_name = '' OR
   height_cm IS NULL OR
@@ -3930,7 +3914,6 @@ func (store *Store) UpdateIdolProfile(ctx context.Context, idolID int64, info *m
 		updates[column] = value
 	}
 
-	addTextUpdate("japanese_name", idol.JapaneseName, info.JapaneseName)
 	addTextUpdate("roman_name", idol.RomanName, info.RomanName)
 	addTextUpdate("chinese_name", idol.ChineseName, info.ChineseName)
 	addIntUpdate("height_cm", idol.HeightCM, info.HeightCM)
@@ -3951,17 +3934,41 @@ func (store *Store) UpdateIdolProfile(ctx context.Context, idolID int64, info *m
 		updates["career_checked_at"] = time.Now().UTC()
 	}
 
-	if len(updates) == 0 {
+	if len(updates) == 0 && strings.TrimSpace(info.JapaneseName) == "" {
 		return false, nil
 	}
-	res := store.conn.WithContext(ctx).
-		Model(&models.JavIdol{}).
-		Where("id = ?", idolID).
-		Updates(updates)
-	if res.Error != nil {
-		return false, fmt.Errorf("update idol profile: %w", res.Error)
+	updated := false
+	err := store.conn.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		if len(updates) > 0 {
+			res := tx.Model(&models.JavIdol{}).
+				Where("id = ?", idolID).
+				Updates(updates)
+			if res.Error != nil {
+				return fmt.Errorf("update idol profile: %w", res.Error)
+			}
+			updated = res.RowsAffected > 0
+		}
+		// The provider's spelling has no column of its own any more; keep it
+		// searchable as an alias without taking another idol's name.
+		alias := strings.TrimSpace(info.JapaneseName)
+		if alias == "" {
+			return nil
+		}
+		res := tx.Exec(`INSERT INTO jav_idol_alias (jav_idol_id, alias, created_at)
+            SELECT id, ?, CURRENT_TIMESTAMP FROM jav_idol
+            WHERE id = ? AND ? NOT IN (coalesce(roman_name,''), coalesce(chinese_name,''))
+            AND NOT EXISTS (SELECT 1 FROM jav_idol WHERE name = ?)
+            ON CONFLICT(alias) DO NOTHING`, alias, idolID, alias, alias)
+		if res.Error != nil {
+			return fmt.Errorf("add idol profile alias: %w", res.Error)
+		}
+		updated = updated || res.RowsAffected > 0
+		return nil
+	})
+	if err != nil {
+		return false, err
 	}
-	return res.RowsAffected > 0, nil
+	return updated, nil
 }
 
 // ListVideosForJavScan loads fields used by the jav scanner.
@@ -4452,7 +4459,6 @@ func reclaimScrapedFemaleAsMaleTx(tx *gorm.DB, name string) (models.JavIdol, boo
 		idol.CoverJavID == nil &&
 		idol.BirthDate == nil &&
 		idol.RomanName == "" &&
-		idol.JapaneseName == "" &&
 		idol.ChineseName == "" &&
 		idol.HeightCM == nil &&
 		idol.Bust == nil &&
@@ -5614,7 +5620,7 @@ func moveJavIdolAliasesTx(tx *gorm.DB, canonical models.JavIdol, sources []model
 	seen := map[string]bool{}
 	addAlias := func(value string) {
 		alias := strings.TrimSpace(value)
-		if alias == "" || alias == canonical.Name || alias == canonical.RomanName || alias == canonical.JapaneseName || alias == canonical.ChineseName {
+		if alias == "" || alias == canonical.Name || alias == canonical.RomanName || alias == canonical.ChineseName {
 			return
 		}
 		key := strings.ToLower(alias)

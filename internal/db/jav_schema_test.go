@@ -25,7 +25,7 @@ func TestJavSchemaOmitsFrontendEnglishMetadataColumns(t *testing.T) {
 		"id", "jav_studio_id", "alias", "created_at",
 	})
 	assertTableColumns(t, db, "jav_idol", []string{
-		"id", "gender", "name", "roman_name", "japanese_name", "chinese_name", "height_cm",
+		"id", "gender", "name", "roman_name", "chinese_name", "height_cm",
 		"birth_date", "bust", "waist", "hips", "cup", "created_at", "updated_at",
 		"cover_jav_id", "cover_crop_left", "cover_image", "cover_crop_top",
 		"debut_year", "retire_year", "career_checked_at",

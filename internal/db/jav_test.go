@@ -791,10 +791,9 @@ func TestListJavFavoriteGroupsCountsOnlyVisibleItems(t *testing.T) {
 	emptySeries, visibleSeries = series[0], series[1]
 
 	visibleIdol := models.JavIdol{
-		Name:         "Visible Idol",
-		RomanName:    "Visible Roman",
-		JapaneseName: "可視女优",
-		ChineseName:  "可见女优",
+		Name:        "Visible Idol",
+		RomanName:   "Visible Roman",
+		ChineseName: "可见女优",
 	}
 	emptyIdol := models.JavIdol{Name: "Empty Idol", ChineseName: "空女优"}
 	if err := db.Create(&[]models.JavIdol{visibleIdol, emptyIdol}).Error; err != nil {
@@ -892,8 +891,8 @@ func TestListJavFavoriteGroupsCountsOnlyVisibleItems(t *testing.T) {
 
 	assertFavoriteGroupCount(JavFavoriteEntityJav, 1)
 	idolItems := assertFavoriteGroupCount(JavFavoriteEntityIdol, 1)
-	if idolItems[0].RomanName != "Visible Roman" || idolItems[0].JapaneseName != "可視女优" || idolItems[0].ChineseName != "可见女优" {
-		t.Fatalf("ListJavFavoriteGroupItems(%s) names = roman %q japanese %q chinese %q", JavFavoriteEntityIdol, idolItems[0].RomanName, idolItems[0].JapaneseName, idolItems[0].ChineseName)
+	if idolItems[0].RomanName != "Visible Roman" || idolItems[0].ChineseName != "可见女优" {
+		t.Fatalf("ListJavFavoriteGroupItems(%s) names = roman %q chinese %q", JavFavoriteEntityIdol, idolItems[0].RomanName, idolItems[0].ChineseName)
 	}
 	assertFavoriteGroupCount(JavFavoriteEntityStudio, 1)
 	assertFavoriteGroupCount(JavFavoriteEntitySeries, 1)
@@ -3821,9 +3820,8 @@ func TestMergeJavIdolsOnlyUsesSourceNameAsAlias(t *testing.T) {
 	}
 	canonical := models.JavIdol{Name: "Main Idol"}
 	source := models.JavIdol{
-		Name:         "Alias Idol",
-		JapaneseName: "合并女优",
-		ChineseName:  "合并中文名",
+		Name:        "Alias Idol",
+		ChineseName: "合并中文名",
 	}
 	if err := db.Create(&canonical).Error; err != nil {
 		t.Fatalf("create canonical idol: %v", err)
@@ -3937,17 +3935,16 @@ func TestUpdateJavIdolUpdatesProfileAndAliases(t *testing.T) {
 	createVideoLocationsForVideos(t, db, video)
 
 	updated, err := deps.store.UpdateJavIdol(ctx, idol.ID, JavIdolUpdateInput{
-		Name:         "New Idol",
-		RomanName:    "New Roman",
-		JapaneseName: "新しい女優",
-		ChineseName:  "新女优",
-		HeightCM:     nil,
-		BirthDate:    &birth,
-		Bust:         intPtr(88),
-		Waist:        intPtr(57),
-		Hips:         intPtr(86),
-		Cup:          intPtr(5),
-		Aliases:      []string{"New Alias", "New Idol", "New Alias"},
+		Name:        "New Idol",
+		RomanName:   "New Roman",
+		ChineseName: "新女优",
+		HeightCM:    nil,
+		BirthDate:   &birth,
+		Bust:        intPtr(88),
+		Waist:       intPtr(57),
+		Hips:        intPtr(86),
+		Cup:         intPtr(5),
+		Aliases:     []string{"New Alias", "New Idol", "New Alias"},
 	}, nil)
 	if err != nil {
 		t.Fatalf("UpdateJavIdol: %v", err)
@@ -4347,9 +4344,8 @@ func TestUpdateJavIdolReportsConflictingActor(t *testing.T) {
 	ctx := context.Background()
 
 	owner := models.JavIdol{
-		Name:         "めぐり（藤浦めぐ）",
-		JapaneseName: "藤浦めぐ",
-		Gender:       models.ActorGenderFemale,
+		Name:   "めぐり（藤浦めぐ）",
+		Gender: models.ActorGenderFemale,
 	}
 	if err := gdb.Create(&owner).Error; err != nil {
 		t.Fatalf("create owner idol: %v", err)

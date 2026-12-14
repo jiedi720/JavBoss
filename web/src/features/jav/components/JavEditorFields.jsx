@@ -67,7 +67,6 @@ export function buildIdolSearchText(idol, preferChineseName) {
     getIdolDisplayName(idol, preferChineseName),
     idol?.name,
     idol?.roman_name,
-    idol?.japanese_name,
     idol?.chinese_name,
     ...aliases,
   ]
@@ -80,7 +79,6 @@ export function javEditIdolNames(idol, preferChineseName) {
     getIdolDisplayName(idol, preferChineseName),
     idol?.name,
     idol?.roman_name,
-    idol?.japanese_name,
     idol?.chinese_name,
     ...(Array.isArray(idol?.aliases) ? idol.aliases : []),
   ]

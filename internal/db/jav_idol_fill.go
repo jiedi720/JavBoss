@@ -15,15 +15,14 @@ import (
 
 // JavIdolProfileInput is a scraped actress profile ready to be persisted.
 type JavIdolProfileInput struct {
-	Name         string
-	JapaneseName string
-	RomanName    string
-	ChineseName  string
-	HeightCM     int
-	Bust         int
-	Waist        int
-	Hips         int
-	Cup          int
+	Name        string
+	RomanName   string
+	ChineseName string
+	HeightCM    int
+	Bust        int
+	Waist       int
+	Hips        int
+	Cup         int
 	// BirthDate is a Unix timestamp in seconds, zero when unknown.
 	BirthDate int64
 	// DebutYear / RetireYear come from the profile's AV出演期間 line; 0 means the
@@ -51,10 +50,7 @@ type JavIdolFillInput struct {
 // second, so filling never creates a duplicate row for a known actress. Without
 // Overwrite only the fields that are still empty are written.
 func (store *Store) FillJavIdolFromProfile(ctx context.Context, input JavIdolFillInput) (*models.JavIdol, []string, error) {
-	displayName := strings.TrimSpace(input.Profile.JapaneseName)
-	if displayName == "" {
-		displayName = strings.TrimSpace(input.Profile.Name)
-	}
+	displayName := strings.TrimSpace(input.Profile.Name)
 	if displayName == "" {
 		return nil, nil, errors.New("actress name is required")
 	}
@@ -108,7 +104,6 @@ func (store *Store) FillJavIdolFromProfile(ctx context.Context, input JavIdolFil
 			filled = append(filled, column)
 		}
 
-		applyText("japanese_name", idol.JapaneseName, input.Profile.JapaneseName)
 		applyText("roman_name", idol.RomanName, input.Profile.RomanName)
 		applyText("chinese_name", idol.ChineseName, input.Profile.ChineseName)
 		applyNumber("height_cm", idol.HeightCM, input.Profile.HeightCM)
