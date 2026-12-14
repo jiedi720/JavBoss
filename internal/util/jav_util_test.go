@@ -159,8 +159,12 @@ func TestExtractFC2PPVCodesFromName(t *testing.T) {
 			if got := util.ExtractCodeFromName(tc.filename); !slices.Equal(got, tc.want) {
 				t.Fatalf("codes = %v, want %v", got, tc.want)
 			}
-			if got := util.ExtractUncensoredCodesFromName(tc.filename); !slices.Equal(got, tc.want) {
-				t.Fatalf("uncensored codes = %v, want %v", got, tc.want)
+			got := util.ExtractJavCodeCandidates(tc.filename)
+			if !slices.Equal(got.FC2, tc.want) || len(got.Censored) != 0 || len(got.Uncensored) != 0 {
+				t.Fatalf("candidates = %+v, want only FC2 %v", got, tc.want)
+			}
+			if uncensored := util.ExtractUncensoredCodesFromName(tc.filename); len(uncensored) != 0 {
+				t.Fatalf("FC2 leaked into uncensored codes: %v", uncensored)
 			}
 		})
 	}
@@ -169,6 +173,81 @@ func TestExtractFC2PPVCodesFromName(t *testing.T) {
 			if strings.HasPrefix(code, "FC2-PPV-") {
 				t.Fatalf("invalid FC2 filename %q produced code %q", filename, code)
 			}
+		}
+	}
+}
+
+// TestExtractJavCodeCandidatesKeepsFC2Separate pins the reason FC2 is its own
+// group: the generic censored regex would answer "HHD-800" for a mirrored
+// filename and the generic uncensored one "PPV-2608885".
+func TestExtractJavCodeCandidatesKeepsFC2Separate(t *testing.T) {
+	for _, filename := range []string{
+		"hhd800.com@FC2-PPV-2608885-1080p.mp4",
+		"【高清】FC2-PPV-2608885 中文字幕.mp4",
+		"FC2-PPV-2608885-C.mp4",
+	} {
+		got := util.ExtractJavCodeCandidates(filename)
+		if !slices.Equal(got.FC2, []string{"FC2-PPV-2608885"}) {
+			t.Fatalf("%s: FC2 = %v, want [FC2-PPV-2608885]", filename, got.FC2)
+		}
+		if len(got.Censored) != 0 || len(got.Uncensored) != 0 {
+			t.Fatalf("%s: censored = %v, uncensored = %v; want both empty", filename, got.Censored, got.Uncensored)
+		}
+	}
+}
+
+func TestExtractJavCodeCandidatesGroups(t *testing.T) {
+	tests := []struct {
+		input                string
+		censored, uncensored []string
+		fc2                  []string
+	}{
+		{input: "IPX-633.mp4", censored: []string{"IPX-633"}, uncensored: []string{"IPX-633"}},
+		{input: "HEYZO-0945.mp4", censored: []string{"HEYZO-945"}, uncensored: []string{"HEYZO-0945"}},
+		{input: "030919_047.mp4", uncensored: []string{"030919_047"}},
+		{input: "259LUXU-1906.mp4", censored: []string{"259LUXU-1906", "LUXU-1906"}},
+		{input: "fc2-ppv-1234567.mp4", fc2: []string{"FC2-PPV-1234567"}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.input, func(t *testing.T) {
+			got := util.ExtractJavCodeCandidates(tt.input)
+			if !slices.Equal(got.Censored, tt.censored) {
+				t.Fatalf("%s: censored = %v, want %v", tt.input, got.Censored, tt.censored)
+			}
+			if !slices.Equal(got.Uncensored, tt.uncensored) {
+				t.Fatalf("%s: uncensored = %v, want %v", tt.input, got.Uncensored, tt.uncensored)
+			}
+			if !slices.Equal(got.FC2, tt.fc2) {
+				t.Fatalf("%s: fc2 = %v, want %v", tt.input, got.FC2, tt.fc2)
+			}
+		})
+	}
+}
+
+func TestNormalizeJavCode(t *testing.T) {
+	for _, tc := range []struct{ in, want string }{
+		{" ipx-228 ", "IPX-228"},
+		{"259luxu-1906", "259LUXU-1906"},
+		{"", ""},
+	} {
+		if got := util.NormalizeJavCode(tc.in); got != tc.want {
+			t.Errorf("NormalizeJavCode(%q) = %q, want %q", tc.in, got, tc.want)
+		}
+	}
+}
+
+func TestNormalizeJavScrapeOverride(t *testing.T) {
+	for _, tc := range []struct{ in, want string }{
+		{"", ""},
+		{":skip", ":skip"},
+		{":SKIP", ":skip"},
+		{":manual:abc-001", ":manual:ABC-001"},
+		{":MANUAL: fc2ppv1234567 ", ":manual:FC2PPV1234567"},
+		{":manual:", ""},
+		{" ipx-228 ", "IPX-228"},
+	} {
+		if got := util.NormalizeJavScrapeOverride(tc.in); got != tc.want {
+			t.Errorf("NormalizeJavScrapeOverride(%q) = %q, want %q", tc.in, got, tc.want)
 		}
 	}
 }

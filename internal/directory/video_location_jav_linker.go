@@ -122,7 +122,7 @@ func processVideoLocationJavLink(ctx context.Context, locationID int64) error {
 		return err
 	}
 
-	override := normalizeJavScrapeOverride(v.JavScrapeOverride)
+	override := util.NormalizeJavScrapeOverride(v.JavScrapeOverride)
 	if override == models.JavScrapeOverrideSkip {
 		return nil
 	}
@@ -137,7 +137,7 @@ func processVideoLocationJavLink(ctx context.Context, locationID int64) error {
 			return nil
 		}
 	} else if v.JavID != nil {
-		if strings.EqualFold(strings.TrimSpace(v.JavCode), forcedCode) {
+		if matchesForcedJavCode(v.JavCode, forcedCode) {
 			return nil
 		}
 		if err := db.Default().ClearVideoLocationJavIDForVideo(ctx, v.LocationID, v.VideoID, v.UpdatedAt); err != nil {
@@ -148,20 +148,22 @@ func processVideoLocationJavLink(ctx context.Context, locationID int64) error {
 		v.JavCode = ""
 	}
 
-	possibleCodes := javScrapeCodesForVideo(filename, forcedCode)
-	if len(possibleCodes) == 0 {
+	candidates := javScrapeCodesForVideo(filename, forcedCode)
+	if candidates.Empty() {
+		return nil
+	}
+	localCodes := candidates.All()
+	// A manual code keeps the spelling the user typed even when the provider
+	// answers with a canonical form, so the existing record is found first.
+	if forcedCode != "" && forcedCode != localCodes[0] {
+		localCodes = append([]string{forcedCode}, localCodes...)
+	}
+
+	if linked := linkExistingJav(ctx, v, localCodes); linked {
 		return nil
 	}
 
-	if linked := linkExistingJav(ctx, v, possibleCodes); linked {
-		return nil
-	}
-
-	uncensoredPossibleCodes := util.ExtractUncensoredCodesFromName(filename)
-	if forcedCode != "" {
-		uncensoredPossibleCodes = possibleCodes
-	}
-	info, err := scrape.ResolveJavByCodes(ctx, possibleCodes, uncensoredPossibleCodes)
+	info, err := scrape.ResolveJavCandidates(ctx, candidates)
 	if errors.Is(err, scrape.ErrNotFound) {
 		return nil
 	}
@@ -238,38 +240,41 @@ func linkJavByCodes(ctx context.Context, v *db.JavScanVideo, codes []string) boo
 	return false
 }
 
-func javScrapeCodesForVideo(filename, forcedCode string) []string {
+func javScrapeCodesForVideo(filename, forcedCode string) util.JavCodeCandidates {
 	forcedCode = strings.TrimSpace(forcedCode)
-	if forcedCode != "" {
-		return []string{forcedCode}
+	if fc2, ok := util.NormalizeFC2Code(forcedCode); ok {
+		return util.JavCodeCandidates{FC2: []string{fc2}}
 	}
-	return util.ExtractCodeFromName(filename)
+	if forcedCode != "" {
+		// A manual code goes into the censored group only: orderedSourcesForCode
+		// classifies it on its own, so an uncensored code still gets the
+		// uncensored priority list without also being queried as censored.
+		return util.JavCodeCandidates{Censored: []string{forcedCode}}
+	}
+	return util.ExtractJavCodeCandidates(filename)
 }
 
-func normalizeJavScrapeOverride(raw string) string {
-	raw = strings.TrimSpace(raw)
-	if strings.EqualFold(raw, models.JavScrapeOverrideSkip) {
-		return models.JavScrapeOverrideSkip
+// matchesForcedJavCode reports whether the linked code already is the forced
+// one, comparing FC2 codes in their canonical form so FC2-PPV-0012345 and
+// fc2ppv12345-style spellings are not re-scraped on every scan.
+func matchesForcedJavCode(linked, forced string) bool {
+	if strings.EqualFold(strings.TrimSpace(linked), strings.TrimSpace(forced)) {
+		return true
 	}
-	if strings.HasPrefix(strings.ToLower(raw), models.JavScrapeOverrideManualPrefix) {
-		code := strings.TrimSpace(raw[len(models.JavScrapeOverrideManualPrefix):])
-		if code == "" {
-			return ""
-		}
-		return models.JavScrapeOverrideManualPrefix + strings.ToUpper(code)
+	fc2, ok := util.NormalizeFC2Code(forced)
+	if !ok {
+		return false
 	}
-	return strings.ToUpper(raw)
+	current, ok := util.NormalizeFC2Code(linked)
+	return ok && current == fc2
 }
 
 func forcedJavScrapeCode(override string) string {
-	override = normalizeJavScrapeOverride(override)
+	override = util.NormalizeJavScrapeOverride(override)
 	if override == "" || override == models.JavScrapeOverrideSkip {
 		return ""
 	}
-	if strings.HasPrefix(strings.ToLower(override), models.JavScrapeOverrideManualPrefix) {
-		return strings.TrimSpace(override[len(models.JavScrapeOverrideManualPrefix):])
-	}
-	return override
+	return strings.TrimSpace(strings.TrimPrefix(override, models.JavScrapeOverrideManualPrefix))
 }
 
 func enqueueCover(code string) {

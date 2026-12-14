@@ -84,10 +84,12 @@ func orderedSourcesForCode(code string) []lookupSource {
 		seen[s.provider] = true
 	}
 
-	// Specialised providers lead the list; their fields take priority.
+	// Specialised providers lead the list; their fields take priority. JavBus
+	// and JavDB are ordinary entries already present in the configured
+	// priority, so leave them in place instead of hoisting them ahead of DMM.
 	special := make([]lookupSource, 0, 2)
 	for _, p := range providersForCode(code) {
-		if p == ProviderUnknown || seen[p] {
+		if p == ProviderUnknown || p == ProviderJavBus || p == ProviderJavDB || seen[p] {
 			continue
 		}
 		seen[p] = true

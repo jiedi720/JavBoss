@@ -5,54 +5,76 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+
+	"javboss/internal/util"
 )
 
-// ResolveJavByCodes queries the default client using the automatic provider strategy.
+// ResolveJavCandidates queries the default client using the automatic provider
+// strategy, walking the censored, uncensored and FC2 candidate groups in order.
+func ResolveJavCandidates(ctx context.Context, candidates util.JavCodeCandidates) (*JavInfo, error) {
+	return defaultMetadataClient.ResolveJavCandidates(ctx, candidates)
+}
+
+// ResolveJavByCodes is the legacy two-list entry point. It keeps the old
+// signature for callers that still separate the lists themselves and walks the
+// censored candidates before the uncensored ones, with no FC2 group.
 func ResolveJavByCodes(ctx context.Context, possibleCodes, uncensoredPossibleCodes []string) (*JavInfo, error) {
 	return defaultMetadataClient.ResolveJavByCodes(ctx, possibleCodes, uncensoredPossibleCodes)
 }
 
-// ResolveJavByCodes resolves each candidate through the multi-source aggregator,
-// then tries uncensoredPossibleCodes through Avsox. The aggregator walks the
-// configured sources one at a time in priority order and stops as soon as the
-// record is complete, so one good source costs one request. It returns the first
-// successful code. Empty results and ErrNotFound advance to the next candidate.
-// Other lookup errors are collected and returned only if no lookup succeeds;
-// ErrNotFound is returned when all lookups miss.
+// ResolveJavCandidates resolves the candidates group by group: censored first,
+// then uncensored, then FC2. Inside a group every code goes through the
+// multi-source aggregator, which walks the configured source priority for that
+// code's own category and stops as soon as the record is complete. It returns
+// the first successful code. Empty results and ErrNotFound advance to the next
+// candidate. Other lookup errors are collected and returned only if no lookup
+// succeeds; ErrNotFound is returned when all lookups miss.
 // Cancellation or expiration of ctx stops resolution immediately.
+func (c *MetadataClient) ResolveJavCandidates(ctx context.Context, candidates util.JavCodeCandidates) (*JavInfo, error) {
+	groups := [3][]string{candidates.Censored, candidates.Uncensored, candidates.FC2}
+	return c.resolveCandidateGroups(ctx, groups[:])
+}
+
+// ResolveJavByCodes resolves each candidate through the multi-source aggregator.
+// It is kept for the pre-grouping call sites: the censored candidates are tried
+// first, then the uncensored ones, and a code listed in both is only queried
+// once.
 func (c *MetadataClient) ResolveJavByCodes(ctx context.Context, possibleCodes, uncensoredPossibleCodes []string) (*JavInfo, error) {
+	groups := [3][]string{possibleCodes, uncensoredPossibleCodes, nil}
+	return c.resolveCandidateGroups(ctx, groups[:])
+}
+
+func (c *MetadataClient) resolveCandidateGroups(ctx context.Context, groups [][]string) (*JavInfo, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
 	var failures []error
-	for _, code := range possibleCodes {
-		info, err := c.resolveAggregated(ctx, code)
-		if ctxErr := ctx.Err(); ctxErr != nil {
-			return nil, ctxErr
-		}
-		if err != nil {
-			if !errors.Is(err, ErrNotFound) {
-				failures = append(failures, fmt.Errorf("resolve jav code=%s: %w", code, err))
+	// A filename usually yields the same code from both extraction rules; query
+	// it once, in the group it was first found in.
+	seen := make(map[string]struct{})
+	for _, group := range groups {
+		for _, code := range group {
+			code = util.NormalizeJavCode(code)
+			if code == "" {
+				continue
 			}
-			continue
-		}
-		if info != nil {
-			return info, nil
-		}
-	}
-	for _, code := range uncensoredPossibleCodes {
-		info, err := c.LookupJavByCode(ctx, code, ProviderAvsox)
-		if ctxErr := ctx.Err(); ctxErr != nil {
-			return nil, ctxErr
-		}
-		if err != nil {
-			if !errors.Is(err, ErrNotFound) {
-				failures = append(failures, fmt.Errorf("resolve jav avsox code=%s: %w", code, err))
+			if _, dup := seen[code]; dup {
+				continue
 			}
-			continue
-		}
-		if info != nil {
-			return info, nil
+			seen[code] = struct{}{}
+			info, err := c.resolveAggregated(ctx, code)
+			if ctxErr := ctx.Err(); ctxErr != nil {
+				return nil, ctxErr
+			}
+			if err != nil {
+				if !errors.Is(err, ErrNotFound) {
+					failures = append(failures, fmt.Errorf("resolve jav code=%s: %w", code, err))
+				}
+				continue
+			}
+			if info != nil {
+				return info, nil
+			}
 		}
 	}
 	if len(failures) > 0 {
@@ -72,7 +94,7 @@ func providersForCode(code string) []Provider {
 	}
 	switch {
 	case strings.HasPrefix(code, "FC2-PPV-"):
-		return nil // Try FC2 through the uncensored AVSOX fallback.
+		return nil // FC2 sources come from the configured FC2 priority list.
 	case strings.HasPrefix(code, "GANA-"):
 		return []Provider{ProviderJavMenu, ProviderJavBus}
 	case strings.HasPrefix(code, "STARS-"):

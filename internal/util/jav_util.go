@@ -5,6 +5,8 @@ import (
 	"path/filepath"
 	"regexp"
 	"strings"
+
+	"javboss/internal/models"
 )
 
 // Accept patterns like "ipx-633", "ipx633", "ipx633_ch", "ipx-714c" (letter suffix ignored).
@@ -22,18 +24,73 @@ var (
 )
 
 func ExtractCodeFromName(name string) []string {
-	base := strings.TrimSuffix(filepath.Base(name), filepath.Ext(name))
-	var out []string
-	seen := make(map[string]struct{})
-
-	appendUniqueCodes(&out, seen, extractCensoredCodesFromName(base))
-	appendUniqueCodes(&out, seen, extractUncensoredCodesFromName(base))
-	return out
+	return ExtractJavCodeCandidates(name).All()
 }
 
 func ExtractUncensoredCodesFromName(name string) []string {
+	return ExtractJavCodeCandidates(name).Uncensored
+}
+
+// JavCodeCandidates keeps the codes a filename yields in the group they belong
+// to: censored works, uncensored works and FC2 PPV works. FC2 is kept apart
+// because the generic patterns truncate its PPV number and pick up site-name
+// prefixes from the same filename.
+type JavCodeCandidates struct {
+	Censored   []string
+	Uncensored []string
+	FC2        []string
+}
+
+// NormalizeJavCode uppercases a code while keeping separators and leading zeros.
+func NormalizeJavCode(code string) string {
+	return strings.ToUpper(strings.TrimSpace(code))
+}
+
+// NormalizeJavScrapeOverride uppercases a scrape override while keeping its
+// skip/manual mode so callers can tell a manual code from an automatic one.
+func NormalizeJavScrapeOverride(raw string) string {
+	raw = strings.TrimSpace(raw)
+	if strings.EqualFold(raw, models.JavScrapeOverrideSkip) {
+		return models.JavScrapeOverrideSkip
+	}
+	if strings.HasPrefix(strings.ToLower(raw), models.JavScrapeOverrideManualPrefix) {
+		code := strings.TrimSpace(raw[len(models.JavScrapeOverrideManualPrefix):])
+		if code == "" {
+			return ""
+		}
+		return models.JavScrapeOverrideManualPrefix + NormalizeJavCode(code)
+	}
+	return NormalizeJavCode(raw)
+}
+
+// ExtractJavCodeCandidates splits the codes found in a filename into censored,
+// uncensored and FC2 groups. An FC2 filename yields only the FC2 group: the
+// generic patterns would also produce a truncated PPV number.
+func ExtractJavCodeCandidates(name string) JavCodeCandidates {
 	base := strings.TrimSuffix(filepath.Base(name), filepath.Ext(name))
-	return extractUncensoredCodesFromName(base)
+	if codes := extractFC2PPVCodes(base); len(codes) > 0 {
+		return JavCodeCandidates{FC2: codes}
+	}
+	return JavCodeCandidates{
+		Censored:   extractCensoredCodesFromName(base),
+		Uncensored: extractUncensoredCodesFromName(base),
+	}
+}
+
+// All flattens the groups in lookup order (censored, uncensored, FC2) without
+// repeating a code that matched more than one extraction rule.
+func (codes JavCodeCandidates) All() []string {
+	var out []string
+	seen := make(map[string]struct{})
+	appendUniqueCodes(&out, seen, codes.Censored)
+	appendUniqueCodes(&out, seen, codes.Uncensored)
+	appendUniqueCodes(&out, seen, codes.FC2)
+	return out
+}
+
+// Empty reports whether no candidate code was found.
+func (codes JavCodeCandidates) Empty() bool {
+	return len(codes.Censored) == 0 && len(codes.Uncensored) == 0 && len(codes.FC2) == 0
 }
 
 func extractFC2PPVCodes(base string) []string {
@@ -46,8 +103,10 @@ func extractFC2PPVCodes(base string) []string {
 }
 
 func extractUncensoredCodesFromName(base string) []string {
-	if codes := extractFC2PPVCodes(base); len(codes) > 0 {
-		return codes
+	// FC2 lives in its own candidate group; the generic patterns would only
+	// yield truncated PPV numbers here.
+	if fc2PPVCodeRe.MatchString(base) {
+		return nil
 	}
 	var out []string
 	seen := make(map[string]struct{})
@@ -168,7 +227,7 @@ func appendUniqueCodes(out *[]string, seen map[string]struct{}, codes []string) 
 }
 
 func appendUniqueCode(out *[]string, seen map[string]struct{}, code string) {
-	code = strings.ToUpper(strings.TrimSpace(code))
+	code = NormalizeJavCode(code)
 	if code == "" {
 		return
 	}
