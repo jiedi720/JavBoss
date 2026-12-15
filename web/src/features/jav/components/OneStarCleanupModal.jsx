@@ -191,7 +191,7 @@ export default function OneStarCleanupModal({ open, onClose, onOpenJav }) {
                     code={item.code}
                     onOpenItem={onOpenJav}
                     zIndex={1700}   // AppModal 的 MUI Modal root 是 1600，1400 会被弹窗盖住
-                    className="shrink-0 cursor-default rounded px-1 font-medium tabular-nums transition-colors hover:bg-zinc-100 hover:text-blue-600 hover:underline hover:underline-offset-2 dark:hover:bg-ui-hover dark:hover:text-blue-300"
+                    className="shrink-0 cursor-default rounded px-1 font-medium tabular-nums transition-colors hover:bg-zinc-100 hover:text-blue-600 dark:hover:bg-ui-hover dark:hover:text-blue-300"
                   >
                     {item.code}
                   </JavHoverCard>
