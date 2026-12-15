@@ -593,7 +593,7 @@ export default function JavStatsPage({ query = '', onOpenStudio, onOpenSeries, o
 
       {error ? <p className="mb-3 text-sm text-red-600 dark:text-red-400">{error}</p> : null}
 
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2 2xl:min-h-0 2xl:flex-1 2xl:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)_minmax(0,0.85fr)]">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2 2xl:min-h-0 2xl:flex-1 2xl:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)_minmax(0,0.85fr)_minmax(0,0.85fr)]">
         <div className="flex min-w-0 flex-col gap-4 lg:col-span-2 2xl:col-span-1 2xl:min-h-0 2xl:overflow-y-auto 2xl:pr-1">
           <div className="grid shrink-0 grid-cols-2 gap-3 xl:grid-cols-4">
             <StatCard
