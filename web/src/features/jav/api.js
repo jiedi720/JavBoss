@@ -269,6 +269,19 @@ export async function bumpJavOrgasm(id, delta) {
   return res.json()
 }
 
+// 手动修改「最近一次高潮」时间：只传时间戳（秒），不改次数。
+export async function setJavOrgasmAt(id, at) {
+  const res = await apiFetch(`/jav/items/${encodeURIComponent(id)}/orgasm`, {
+    method: 'PATCH',
+    headers: jsonHeaders,
+    body: JSON.stringify({ at }),
+  })
+  if (!res.ok) {
+    throw await apiError(res)
+  }
+  return res.json()
+}
+
 // The JAV list filters, without pagination or sorting. Saving an item sends the
 // same filters so the backend can report whether it still belongs to the list.
 export function javFilterParams({

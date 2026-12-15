@@ -191,9 +191,41 @@ const formatOrgasmAt = (unixSeconds) =>
     hour12: false,
   })
 
-function JavOrgasmEditor({ count, lastAt, saving, error, onBump }) {
+// datetime-local 输入框按 Asia/Shanghai 显示和解析，避免浏览器时区不同把时间改偏。
+const formatOrgasmInput = (unixSeconds) => {
+  const parts = new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'Asia/Shanghai',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+  }).formatToParts(new Date(unixSeconds * 1000))
+  const map = Object.fromEntries(parts.map((part) => [part.type, part.value]))
+  return `${map.year}-${map.month}-${map.day}T${map.hour}:${map.minute}`
+}
+
+function JavOrgasmEditor({ count, lastAt, saving, error, onBump, onSetAt }) {
   const total = Math.max(0, Math.floor(Number(count) || 0))
   const recent = Number(lastAt) > 0 ? formatOrgasmAt(Number(lastAt)) : ''
+  const [editing, setEditing] = useState(false)
+  const [value, setValue] = useState('')
+
+  const startEdit = () => {
+    const base = Number(lastAt) > 0 ? Number(lastAt) : Math.floor(Date.now() / 1000)
+    setValue(formatOrgasmInput(base))
+    setEditing(true)
+  }
+
+  const saveEdit = async () => {
+    if (!value) return
+    const timestamp = Math.floor(new Date(`${value}:00+08:00`).getTime() / 1000)
+    if (!Number.isFinite(timestamp) || timestamp <= 0) return
+    const ok = await onSetAt?.(timestamp)
+    if (ok) setEditing(false)
+  }
+
   return (
     <span
       role="group"
@@ -224,9 +256,50 @@ function JavOrgasmEditor({ count, lastAt, saving, error, onBump }) {
       >
         {zh('撤销', 'Undo')}
       </button>
-      {recent ? (
-        <span className="text-[11px] text-gray-400 dark:text-ui-faint">
-          {zh(`最近：${recent}`, `Last: ${recent}`)}
+      {editing ? (
+        <span className="inline-flex flex-wrap items-center gap-1.5">
+          <input
+            type="datetime-local"
+            step="60"
+            aria-label={zh('最近一次高潮时间', 'Last orgasm time')}
+            value={value}
+            onChange={(event) => setValue(event.target.value)}
+            disabled={saving}
+            className="rounded-md border border-gray-300 bg-white px-2 py-1 text-[11px] text-gray-700 dark:border-ui-border dark:bg-ui-surface dark:text-ui-secondary"
+          />
+          <button
+            type="button"
+            className="rounded-md border border-gray-300 bg-white px-2 py-1 text-[11px] font-medium text-gray-700 transition hover:border-gray-400 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50 dark:border-ui-border dark:bg-ui-surface dark:text-ui-secondary dark:hover:bg-ui-hover"
+            onClick={saveEdit}
+            disabled={saving || !value}
+          >
+            {zh('保存', 'Save')}
+          </button>
+          <button
+            type="button"
+            className="rounded-md border border-gray-200 bg-white px-2 py-1 text-[11px] text-gray-500 transition hover:border-gray-300 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50 dark:border-ui-border dark:bg-ui-surface dark:text-ui-faint dark:hover:bg-ui-hover"
+            onClick={() => setEditing(false)}
+            disabled={saving}
+          >
+            {zh('取消', 'Cancel')}
+          </button>
+        </span>
+      ) : total > 0 ? (
+        <span className="inline-flex flex-wrap items-center gap-1.5">
+          {recent ? (
+            <span className="text-[11px] text-gray-400 dark:text-ui-faint">
+              {zh(`最近：${recent}`, `Last: ${recent}`)}
+            </span>
+          ) : null}
+          <button
+            type="button"
+            className="rounded-md border border-gray-200 bg-white px-2 py-1.5 text-[11px] text-gray-500 transition hover:border-gray-300 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50 dark:border-ui-border dark:bg-ui-surface dark:text-ui-faint dark:hover:border-ui-faint dark:hover:bg-ui-hover"
+            onClick={startEdit}
+            disabled={saving}
+            title={zh('手动修改最近一次高潮时间', 'Edit the last orgasm time')}
+          >
+            {zh('修改时间', 'Edit time')}
+          </button>
         </span>
       ) : null}
       {error ? (
@@ -563,6 +636,7 @@ export default function JavDetailModal({
   orgasmSaving,
   orgasmError,
   onOrgasmBump,
+  onOrgasmAtChange,
   onSelectStudio,
   onSelectSeries,
   onSelectIdol,
@@ -1279,6 +1353,7 @@ export default function JavDetailModal({
                     saving={orgasmSaving}
                     error={orgasmError}
                     onBump={onOrgasmBump}
+                    onSetAt={onOrgasmAtChange}
                   />
                 </div>
               </section>

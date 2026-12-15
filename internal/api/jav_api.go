@@ -934,11 +934,39 @@ func bumpJavOrgasm(c *gin.Context) {
 		return
 	}
 	var req struct {
-		Delta *int `json:"delta"`
+		Delta *int   `json:"delta"`
+		At    *int64 `json:"at"`
 	}
 	// 空 body 也允许：缺省视为 +1，方便「点一下记一次」的客户端。
 	if err := c.ShouldBindJSON(&req); err != nil && !errors.Is(err, io.EOF) {
 		respondLocalizedError(c, http.StatusBadRequest, "请求体无效", "Invalid request body")
+		return
+	}
+	if req.At != nil {
+		if req.Delta != nil {
+			respondLocalizedError(c, http.StatusBadRequest, "delta 和 at 不能同时传", "delta and at cannot be combined")
+			return
+		}
+		at := *req.At
+		if at <= 0 {
+			respondLocalizedError(c, http.StatusBadRequest, "高潮时间无效", "Invalid orgasm time")
+			return
+		}
+		count, lastAt, err := dbpkg.Default().SetJavOrgasmAt(c.Request.Context(), id, at)
+		if err != nil {
+			if errors.Is(err, gorm.ErrRecordNotFound) {
+				respondLocalizedError(c, http.StatusNotFound, "JAV 作品不存在", "JAV item does not exist")
+				return
+			}
+			if errors.Is(err, dbpkg.ErrOrgasmNotRecorded) {
+				respondLocalizedError(c, http.StatusBadRequest, "请先记录一次高潮再修改时间", "Record one orgasm before setting the time")
+				return
+			}
+			logging.Error("set jav orgasm time id=%d at=%d: %v", id, at, err)
+			respondLocalizedError(c, http.StatusInternalServerError, "修改高潮时间失败", "Failed to update the orgasm time")
+			return
+		}
+		c.JSON(http.StatusOK, gin.H{"count": count, "last_at": lastAt})
 		return
 	}
 	delta := 1

@@ -11,7 +11,7 @@ import { getJavDisplayTitle } from '@/utils/jav'
 import { normalizeJavTitleMaxRows } from '@/features/jav/presentation'
 import { openJavDBWithAssist } from '@/utils/javdb'
 import { buildExternalLinks } from '@/features/jav/externalLinks'
-import { bumpJavOrgasm } from '@/features/jav/api'
+import { bumpJavOrgasm, setJavOrgasmAt } from '@/features/jav/api'
 import { useStore } from '@/store'
 import { getErrorMessage } from '@/utils/errors'
 import { isUserJavTag } from '@/constants/jav'
@@ -312,6 +312,36 @@ export default function useJavItemActions({
       setOrgasmAt(previousAt)
       setOrgasmError(message)
       useStore.getState().setJavError(message)
+    } finally {
+      setOrgasmSaving(false)
+    }
+  }
+
+  const handleOrgasmAtChange = async (at) => {
+    const javID = Number(item?.id)
+    const timestamp = Math.floor(Number(at))
+    if (orgasmSaving || !Number.isFinite(javID) || javID <= 0 || !Number.isFinite(timestamp) || timestamp <= 0) {
+      return false
+    }
+    const previousAt = orgasmAt
+    setOrgasmSaving(true)
+    setOrgasmError('')
+    try {
+      const result = await setJavOrgasmAt(javID, timestamp)
+      const nextCount = Math.max(0, Math.floor(Number(result?.count) || 0))
+      const nextAt = Math.max(0, Math.floor(Number(result?.last_at) || 0))
+      setOrgasmCount(nextCount)
+      setOrgasmAt(nextAt)
+      const merged = { orgasm_count: nextCount, orgasm_at: nextAt }
+      detailView?.onItemUpdated?.({ ...item, ...merged })
+      useStore.getState().patchJavItem({ id: javID, ...merged })
+      return true
+    } catch (error) {
+      const message = getErrorMessage(error)
+      setOrgasmAt(previousAt)
+      setOrgasmError(message)
+      useStore.getState().setJavError(message)
+      return false
     } finally {
       setOrgasmSaving(false)
     }
@@ -668,6 +698,7 @@ export default function useJavItemActions({
     orgasmSaving,
     orgasmError,
     handleOrgasmBump,
+    handleOrgasmAtChange,
     onToggleSelect,
 
     selectionDisabled,

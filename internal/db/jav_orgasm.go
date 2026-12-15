@@ -2,6 +2,7 @@ package db
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"time"
 
@@ -9,6 +10,9 @@ import (
 
 	"gorm.io/gorm"
 )
+
+// ErrOrgasmNotRecorded 表示作品还没有高潮次数，单独改时间没有意义。
+var ErrOrgasmNotRecorded = errors.New("orgasm count is zero")
 
 // JavOrgasmRankingEntry is one row of the cumulative orgasm-count ranking.
 type JavOrgasmRankingEntry struct {
@@ -58,6 +62,43 @@ func (store *Store) BumpJavOrgasm(ctx context.Context, javID int64, delta int) (
 			return err
 		}
 		count, lastAt = row.OrgasmCount, row.OrgasmAt
+		return nil
+	})
+	if err != nil {
+		return 0, 0, err
+	}
+	return count, lastAt, nil
+}
+
+// SetJavOrgasmAt 手动修改某部作品「最近一次高潮」的时间戳（秒）。
+// 只有已经记过次数（count > 0）才允许改；未记录时返回 ErrOrgasmNotRecorded。
+func (store *Store) SetJavOrgasmAt(ctx context.Context, javID int64, at int64) (count int, lastAt int64, err error) {
+	if javID <= 0 {
+		return 0, 0, fmt.Errorf("jav id must be positive")
+	}
+	if at <= 0 {
+		return 0, 0, fmt.Errorf("orgasm time must be positive")
+	}
+	err = store.conn.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		var row struct {
+			OrgasmCount int   `gorm:"column:orgasm_count"`
+			OrgasmAt    int64 `gorm:"column:orgasm_at"`
+		}
+		if err := tx.Table("jav").Select("orgasm_count, orgasm_at").
+			Where("id = ?", javID).Take(&row).Error; err != nil {
+			if errors.Is(err, gorm.ErrRecordNotFound) {
+				return fmt.Errorf("set jav orgasm at: %w", gorm.ErrRecordNotFound)
+			}
+			return err
+		}
+		if row.OrgasmCount <= 0 {
+			return ErrOrgasmNotRecorded
+		}
+		if err := tx.Table("jav").Where("id = ?", javID).
+			Update("orgasm_at", at).Error; err != nil {
+			return err
+		}
+		count, lastAt = row.OrgasmCount, at
 		return nil
 	})
 	if err != nil {
