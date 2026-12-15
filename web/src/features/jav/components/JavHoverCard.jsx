@@ -92,11 +92,11 @@ export default function JavHoverCard({
   // 卡片里的弹层（编辑 JAV / 视频管理 / 下载选文件）和菜单都在 body 上，
   // 鼠标移进去时 onMouseLeave 会先触发；这里检测到有弹层就延迟再判，别把卡片拆了
   // ——否则弹层跟着一起卸载，看起来就是“按钮点了没反应”。
+  // 注意排除锚点所在的祖先弹窗：否则卡片嵌在弹窗里时，弹窗自己就会被当成
+  // “打开中的浮层”，卡片永远关不掉。
   const hasOpenOverlay = () =>
-    Boolean(
-      document.querySelector(
-        '[role="dialog"], [role="menu"], .MuiPopover-root, .MuiDialog-root, .MuiMenu-root'
-      )
+    [...document.querySelectorAll('[role="dialog"], [role="menu"], .MuiPopover-root, .MuiDialog-root, .MuiMenu-root')].some(
+      (node) => !node.contains(anchorRef.current)
     )
 
   const scheduleClose = () => {
@@ -150,6 +150,19 @@ export default function JavHoverCard({
       window.removeEventListener('scroll', close, { capture: true })
       window.removeEventListener('resize', close)
     }
+  }, [open])
+
+  // 点击卡片和番号以外的任何地方都立即收起；否则卡片会一直停在那里。
+  useEffect(() => {
+    if (!open) return undefined
+    const handlePointerDown = (event) => {
+      const target = event.target
+      if (anchorRef.current?.contains(target) || cardRef.current?.contains(target)) return
+      clearTimers()
+      setOpen(false)
+    }
+    document.addEventListener('pointerdown', handlePointerDown, true)
+    return () => document.removeEventListener('pointerdown', handlePointerDown, true)
   }, [open])
 
   const card =
