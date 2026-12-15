@@ -1148,30 +1148,33 @@ export default function JavStatsPage({ query = '', onOpenStudio, onOpenSeries, o
                           {item.zh_title || item.title || '—'}
                         </div>
                       </div>
-                      <Tooltip
-                        placement="left"
-                        arrow
-                        title={
-                          Array.isArray(item.times) && item.times.length > 0 ? (
-                            <div className="max-h-56 space-y-0.5 overflow-y-auto py-0.5">
-                              <div className="mb-1 text-[11px] font-medium">
-                                {zh(`共 ${item.times.length} 次记录`, `${item.times.length} records`)}
-                              </div>
-                              {item.times.map((time, timeIndex) => (
-                                <div key={`${time}-${timeIndex}`} className="text-[11px] tabular-nums">
-                                  {formatOrgasmRecordTime(time)}
+                      <span className="w-[76px] shrink-0 whitespace-nowrap pl-2 text-right text-[11px] text-zinc-500 dark:text-ui-faint">
+                        <Tooltip
+                          placement="left"
+                          arrow
+                          slotProps={{ tooltip: { sx: { marginRight: '6px !important' } } }}
+                          title={
+                            Array.isArray(item.times) && item.times.length > 0 ? (
+                              <div className="max-h-56 space-y-0.5 overflow-y-auto py-0.5">
+                                <div className="mb-1 text-[11px] font-medium">
+                                  {zh(`共 ${item.times.length} 次记录`, `${item.times.length} records`)}
                                 </div>
-                              ))}
-                            </div>
-                          ) : (
-                            zh('暂无每次记录的时间', 'No timestamp details')
-                          )
-                        }
-                      >
-                        <span className="w-[76px] shrink-0 whitespace-nowrap pl-2 text-right text-[11px] text-zinc-500 dark:text-ui-faint">
-                          {zh(`${item.count || 0} 次`, `${item.count || 0} times`)}
-                        </span>
-                      </Tooltip>
+                                {item.times.map((time, timeIndex) => (
+                                  <div key={`${time}-${timeIndex}`} className="text-[11px] tabular-nums">
+                                    {formatOrgasmRecordTime(time)}
+                                  </div>
+                                ))}
+                              </div>
+                            ) : (
+                              zh('暂无每次记录的时间', 'No timestamp details')
+                            )
+                          }
+                        >
+                          <span className="inline-block">
+                            {zh(`${item.count || 0} 次`, `${item.count || 0} times`)}
+                          </span>
+                        </Tooltip>
+                      </span>
                     </button>
                   </li>
                 )
