@@ -89,6 +89,17 @@ export default function JavHoverCard({
     }, OPEN_DELAY)
   }
 
+  const handleItemUpdated = useCallback(
+    (updated) => {
+      const id = Number(updated?.id || javId)
+      if (!Number.isFinite(id) || id <= 0) return
+      const previous = itemCache.get(id) || {}
+      itemCache.set(id, { ...previous, ...updated })
+      setItem((current) => (current && Number(current.id) === id ? { ...current, ...updated } : current))
+    },
+    [javId]
+  )
+
   // 卡片里的弹层（编辑 JAV / 视频管理 / 下载选文件）和菜单都在 body 上，
   // 鼠标移进去时 onMouseLeave 会先触发；这里检测到有弹层就延迟再判，别把卡片拆了
   // ——否则弹层跟着一起卸载，看起来就是“按钮点了没反应”。
@@ -189,6 +200,7 @@ export default function JavHoverCard({
             // 在这里掐断，卡片内部的按钮该干嘛干嘛。
             onClick={(event) => event.stopPropagation()}
             onMouseDown={(event) => event.stopPropagation()}
+            onPointerDown={(event) => event.stopPropagation()}
             onDoubleClick={(event) => event.stopPropagation()}
           >
             <div>
@@ -197,6 +209,8 @@ export default function JavHoverCard({
                 item={item}
                 portrait
                 highSaturationTags={false}
+                alwaysExpandFavoriteRating
+                detailView={{ onItemUpdated: handleItemUpdated }}
                 openJavDetail={onOpenItem ? (jav) => onOpenItem(jav) : undefined}
                 onIdolClick={onOpenIdol}
                 onStudioClick={onOpenStudio}

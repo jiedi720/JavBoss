@@ -19,6 +19,7 @@ import { isUserJavTag } from '@/constants/jav'
 export default function useJavItemActions({
   item,
   detailView,
+  alwaysExpandFavoriteRating = false,
   checked = false,
   onToggleSelect,
   selectionDisabled = false,
@@ -134,9 +135,11 @@ export default function useJavItemActions({
     : favoriteRating > 0
       ? 1
       : 0
-  const favoriteRatingWidth = !favoriteRatingEditing
-    ? Math.max(favoriteRatingDisplayCount, 1) * 21
-    : 5 * 21
+  const favoriteRatingWidth = alwaysExpandFavoriteRating
+    ? 5 * 21
+    : !favoriteRatingEditing
+      ? Math.max(favoriteRatingDisplayCount, 1) * 21
+      : 5 * 21
 
   useEffect(() => {
     setFavoriteRating(itemFavoriteRating)

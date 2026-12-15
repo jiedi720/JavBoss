@@ -346,7 +346,7 @@ export default function JavCard(props) {
                 className={`flex items-center rounded-full bg-black/70 py-0.5 shadow-lg shadow-black/50 transition-opacity ${portrait ? 'px-1' : 'px-1.5'} ${
                   favoriteRatingSaving
                     ? 'opacity-60'
-                    : favoriteRating > 0
+                    : favoriteRating > 0 || props.alwaysExpandFavoriteRating
                       ? 'opacity-100'
                       : 'card-hover-focus-visible opacity-0 group-hover:opacity-100'
                 }`}
