@@ -117,6 +117,8 @@ export default function JavHoverCard({
         scheduleClose()
         return
       }
+      // 卡片内评级/刷新导致 DOM 重排时浏览器可能补发一次 mouseleave；指针还在卡片上就别关
+      if (cardRef.current?.matches(':hover') || anchorRef.current?.matches(':hover')) return
       setOpen(false)
     }, CLOSE_DELAY)
   }
