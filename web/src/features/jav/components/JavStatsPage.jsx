@@ -1,5 +1,5 @@
 import { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
-import { Popper } from '@mui/material'
+import { Popper, Tooltip } from '@mui/material'
 import { Dialog, IconButton } from '@mui/material'
 import CloseRoundedIcon from '@mui/icons-material/CloseRounded'
 import ArrowBackIosNewRoundedIcon from '@mui/icons-material/ArrowBackIosNewRounded'
@@ -25,6 +25,20 @@ const WEEKDAYS = ['一', '二', '三', '四', '五', '六', '日']
 
 function pad2(value) {
   return String(value).padStart(2, '0')
+}
+
+function formatOrgasmRecordTime(unixSeconds) {
+  const seconds = Number(unixSeconds)
+  if (!Number.isFinite(seconds) || seconds <= 0) return zh('未记录时间', 'Time unknown')
+  return new Date(seconds * 1000).toLocaleString(zh('zh-CN', 'en-GB'), {
+    timeZone: 'Asia/Shanghai',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  })
 }
 
 function dateKey(year, month, day) {
@@ -1079,7 +1093,7 @@ export default function JavStatsPage({ query = '', onOpenStudio, onOpenSeries, o
         <section className="flex min-h-[18rem] min-w-0 flex-col rounded-lg border border-zinc-200 bg-white p-4 dark:border-ui-border dark:bg-ui-surface 2xl:min-h-0">
           <div className="mb-2 flex shrink-0 items-baseline justify-between">
             <h2 className="text-sm font-semibold text-zinc-900 dark:text-ui-text">
-              {zh('高潮次数排行（累计）', 'Orgasm count ranking (all time)')}
+              {zh('高潮次数排行', 'Orgasm count ranking')}
             </h2>
             <span className="text-[11px] text-zinc-400 dark:text-ui-faint">
               {zh(`共 ${visibleOrgasmRanking.length} 部`, `${visibleOrgasmRanking.length} titles`)}
@@ -1134,9 +1148,30 @@ export default function JavStatsPage({ query = '', onOpenStudio, onOpenSeries, o
                           {item.zh_title || item.title || '—'}
                         </div>
                       </div>
-                      <span className="w-[76px] shrink-0 whitespace-nowrap pl-2 text-right text-[11px] text-zinc-500 dark:text-ui-faint">
-                        {zh(`${item.count || 0} 次`, `${item.count || 0} times`)}
-                      </span>
+                      <Tooltip
+                        placement="left"
+                        arrow
+                        title={
+                          Array.isArray(item.times) && item.times.length > 0 ? (
+                            <div className="max-h-56 space-y-0.5 overflow-y-auto py-0.5">
+                              <div className="mb-1 text-[11px] font-medium">
+                                {zh(`共 ${item.times.length} 次记录`, `${item.times.length} records`)}
+                              </div>
+                              {item.times.map((time, timeIndex) => (
+                                <div key={`${time}-${timeIndex}`} className="text-[11px] tabular-nums">
+                                  {formatOrgasmRecordTime(time)}
+                                </div>
+                              ))}
+                            </div>
+                          ) : (
+                            zh('暂无每次记录的时间', 'No timestamp details')
+                          )
+                        }
+                      >
+                        <span className="w-[76px] shrink-0 whitespace-nowrap pl-2 text-right text-[11px] text-zinc-500 dark:text-ui-faint">
+                          {zh(`${item.count || 0} 次`, `${item.count || 0} times`)}
+                        </span>
+                      </Tooltip>
                     </button>
                   </li>
                 )

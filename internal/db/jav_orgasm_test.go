@@ -39,13 +39,13 @@ func TestBumpJavOrgasmSemantics(t *testing.T) {
 		t.Fatalf("after second bump count=%d lastAt=%d, want count=2 lastAt>=%d", count, lastAt2, lastAt)
 	}
 
-	// 减到还剩次数：时间保持不动（记的是「最后一次高潮」，撤销不该刷新它）。
+	// 减一次：撤销最近一次记录，最近时间回到上一次的记录时间。
 	count, keptAt, err := deps.store.BumpJavOrgasm(ctx, jav.ID, -1)
 	if err != nil {
 		t.Fatalf("bump -1: %v", err)
 	}
-	if count != 1 || keptAt != lastAt2 {
-		t.Fatalf("after decrement count=%d lastAt=%d, want count=1 lastAt=%d", count, keptAt, lastAt2)
+	if count != 1 || keptAt != lastAt {
+		t.Fatalf("after decrement count=%d lastAt=%d, want count=1 lastAt=%d", count, keptAt, lastAt)
 	}
 
 	// 减回 0：时间清零，回到「从未记录」。

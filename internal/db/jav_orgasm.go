@@ -20,48 +20,97 @@ type JavOrgasmRankingEntry struct {
 	Code    string `json:"code"`
 	Title   string `json:"title"`
 	ZhTitle string `json:"zh_title"`
-	Count   int    `json:"count"`
-	LastAt  int64  `json:"last_at"`
+	Count   int     `json:"count"`
+	LastAt  int64   `json:"last_at"`
+	Times   []int64 `json:"times"`
 }
 
-// BumpJavOrgasm applies delta (+1/-1) to a title's orgasm count and returns the
-// stored state after the bump. The clamp and the orgasm_at transition run in
-// the UPDATE itself: a bare SELECT-then-UPDATE would let two concurrent
-// decrements both read count=1 and store 0/-0, or worse resurrect a stale
-// orgasm_at, because SQLite only serialises at statement granularity.
+// BumpJavOrgasm applies delta (+1/-1) to a title's orgasm count, records one
+// timestamp per +1, and returns the stored state after the bump. -1 removes
+// the most recent timestamp; when the count reaches zero both fields reset.
 func (store *Store) BumpJavOrgasm(ctx context.Context, javID int64, delta int) (count int, lastAt int64, err error) {
 	if javID <= 0 {
 		return 0, 0, fmt.Errorf("jav id must be positive")
 	}
+	if delta == 0 {
+		return 0, 0, fmt.Errorf("delta must not be zero")
+	}
 	err = store.conn.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		// 三个 CASE 分支对应三种语义：清零次数把时间也清零（回到「从未记录」）、
-		// +1 把时间刷新到现在、-1 但还剩次数时保留原时间。
-		res := tx.Exec(
-			`UPDATE jav
-			 SET orgasm_count = MAX(0, orgasm_count + ?),
-			     orgasm_at = CASE
-			         WHEN MAX(0, orgasm_count + ?) = 0 THEN 0
-			         WHEN ? > 0 THEN ?
-			         ELSE orgasm_at
-			     END
-			 WHERE id = ?`,
-			delta, delta, delta, time.Now().Unix(), javID,
-		)
-		if res.Error != nil {
-			return res.Error
-		}
-		if res.RowsAffected == 0 {
-			return fmt.Errorf("bump jav orgasm: %w", gorm.ErrRecordNotFound)
-		}
 		var row struct {
 			OrgasmCount int   `gorm:"column:orgasm_count"`
 			OrgasmAt    int64 `gorm:"column:orgasm_at"`
 		}
-		if err := tx.Model(&models.Jav{}).Where("id = ?", javID).
-			Select("orgasm_count, orgasm_at").Scan(&row).Error; err != nil {
+		if err := tx.Table("jav").Select("orgasm_count, orgasm_at").
+			Where("id = ?", javID).Take(&row).Error; err != nil {
+			if errors.Is(err, gorm.ErrRecordNotFound) {
+				return fmt.Errorf("bump jav orgasm: %w", gorm.ErrRecordNotFound)
+			}
 			return err
 		}
-		count, lastAt = row.OrgasmCount, row.OrgasmAt
+		if delta > 0 {
+			now := time.Now().Unix()
+			for i := 0; i < delta; i++ {
+				if err := tx.Exec(
+					`INSERT INTO jav_orgasm_record (jav_id, recorded_at) VALUES (?, ?)`,
+					javID, now,
+				).Error; err != nil {
+					return err
+				}
+			}
+			if err := tx.Exec(
+				`UPDATE jav SET orgasm_count = orgasm_count + ?, orgasm_at = ? WHERE id = ?`,
+				delta, now, javID,
+			).Error; err != nil {
+				return err
+			}
+			count, lastAt = row.OrgasmCount+delta, now
+			return nil
+		}
+		if row.OrgasmCount <= 0 {
+			if err := tx.Exec(
+				`UPDATE jav SET orgasm_count = 0, orgasm_at = 0 WHERE id = ?`, javID,
+			).Error; err != nil {
+				return err
+			}
+			count, lastAt = 0, 0
+			return nil
+		}
+		removes := -delta
+		if removes > row.OrgasmCount {
+			removes = row.OrgasmCount
+		}
+		for i := 0; i < removes; i++ {
+			if err := tx.Exec(
+				`DELETE FROM jav_orgasm_record
+				 WHERE id = (
+				   SELECT id FROM jav_orgasm_record
+				   WHERE jav_id = ? ORDER BY recorded_at DESC, id DESC LIMIT 1
+				 )`,
+				javID,
+			).Error; err != nil {
+				return err
+			}
+		}
+		nextCount := row.OrgasmCount - removes
+		nextAt := int64(0)
+		if nextCount > 0 {
+			if err := tx.Table("jav_orgasm_record").
+				Select("COALESCE(MAX(recorded_at), 0)").
+				Where("jav_id = ?", javID).Scan(&nextAt).Error; err != nil {
+				return err
+			}
+			// 兼容没有事件表的旧数据（迁移后不会出现）；拿不到记录时保留原时间。
+			if nextAt == 0 {
+				nextAt = row.OrgasmAt
+			}
+		}
+		if err := tx.Exec(
+			`UPDATE jav SET orgasm_count = ?, orgasm_at = ? WHERE id = ?`,
+			nextCount, nextAt, javID,
+		).Error; err != nil {
+			return err
+		}
+		count, lastAt = nextCount, nextAt
 		return nil
 	})
 	if err != nil {
@@ -94,11 +143,42 @@ func (store *Store) SetJavOrgasmAt(ctx context.Context, javID int64, at int64) (
 		if row.OrgasmCount <= 0 {
 			return ErrOrgasmNotRecorded
 		}
-		if err := tx.Table("jav").Where("id = ?", javID).
-			Update("orgasm_at", at).Error; err != nil {
+		var rec struct {
+			ID int64 `gorm:"column:id"`
+		}
+		err := tx.Table("jav_orgasm_record").Select("id").
+			Where("jav_id = ?", javID).Order("recorded_at DESC, id DESC").
+			Limit(1).Take(&rec).Error
+		switch {
+		case errors.Is(err, gorm.ErrRecordNotFound):
+			if err := tx.Exec(
+				`INSERT INTO jav_orgasm_record (jav_id, recorded_at) VALUES (?, ?)`,
+				javID, at,
+			).Error; err != nil {
+				return err
+			}
+		case err != nil:
+			return err
+		default:
+			if err := tx.Exec(
+				`UPDATE jav_orgasm_record SET recorded_at = ? WHERE id = ?`,
+				at, rec.ID,
+			).Error; err != nil {
+				return err
+			}
+		}
+		nextAt := int64(0)
+		if err := tx.Table("jav_orgasm_record").
+			Select("COALESCE(MAX(recorded_at), 0)").
+			Where("jav_id = ?", javID).Scan(&nextAt).Error; err != nil {
 			return err
 		}
-		count, lastAt = row.OrgasmCount, at
+		if err := tx.Exec(
+			`UPDATE jav SET orgasm_at = ? WHERE id = ?`, nextAt, javID,
+		).Error; err != nil {
+			return err
+		}
+		count, lastAt = row.OrgasmCount, nextAt
 		return nil
 	})
 	if err != nil {
@@ -127,6 +207,35 @@ func (store *Store) JavOrgasmRanking(ctx context.Context, limit int) ([]JavOrgas
 	}
 	if rows == nil {
 		rows = []JavOrgasmRankingEntry{}
+	}
+	if len(rows) > 0 {
+		ids := make([]int64, 0, len(rows))
+		for _, row := range rows {
+			ids = append(ids, row.JavID)
+		}
+		var records []struct {
+			JavID      int64 `gorm:"column:jav_id"`
+			RecordedAt int64 `gorm:"column:recorded_at"`
+		}
+		if err := store.conn.WithContext(ctx).
+			Table("jav_orgasm_record").
+			Select("jav_id, recorded_at").
+			Where("jav_id IN ?", ids).
+			Order("jav_id ASC, recorded_at DESC, id DESC").
+			Scan(&records).Error; err != nil {
+			return nil, err
+		}
+		timesByJav := make(map[int64][]int64, len(rows))
+		for _, record := range records {
+			timesByJav[record.JavID] = append(timesByJav[record.JavID], record.RecordedAt)
+		}
+		for i := range rows {
+			times := timesByJav[rows[i].JavID]
+			if times == nil {
+				times = []int64{}
+			}
+			rows[i].Times = times
+		}
 	}
 	return rows, nil
 }
