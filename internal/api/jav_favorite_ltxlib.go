@@ -303,10 +303,12 @@ func recordJavFavoriteLtxlibSyncResult(c *gin.Context) {
 	}
 	rec.State = body.State
 	if body.ListID != "" {
-		rec.ListID = body.ListID
-	}
-	if body.EditKey != "" {
-		rec.EditKey = body.EditKey
+		if rec.ListID != body.ListID {
+			rec.ListID = body.ListID
+			rec.EditKey = body.EditKey
+		} else if body.EditKey != "" {
+			rec.EditKey = body.EditKey
+		}
 	}
 	if body.Version > 0 {
 		rec.Version = body.Version
@@ -340,7 +342,7 @@ func queueJavFavoriteLtxlibDelete(ctx context.Context, entityType string, groupI
 	if err != nil || rec == nil {
 		return
 	}
-	if rec.ListID == "" || rec.EditKey == "" {
+	if rec.ListID == "" {
 		_ = dbpkg.Default().DeleteJavFavoriteLtxlibSync(ctx, entityType, groupID)
 		return
 	}
