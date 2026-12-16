@@ -9,7 +9,7 @@ import {
   writeIdolFilterPresets,
 } from '@/features/jav/idolFilterPresets'
 import VideoDirectoryFilter from '@/features/video/components/VideoDirectoryFilter'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import FavoriteBorderRoundedIcon from '@mui/icons-material/FavoriteBorderRounded'
 import FavoriteRoundedIcon from '@mui/icons-material/FavoriteRounded'
 import LibraryAddCheckOutlinedIcon from '@mui/icons-material/LibraryAddCheckOutlined'
@@ -22,6 +22,7 @@ import FolderRoundedIcon from '@mui/icons-material/FolderRounded'
 import SearchIcon from '@mui/icons-material/Search'
 import SettingsOutlinedIcon from '@mui/icons-material/SettingsOutlined'
 import ShuffleOutlinedIcon from '@mui/icons-material/ShuffleOutlined'
+import SyncRoundedIcon from '@mui/icons-material/SyncRounded'
 import { Button, Divider, IconButton, Menu, MenuItem, Popper, Slider } from '@mui/material'
 import {
   formatIdolProfileFilterRange,
@@ -558,6 +559,7 @@ export default function TopBar({
   favoriteGroupsError = null,
   favoriteGroupsLoading = false,
   favoriteManagerOpen = false,
+  onSyncFavoriteLtxlib = null,
   favoriteRatingEnabled = false,
   favoriteRatingMin = 0.5,
   favoriteRatingMax = 5,
@@ -617,6 +619,27 @@ export default function TopBar({
   const headerRef = useRef(null)
   const favoriteMenuRef = useRef(null)
   const [favoriteMenuOpen, setFavoriteMenuOpen] = useState(false)
+  const [ltxlibSyncingKeys, setLtxlibSyncingKeys] = useState({})
+  const canSyncLtxlib = favoriteEntityType === 'jav' || favoriteEntityType === 'idol'
+
+  const handleSyncFavoriteGroupLtxlib = useCallback(
+    async (group) => {
+      const groupId = Number(group?.id)
+      if (!onSyncFavoriteLtxlib || !groupId || !canSyncLtxlib) return
+      const key = `${favoriteEntityType}-${groupId}`
+      setLtxlibSyncingKeys((current) => ({ ...current, [key]: true }))
+      try {
+        await onSyncFavoriteLtxlib(favoriteEntityType, group)
+      } finally {
+        setLtxlibSyncingKeys((current) => {
+          const next = { ...current }
+          delete next[key]
+          return next
+        })
+      }
+    },
+    [canSyncLtxlib, favoriteEntityType, onSyncFavoriteLtxlib]
+  )
 
   const selectedFavoriteGroup = useMemo(() => {
     const selectedId = Number(selectedFavoriteGroupId)
@@ -761,6 +784,9 @@ export default function TopBar({
                     setFavoriteMenuOpen(false)
                   }}
                   onOpenManager={(group) => onOpenFavoriteManager?.(group)}
+                  onSyncGroup={canSyncLtxlib ? handleSyncFavoriteGroupLtxlib : null}
+                  syncingKeys={ltxlibSyncingKeys}
+                  syncKeyPrefix={favoriteEntityType}
                   showFavoriteOnly={favoriteEntityType === 'idol' || favoriteEntityType === 'jav'}
                   favoriteOnly={favoriteEntityType === 'jav' ? javFavorite : idolFavorite}
                   onToggleFavoriteOnly={
@@ -1020,6 +1046,9 @@ function FavoriteGroupMenu({
   buildGroupUrl,
   onSelect,
   onOpenManager,
+  onSyncGroup = null,
+  syncingKeys = {},
+  syncKeyPrefix = '',
   showFavoriteOnly = false,
   favoriteOnly = false,
   onToggleFavoriteOnly = null,
@@ -1127,6 +1156,8 @@ function FavoriteGroupMenu({
                 count={Number.isFinite(count) ? count : 0}
                 onClick={() => onSelect?.(id)}
                 onEdit={() => onOpenManager?.(group)}
+                onSyncLtxlib={onSyncGroup ? () => onSyncGroup(group) : null}
+                syncingLtxlib={Boolean(syncingKeys[`${syncKeyPrefix}-${id}`])}
               />
             )
           })}
@@ -1141,7 +1172,17 @@ function FavoriteGroupMenu({
   )
 }
 
-function FavoriteGroupTile({ active, href, group = null, label, count, onClick, onEdit }) {
+function FavoriteGroupTile({
+  active,
+  href,
+  group = null,
+  label,
+  count,
+  onClick,
+  onEdit,
+  onSyncLtxlib = null,
+  syncingLtxlib = false,
+}) {
   return (
     <div
       className={`group relative block aspect-square overflow-hidden rounded-lg border focus:outline-none ${
@@ -1187,6 +1228,30 @@ function FavoriteGroupTile({ active, href, group = null, label, count, onClick, 
         <span className="absolute right-1.5 top-1.5 rounded-full border border-blue-200 bg-white/80 px-1.5 text-[10px] leading-4 text-ui-primary-hover shadow-sm dark:border-ui-blue-border dark:bg-ui-surface dark:text-blue-300">
           {count}
         </span>
+      ) : null}
+      {group && onSyncLtxlib ? (
+        <button
+          type="button"
+          disabled={syncingLtxlib}
+          onClick={(event) => {
+            event.preventDefault()
+            event.stopPropagation()
+            onSyncLtxlib()
+          }}
+          className="absolute bottom-1.5 right-8 inline-flex h-5 items-center justify-center gap-0.5 rounded border border-blue-200 bg-white/85 px-1 text-[9px] font-medium leading-none text-ui-primary-hover shadow-sm backdrop-blur-sm transition-colors hover:bg-blue-50 disabled:cursor-wait disabled:opacity-70 dark:border-ui-blue-border dark:bg-ui-surface dark:text-blue-300 dark:hover:bg-ui-blue-hover"
+          title={
+            syncingLtxlib
+              ? zh('正在同步到 ltxlib…', 'Syncing to ltxlib…')
+              : zh('单向同步这个收藏夹到 ltxlib 片单', 'Sync this favorite group to an ltxlib list')
+          }
+          aria-label={zh(`同步收藏夹 ${label} 到 ltxlib`, `Sync favorite ${label} to ltxlib`)}
+        >
+          <SyncRoundedIcon
+            sx={{ fontSize: 11 }}
+            className={syncingLtxlib ? 'animate-spin' : undefined}
+          />
+          <span className="whitespace-nowrap">同步LTX</span>
+        </button>
       ) : null}
       {group ? (
         <button

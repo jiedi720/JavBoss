@@ -110,6 +110,7 @@ func RegisterRoutes(router gin.IRoutes) {
 	router.GET("/jav/maintenance/1star-cleanup/status", getOneStarCleanupStatus)
 	router.POST("/jav/maintenance/1star-cleanup/trigger", triggerOneStarCleanup)
 	router.GET("/jav/maintenance/1star-cleanup/preview", previewOneStarCleanup)
+	router.POST("/jav/favorite-groups/ltxlib-sync/result", recordJavFavoriteLtxlibSyncResult)
 	router.GET("/jav/avsox-redirect", redirectJavAvsox)
 	router.GET("/jav/dmm-redirect", redirectJavDMM)
 	router.POST("/jav/javdb-cookie/test", testJavDBCookie)
@@ -294,6 +295,10 @@ func registerJavFavoriteRoutes(router gin.IRoutes, routeEntity string, dbEntity 
 	router.GET(base+"/:id/items", listJavFavoriteGroupItemsFor(dbEntity))
 	router.PUT(base+"/:id/item-order", reorderJavFavoriteGroupItemsFor(dbEntity))
 	router.POST(base+"/:id/items/remove", removeJavFavoriteGroupItemsFor(dbEntity))
+	if routeEntity == "jav" || routeEntity == "idol" {
+		router.POST(base+"/:id/ltxlib-sync", triggerJavFavoriteLtxlibSyncFor(dbEntity))
+		router.GET(base+"/:id/ltxlib-sync", getJavFavoriteLtxlibSyncStatusFor(dbEntity))
+	}
 	if routeEntity == "jav" {
 		router.GET("/jav/items/:id/favorite-groups", listJavFavoriteGroupIDsFor(dbEntity))
 		router.PUT("/jav/items/:id/favorite-groups", replaceJavFavoriteGroupsFor(dbEntity))

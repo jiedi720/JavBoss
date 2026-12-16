@@ -139,3 +139,26 @@ export async function addJavsToFavoriteGroups(javIds, groupIds) {
   if (!res.ok) throw await apiError(res)
   return res.json()
 }
+
+export async function triggerJavFavoriteGroupLtxlibSync(entityType = 'idol', groupId) {
+  const route = javFavoriteEntityRoute(entityType)
+  const res = await apiFetch(
+    `/jav/${route}-favorite-groups/${encodeURIComponent(groupId)}/ltxlib-sync`,
+    {
+      method: 'POST',
+      headers: jsonHeaders,
+      body: JSON.stringify({}),
+    }
+  )
+  if (!res.ok) throw await apiError(res)
+  return res.json()
+}
+
+export async function fetchJavFavoriteGroupLtxlibSyncStatus(entityType = 'idol', groupId) {
+  const route = javFavoriteEntityRoute(entityType)
+  const res = await apiFetch(
+    `/jav/${route}-favorite-groups/${encodeURIComponent(groupId)}/ltxlib-sync`
+  )
+  if (!res.ok) throw await apiError(res)
+  return res.json()
+}

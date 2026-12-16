@@ -116,6 +116,9 @@ func deleteJavFavoriteGroupFor(entityType string) gin.HandlerFunc {
 			respondLocalizedError(c, http.StatusBadRequest, "删除收藏夹失败", "Failed to delete favorite group")
 			return
 		}
+		if entityType == "jav" || entityType == "idol" {
+			queueJavFavoriteLtxlibDelete(c.Request.Context(), entityType, id)
+		}
 		c.Status(http.StatusNoContent)
 	}
 }

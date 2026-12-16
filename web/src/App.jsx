@@ -14,6 +14,10 @@ import useVideoOperations from '@/features/video/hooks/useVideoOperations'
 import usePlayback from '@/features/playback/hooks/usePlayback'
 import useVideoSelection from '@/features/video/hooks/useVideoSelection'
 import useFavoriteGroups from '@/features/favorites/hooks/useFavoriteGroups'
+import {
+  triggerJavFavoriteGroupLtxlibSync,
+  fetchJavFavoriteGroupLtxlibSyncStatus,
+} from '@/features/favorites/api'
 import useContentRestoration from '@/navigation/useContentRestoration'
 import useSectionNavigation from '@/navigation/useSectionNavigation'
 import useDocumentTitle from '@/shared/hooks/useDocumentTitle'
@@ -598,6 +602,41 @@ export default function App() {
     showError: showCenterToast,
   })
 
+  const handleSyncFavoriteLtxlib = useCallback(
+    async (entityType, group) => {
+      const groupId = Number(group?.id)
+      const name = String(group?.name || '').trim() || `#${groupId}`
+      if (!['jav', 'idol'].includes(entityType) || !Number.isFinite(groupId) || groupId <= 0) {
+        return
+      }
+      try {
+        let status = await triggerJavFavoriteGroupLtxlibSync(entityType, groupId)
+        showToast(`已开始同步 ltxlib：${name}`, 2200)
+        const deadline = Date.now() + 240000
+        while (Date.now() < deadline) {
+          if (status?.state === 'done') {
+            const detail = status.message ? `：${status.message}` : ''
+            showToast(`ltxlib 同步完成 ${name}${detail}`, 5000)
+            return status
+          }
+          if (status?.state === 'failed') {
+            const reason = status.error || status.message || '未知错误'
+            showToast(`ltxlib 同步失败 ${name}：${reason}`, 7000)
+            return status
+          }
+          await new Promise((resolve) => setTimeout(resolve, 2000))
+          status = await fetchJavFavoriteGroupLtxlibSyncStatus(entityType, groupId)
+        }
+        showToast(`ltxlib 同步仍在后台执行：${name}`, 3500)
+        return status
+      } catch (err) {
+        showToast(`ltxlib 同步失败 ${name}：${err?.message || '请求失败'}`, 6000)
+        return null
+      }
+    },
+    [showToast]
+  )
+
   // The background view stays mounted while its studio detail is open.
   const resetStudioDetailFilters =
     isJavMode && ['idol', 'studio', 'series'].includes(javTab) && !javDetailId
@@ -751,6 +790,7 @@ export default function App() {
         favoriteGroupsLoading={activeFavoriteGroupsLoading}
         favoriteGroupsError={activeFavoriteGroupsError}
         favoriteManagerOpen={idolFavoriteManageOpen}
+        onSyncFavoriteLtxlib={handleSyncFavoriteLtxlib}
         favoriteRatingEnabled={javFavoriteRatingEnabled}
         favoriteRatingMin={javFavoriteRatingMin}
         favoriteRatingMax={javFavoriteRatingMax}
