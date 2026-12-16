@@ -21,18 +21,6 @@ import (
 func (p *JavDBClient) fetchJavDBDetailByCode(ctx context.Context, code string) (*html.Node, string, error) {
 	searchURL := javDBSearchURL(p.BaseURL(), code)
 	searchDoc, status, err := p.fetchJavDBHTML(ctx, searchURL, p.BaseURL())
-	// javdb sometimes answers with its login wall for a few seconds when the
-	// client has been hitting it quickly. It is transient, so retry once.
-	if errors.Is(err, metadata.ErrAuthRequired) {
-		wait := time.NewTimer(2 * time.Second)
-		select {
-		case <-ctx.Done():
-			wait.Stop()
-			return nil, "", ctx.Err()
-		case <-wait.C:
-		}
-		searchDoc, status, err = p.fetchJavDBHTML(ctx, searchURL, p.BaseURL())
-	}
 	if err != nil {
 		return nil, "", err
 	}
@@ -55,18 +43,38 @@ func (p *JavDBClient) fetchJavDBDetailByCode(ctx context.Context, code string) (
 	return detailDoc, detailURL, nil
 }
 
+var errJavDBLoginWall = errors.New("javdb login wall")
+
+// fetchJavDBHTML 默认匿名请求（只带 over18），不给公开页面挂登录 Cookie；
+// 只有匿名请求被跳到登录页时才用已配置的账号 Cookie 重试一次。
 func (p *JavDBClient) fetchJavDBHTML(ctx context.Context, targetURL, referer string) (*html.Node, int, error) {
-	// 没有配置 JavDB Cookie 时匿名搜索只会被跳登录页；直接失败，不再向 javdb 发请求，
-	// 避免后台补全/目录链接对同一个无效地址反复重试把账号或 IP 刷成异常。
-	if activeCookie() == "" {
-		return nil, 0, fmt.Errorf("javdb: 未配置 Cookie，跳过请求: %w", metadata.ErrAuthRequired)
+	doc, status, err := p.fetchJavDBHTMLOnce(ctx, targetURL, referer, false)
+	if err == nil {
+		return doc, status, nil
 	}
-	req, err := buildJavDBRequest(ctx, targetURL, referer)
+	if !errors.Is(err, errJavDBLoginWall) {
+		return nil, status, err
+	}
+	if activeCookie() == "" {
+		return nil, status, fmt.Errorf("javdb: 需要登录但未配置 Cookie: %w", metadata.ErrAuthRequired)
+	}
+	doc, status, err = p.fetchJavDBHTMLOnce(ctx, targetURL, referer, true)
+	if err == nil {
+		return doc, status, nil
+	}
+	if errors.Is(err, errJavDBLoginWall) {
+		return nil, status, fmt.Errorf("javdb: 保存的 Cookie 无效或已过期（仍被跳登录页）: %w", metadata.ErrAuthRequired)
+	}
+	return nil, status, err
+}
+
+func (p *JavDBClient) fetchJavDBHTMLOnce(ctx context.Context, targetURL, referer string, useCookie bool) (*html.Node, int, error) {
+	req, err := buildJavDBRequest(ctx, targetURL, referer, useCookie)
 	if err != nil {
 		return nil, 0, err
 	}
 
-	logging.Info("javdb request: %s", targetURL)
+	logging.Info("javdb request: %s (cookie=%t)", targetURL, useCookie)
 	resp, err := p.doJavDBRequest(req)
 	if err != nil {
 		return nil, 0, err
@@ -90,13 +98,8 @@ func (p *JavDBClient) fetchJavDBHTML(ctx context.Context, targetURL, referer str
 	if err != nil {
 		return nil, resp.StatusCode, fmt.Errorf("javdb: parse html: %w", err)
 	}
-	// javdb.com answers anonymous search with its login page; reporting that as
-	// "not found" hides the real reason (the account is missing).
 	if isJavDBLoginPage(doc) {
-		if activeCookie() != "" {
-			return nil, resp.StatusCode, fmt.Errorf("javdb: 保存的 Cookie 无效或已过期（仍被跳登录页）: %w", metadata.ErrAuthRequired)
-		}
-		return nil, resp.StatusCode, fmt.Errorf("javdb: %w", metadata.ErrAuthRequired)
+		return nil, resp.StatusCode, errJavDBLoginWall
 	}
 	return doc, resp.StatusCode, nil
 }
@@ -136,7 +139,7 @@ func NewHTTPClient() *http.Client {
 	})
 }
 
-func buildJavDBRequest(ctx context.Context, targetURL, referer string) (*http.Request, error) {
+func buildJavDBRequest(ctx context.Context, targetURL, referer string, useCookie bool) (*http.Request, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, targetURL, nil)
 	if err != nil {
 		return nil, err
@@ -144,13 +147,14 @@ func buildJavDBRequest(ctx context.Context, targetURL, referer string) (*http.Re
 	req.Header.Set("User-Agent", javDBUserAgent)
 	req.Header.Set("Accept", "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8")
 	req.Header.Set("Accept-Language", "zh-CN,zh;q=0.9,en;q=0.8")
-	// A signed-in cookie (settings or JAVDB_COOKIE) unlocks search; without it
-	// javdb serves its login page and only the age gate cookie is sent.
+	// 公开页面一律匿名请求，不把登录 Cookie 挂上去；只有匿名被跳登录页时才带账号 Cookie。
 	cookie := "over18=1"
-	if custom := activeCookie(); custom != "" {
-		cookie = custom
-		if !strings.Contains(cookie, "over18=") {
-			cookie += "; over18=1"
+	if useCookie {
+		if custom := activeCookie(); custom != "" {
+			cookie = custom
+			if !strings.Contains(cookie, "over18=") {
+				cookie += "; over18=1"
+			}
 		}
 	}
 	req.Header.Set("Cookie", cookie)
