@@ -162,6 +162,21 @@ export default function useLibraryFilters({
         )
       )
       saveScrollBeforeUrlStateChange()
+      // 已经选了收藏夹时，标签筛选只在当前收藏夹及已有条件上继续叠加，不再把收藏夹/其他条件清掉。
+      if (reset && Number(useStore.getState().javFavoriteGroupId) > 0) {
+        useStore.getState().applyFilterSelection({
+          viewMode: 'jav',
+          videoTempSort: '',
+          javTab: 'list',
+          javTempSort: '',
+          idolTempSort: '',
+          javRandomMode: false,
+          javRandomSeed: null,
+          javTags: clean,
+          javPage: 1,
+        })
+        return
+      }
       useStore.getState().applyFilterSelection(
         {
           viewMode: 'jav',
