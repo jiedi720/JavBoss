@@ -56,6 +56,11 @@ func (p *JavDBClient) fetchJavDBDetailByCode(ctx context.Context, code string) (
 }
 
 func (p *JavDBClient) fetchJavDBHTML(ctx context.Context, targetURL, referer string) (*html.Node, int, error) {
+	// 没有配置 JavDB Cookie 时匿名搜索只会被跳登录页；直接失败，不再向 javdb 发请求，
+	// 避免后台补全/目录链接对同一个无效地址反复重试把账号或 IP 刷成异常。
+	if activeCookie() == "" {
+		return nil, 0, fmt.Errorf("javdb: 未配置 Cookie，跳过请求: %w", metadata.ErrAuthRequired)
+	}
 	req, err := buildJavDBRequest(ctx, targetURL, referer)
 	if err != nil {
 		return nil, 0, err
