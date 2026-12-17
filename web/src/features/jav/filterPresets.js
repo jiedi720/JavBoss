@@ -58,6 +58,8 @@ export function normalizePresetQuery(raw) {
     favoriteOnly: Boolean(query?.favoriteOnly),
     favoriteExclude: !query?.favoriteOnly && Boolean(query?.favoriteExclude),
     favoriteActress: Boolean(query?.favoriteActress),
+    favoriteActressExclude:
+      !query?.favoriteActress && Boolean(query?.favoriteActressExclude),
     favoriteGroupId: toPositiveIds([query?.favoriteGroupId])[0] || null,
     // 演员人数 / 有码无码 / 拍摄年龄，漏掉就会被 normalize 静默丢掉
     actorCounts: normalizeJavActorCounts(query?.actorCounts),
@@ -85,6 +87,7 @@ export function countPresetConditions(raw) {
   if (query.favoriteOnly) count += 1
   if (query.favoriteExclude) count += 1
   if (query.favoriteActress) count += 1
+  if (query.favoriteActressExclude) count += 1
   if (query.favoriteGroupId) count += 1
   count += query.actorCounts.length
   if (query.movieType) count += 1

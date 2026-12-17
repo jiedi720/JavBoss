@@ -36,6 +36,7 @@ const javFields = {
   javFavoriteOnly: 'favoriteOnly',
   javFavoriteExclude: 'favoriteExclude',
   javFavoriteActress: 'favoriteActress',
+  javFavoriteActressExclude: 'favoriteActressExclude',
   javWorkAgeEnabled: 'workAgeEnabled',
   javWorkAgeMin: 'workAgeMin',
   javWorkAgeMax: 'workAgeMax',

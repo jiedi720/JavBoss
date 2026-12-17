@@ -119,6 +119,7 @@ export default function JavQueryEditorModal({
   favoriteOnly = false,
   favoriteExclude = false,
   favoriteActress = false,
+  favoriteActressExclude = false,
   favoriteRatingEnabled = false,
   favoriteRatingMin = 0.5,
   favoriteRatingMax = 5,
@@ -166,6 +167,7 @@ export default function JavQueryEditorModal({
   const [selectedFavoriteOnly, setSelectedFavoriteOnly] = useState(false)
   const [selectedFavoriteExclude, setSelectedFavoriteExclude] = useState(false)
   const [selectedFavoriteActress, setSelectedFavoriteActress] = useState(false)
+  const [selectedFavoriteActressExclude, setSelectedFavoriteActressExclude] = useState(false)
   const [selectedFavoriteGroupId, setSelectedFavoriteGroupId] = useState(null)
   const [selectedWorkAgeEnabled, setSelectedWorkAgeEnabled] = useState(false)
   const [selectedWorkAgeRange, setSelectedWorkAgeRange] = useState([18, 60])
@@ -230,6 +232,9 @@ export default function JavQueryEditorModal({
     setSelectedFavoriteOnly(Boolean(favoriteOnly))
     setSelectedFavoriteExclude(!favoriteOnly && Boolean(favoriteExclude))
     setSelectedFavoriteActress(Boolean(favoriteActress))
+    setSelectedFavoriteActressExclude(
+      !favoriteActress && Boolean(favoriteActressExclude)
+    )
     setSelectedFavoriteGroupId(Number(favoriteGroupId) > 0 ? Number(favoriteGroupId) : null)
     setSelectedWorkAgeEnabled(Boolean(workAgeEnabled))
     const nextWorkAgeMin = Number.isFinite(Number(workAgeMin)) ? Math.max(18, Number(workAgeMin)) : 18
@@ -260,6 +265,7 @@ export default function JavQueryEditorModal({
     favoriteOnly,
     favoriteExclude,
     favoriteActress,
+    favoriteActressExclude,
     favoriteGroupId,
     favoriteRatingEnabled,
     favoriteRatingMax,
@@ -303,6 +309,7 @@ export default function JavQueryEditorModal({
         favoriteOnly: selectedFavoriteOnly,
         favoriteExclude: selectedFavoriteExclude,
         favoriteActress: selectedFavoriteActress,
+        favoriteActressExclude: selectedFavoriteActressExclude,
         favoriteRatingEnabled: selectedFavoriteRatingEnabled,
         favoriteRatingMin: selectedFavoriteRatingRange[0],
         favoriteRatingMax: selectedFavoriteRatingRange[1],
@@ -353,6 +360,7 @@ export default function JavQueryEditorModal({
     selectedFavoriteOnly,
     selectedFavoriteExclude,
     selectedFavoriteActress,
+    selectedFavoriteActressExclude,
     selectedFavoriteGroupId,
     idolOptions,
     idolSearch,
@@ -662,6 +670,7 @@ export default function JavQueryEditorModal({
     favoriteOnly: Boolean(selectedFavoriteOnly),
     favoriteExclude: Boolean(selectedFavoriteExclude),
     favoriteActress: Boolean(selectedFavoriteActress),
+    favoriteActressExclude: Boolean(selectedFavoriteActressExclude),
     favoriteGroupId: selectedFavoriteGroupId,
   })
 
@@ -705,6 +714,9 @@ export default function JavQueryEditorModal({
     setSelectedFavoriteOnly(Boolean(query.favoriteOnly))
     setSelectedFavoriteExclude(!query.favoriteOnly && Boolean(query.favoriteExclude))
     setSelectedFavoriteActress(Boolean(query.favoriteActress))
+    setSelectedFavoriteActressExclude(
+      !query.favoriteActress && Boolean(query.favoriteActressExclude)
+    )
     setSelectedFavoriteGroupId(Number(query.favoriteGroupId) > 0 ? Number(query.favoriteGroupId) : null)
     const workAgeEnabled = Boolean(query.workAge?.enabled ?? query.workAgeEnabled)
     setSelectedWorkAgeEnabled(workAgeEnabled)
@@ -1020,7 +1032,7 @@ export default function JavQueryEditorModal({
               },
               {
                 key: 'exclude',
-                label: zh('排除收藏', 'Exclude favorites'),
+                label: zh('排除作品收藏', 'Exclude favorite works'),
                 active: selectedFavoriteExclude,
                 toggle: () => {
                   setSelectedFavoriteExclude((current) => !current)
@@ -1031,7 +1043,19 @@ export default function JavQueryEditorModal({
                 key: 'actress',
                 label: zh('收藏女优作品', 'Fav actress works'),
                 active: selectedFavoriteActress,
-                toggle: () => setSelectedFavoriteActress((current) => !current),
+                toggle: () => {
+                  setSelectedFavoriteActress((current) => !current)
+                  setSelectedFavoriteActressExclude(false)
+                },
+              },
+              {
+                key: 'actressExclude',
+                label: zh('排除女优收藏', 'Exclude favorite actresses'),
+                active: selectedFavoriteActressExclude,
+                toggle: () => {
+                  setSelectedFavoriteActressExclude((current) => !current)
+                  setSelectedFavoriteActress(false)
+                },
               },
             ].map((option) => (
               <button

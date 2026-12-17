@@ -57,6 +57,8 @@ export function javQuery(state) {
     favoriteOnly: Boolean(state.javFavoriteOnly),
     favoriteExclude: !state.javFavoriteOnly && Boolean(state.javFavoriteExclude),
     favoriteActress: Boolean(state.javFavoriteActress),
+    favoriteActressExclude:
+      !state.javFavoriteActress && Boolean(state.javFavoriteActressExclude),
     workAgeEnabled: Boolean(state.javWorkAgeEnabled),
     workAgeMin: state.javWorkAgeMin,
     workAgeMax: state.javWorkAgeMax,

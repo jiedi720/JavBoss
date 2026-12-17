@@ -27,44 +27,46 @@ import (
 )
 
 type javFilterQuery struct {
-	IdolIDs           []int64
-	TagIDs            []int64
-	Search            string
-	Prefix            string
-	StudioID          int64
-	SeriesID          int64
-	SoloOnly          bool
-	Watched           string
-	ActorCounts       []int64
-	MovieType         string
-	FavoriteGroupID   int64
-	FavoriteRatingMin *float64
-	FavoriteRatingMax *float64
-	WorkAgeMin        *int
-	WorkAgeMax        *int
-	FavoriteOnly      bool
-	FavoriteExclude   bool
-	FavoriteActress   bool
-	OrgasmMin         *int
+	IdolIDs                []int64
+	TagIDs                 []int64
+	Search                 string
+	Prefix                 string
+	StudioID               int64
+	SeriesID               int64
+	SoloOnly               bool
+	Watched                string
+	ActorCounts            []int64
+	MovieType              string
+	FavoriteGroupID        int64
+	FavoriteRatingMin      *float64
+	FavoriteRatingMax      *float64
+	WorkAgeMin             *int
+	WorkAgeMax             *int
+	FavoriteOnly           bool
+	FavoriteExclude        bool
+	FavoriteActress        bool
+	FavoriteActressExclude bool
+	OrgasmMin              *int
 }
 
 func (q javFilterQuery) filters() dbpkg.JavSearchFilters {
 	return dbpkg.JavSearchFilters{
-		StudioID:          q.StudioID,
-		SeriesID:          q.SeriesID,
-		SoloOnly:          q.SoloOnly,
-		Watched:           q.Watched,
-		ActorCounts:       q.ActorCounts,
-		MovieType:         q.MovieType,
-		FavoriteGroupID:   q.FavoriteGroupID,
-		FavoriteRatingMin: q.FavoriteRatingMin,
-		FavoriteRatingMax: q.FavoriteRatingMax,
-		WorkAgeMin:        q.WorkAgeMin,
-		WorkAgeMax:        q.WorkAgeMax,
-		FavoriteOnly:      q.FavoriteOnly,
-		FavoriteExclude:   q.FavoriteExclude,
-		FavoriteActress:   q.FavoriteActress,
-		OrgasmMin:         q.OrgasmMin,
+		StudioID:               q.StudioID,
+		SeriesID:               q.SeriesID,
+		SoloOnly:               q.SoloOnly,
+		Watched:                q.Watched,
+		ActorCounts:            q.ActorCounts,
+		MovieType:              q.MovieType,
+		FavoriteGroupID:        q.FavoriteGroupID,
+		FavoriteRatingMin:      q.FavoriteRatingMin,
+		FavoriteRatingMax:      q.FavoriteRatingMax,
+		WorkAgeMin:             q.WorkAgeMin,
+		WorkAgeMax:             q.WorkAgeMax,
+		FavoriteOnly:           q.FavoriteOnly,
+		FavoriteExclude:        q.FavoriteExclude,
+		FavoriteActress:        q.FavoriteActress,
+		FavoriteActressExclude: q.FavoriteActressExclude,
+		OrgasmMin:              q.OrgasmMin,
 	}
 }
 
@@ -167,6 +169,18 @@ func parseJavFilterQuery(c *gin.Context) (javFilterQuery, bool) {
 		respondLocalizedError(c, http.StatusBadRequest, "收藏女优筛选无效", "Invalid favorite actress filter")
 		return query, false
 	}
+	switch strings.TrimSpace(c.Query("favorite_actress_exclude")) {
+	case "", "0", "false", "no":
+	case "1", "true", "yes":
+		query.FavoriteActressExclude = true
+	default:
+		respondLocalizedError(c, http.StatusBadRequest, "排除女优收藏筛选无效", "Invalid favorite actress exclusion filter")
+		return query, false
+	}
+	if query.FavoriteActress && query.FavoriteActressExclude {
+		respondLocalizedError(c, http.StatusBadRequest, "收藏女优作品与排除女优收藏不能同时使用", "Fav actress works and exclude favorite actresses cannot be combined")
+		return query, false
+	}
 	workAgeMinParam := strings.TrimSpace(c.Query("work_age_min"))
 	workAgeMaxParam := strings.TrimSpace(c.Query("work_age_max"))
 	if workAgeMinParam != "" || workAgeMaxParam != "" {
@@ -235,21 +249,22 @@ func searchJav(c *gin.Context) {
 	}
 
 	items, total, err := dbpkg.Default().SearchJavWithPrefixFilters(c.Request.Context(), filterQuery.IdolIDs, filterQuery.TagIDs, filterQuery.Search, filterQuery.Prefix, sort, limit, offset, seed, nil, dbpkg.JavSearchFilters{
-		StudioID:          filterQuery.StudioID,
-		SeriesID:          filterQuery.SeriesID,
-		SoloOnly:          filterQuery.SoloOnly,
-		Watched:           filterQuery.Watched,
-		ActorCounts:       filterQuery.ActorCounts,
-		MovieType:         filterQuery.MovieType,
-		FavoriteGroupID:   filterQuery.FavoriteGroupID,
-		FavoriteRatingMin: filterQuery.FavoriteRatingMin,
-		FavoriteRatingMax: filterQuery.FavoriteRatingMax,
-		WorkAgeMin:        filterQuery.WorkAgeMin,
-		WorkAgeMax:        filterQuery.WorkAgeMax,
-		FavoriteOnly:      filterQuery.FavoriteOnly,
-		FavoriteExclude:   filterQuery.FavoriteExclude,
-		FavoriteActress:   filterQuery.FavoriteActress,
-		OrgasmMin:         filterQuery.OrgasmMin,
+		StudioID:               filterQuery.StudioID,
+		SeriesID:               filterQuery.SeriesID,
+		SoloOnly:               filterQuery.SoloOnly,
+		Watched:                filterQuery.Watched,
+		ActorCounts:            filterQuery.ActorCounts,
+		MovieType:              filterQuery.MovieType,
+		FavoriteGroupID:        filterQuery.FavoriteGroupID,
+		FavoriteRatingMin:      filterQuery.FavoriteRatingMin,
+		FavoriteRatingMax:      filterQuery.FavoriteRatingMax,
+		WorkAgeMin:             filterQuery.WorkAgeMin,
+		WorkAgeMax:             filterQuery.WorkAgeMax,
+		FavoriteOnly:           filterQuery.FavoriteOnly,
+		FavoriteExclude:        filterQuery.FavoriteExclude,
+		FavoriteActress:        filterQuery.FavoriteActress,
+		FavoriteActressExclude: filterQuery.FavoriteActressExclude,
+		OrgasmMin:              filterQuery.OrgasmMin,
 	})
 	if err != nil {
 		logging.Error("SearchJav: %v", err)

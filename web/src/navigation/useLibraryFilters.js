@@ -200,6 +200,7 @@ export default function useLibraryFilters({
           javFavoriteOnly: false,
           javFavoriteExclude: false,
           javFavoriteActress: false,
+          javFavoriteActressExclude: false,
           javWorkAgeEnabled: false,
           javWorkAgeMin: 18,
           javWorkAgeMax: 60,
@@ -449,7 +450,22 @@ export default function useLibraryFilters({
 
   const handleJavFavoriteActressChange = useCallback(
     (value) => {
-      updateJavFilters({ javFavoriteActress: Boolean(value) })
+      const enabled = Boolean(value)
+      updateJavFilters({
+        javFavoriteActress: enabled,
+        ...(enabled ? { javFavoriteActressExclude: false } : {}),
+      })
+    },
+    [updateJavFilters]
+  )
+
+  const handleJavFavoriteActressExcludeChange = useCallback(
+    (value) => {
+      const enabled = Boolean(value)
+      updateJavFilters({
+        javFavoriteActressExclude: enabled,
+        ...(enabled ? { javFavoriteActress: false } : {}),
+      })
     },
     [updateJavFilters]
   )
@@ -766,6 +782,7 @@ export default function useLibraryFilters({
         javFavoriteOnly: false,
         javFavoriteExclude: false,
         javFavoriteActress: false,
+        javFavoriteActressExclude: false,
         javWorkAgeEnabled: false,
         javWorkAgeMin: 18,
         javWorkAgeMax: 60,
@@ -887,6 +904,12 @@ export default function useLibraryFilters({
       const nextFavoriteExclude = hasOwn('favoriteExclude')
         ? Boolean(query?.favoriteExclude)
         : Boolean(currentState.javFavoriteExclude)
+      const nextFavoriteActress = hasOwn('favoriteActress')
+        ? Boolean(query?.favoriteActress)
+        : Boolean(currentState.javFavoriteActress)
+      const nextFavoriteActressExclude = hasOwn('favoriteActressExclude')
+        ? Boolean(query?.favoriteActressExclude)
+        : Boolean(currentState.javFavoriteActressExclude)
       saveScrollBeforeUrlStateChange()
       useStore.getState().updateQuery({
         viewMode: 'jav',
@@ -908,9 +931,8 @@ export default function useLibraryFilters({
         javWatched: normalizeJavWatched(query?.watched),
         javFavoriteOnly: nextFavoriteOnly && !nextFavoriteExclude,
         javFavoriteExclude: nextFavoriteExclude && !nextFavoriteOnly,
-        javFavoriteActress: hasOwn('favoriteActress')
-          ? Boolean(query?.favoriteActress)
-          : currentState.javFavoriteActress,
+        javFavoriteActress: nextFavoriteActress && !nextFavoriteActressExclude,
+        javFavoriteActressExclude: nextFavoriteActressExclude && !nextFavoriteActress,
         javFavoriteGroupId: nextFavoriteGroupId,
         javWorkAgeEnabled: Boolean(query?.workAge?.enabled ?? query?.workAgeEnabled),
         javWorkAgeMin: normalizeWorkAge(query?.workAge?.min ?? query?.workAgeMin, 18),
@@ -948,6 +970,7 @@ export default function useLibraryFilters({
     handleJavFavoriteOnlyChange,
     handleJavFavoriteExcludeChange,
     handleJavFavoriteActressChange,
+    handleJavFavoriteActressExcludeChange,
     handleIdolFavoriteChange,
     handleIdolFavoriteExcludeChange,
     handleIdolFavoriteGroupChange,

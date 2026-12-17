@@ -170,6 +170,8 @@ export const parseUrlState = (searchString = window.location.search, options = {
     favoriteOnly: sp.get('favorite_only') === '1',
     favoriteExclude: sp.get('favorite_only') !== '1' && sp.get('favorite_exclude') === '1',
     favoriteActress: sp.get('favorite_actress') === '1',
+    favoriteActressExclude:
+      sp.get('favorite_actress') !== '1' && sp.get('favorite_actress_exclude') === '1',
     // Only the flat trio is published. A stale `workAge` object survives the
     // page-state spread, and the URL builder would then keep re-emitting the
     // old range — which made the chip impossible to switch off.
@@ -251,6 +253,8 @@ export const buildUrlFromState = (state, basePath = window.location.pathname) =>
     }
     if (state.jav.tab === 'list' && state.jav.favoriteActress) {
       sp.set('favorite_actress', '1')
+    } else if (state.jav.tab === 'list' && state.jav.favoriteActressExclude) {
+      sp.set('favorite_actress_exclude', '1')
     }
     if (state.jav.tab === 'list' && state.jav.favoriteOnly) {
       sp.set('favorite_only', '1')
@@ -410,6 +414,8 @@ export const normalizeUrlStateFromStore = (store, tagsByName) => {
       favoriteOnly: Boolean(store.javFavoriteOnly),
       favoriteExclude: !store.javFavoriteOnly && Boolean(store.javFavoriteExclude),
       favoriteActress: Boolean(store.javFavoriteActress),
+      favoriteActressExclude:
+        !store.javFavoriteActress && Boolean(store.javFavoriteActressExclude),
       workAgeEnabled: Boolean(store.javWorkAgeEnabled),
       workAgeMin: store.javWorkAgeMin || 18,
       workAgeMax: store.javWorkAgeMax || 60,

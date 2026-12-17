@@ -622,9 +622,11 @@ export default function TopBar({
   javFavorite = false,
   javFavoriteExclude = false,
   javFavoriteActress = false,
+  javFavoriteActressExclude = false,
   onJavFavoriteChange = null,
   onJavFavoriteExcludeChange = null,
   onJavFavoriteActressChange = null,
+  onJavFavoriteActressExcludeChange = null,
   buildFavoriteGroupUrl,
   filterItems = [],
   pinnedItems = [],
@@ -852,9 +854,17 @@ export default function TopBar({
                       ? onJavFavoriteExcludeChange
                       : onIdolFavoriteExcludeChange
                   }
+                  favoriteExcludeLabel={
+                    favoriteEntityType === 'idol'
+                      ? zh('排除女优收藏', 'Exclude favorite idols')
+                      : zh('排除作品收藏', 'Exclude favorite works')
+                  }
                   showFavoriteActress={favoriteEntityType === 'jav'}
                   favoriteActress={javFavoriteActress}
                   onToggleFavoriteActress={onJavFavoriteActressChange}
+                  showFavoriteActressExclude={favoriteEntityType === 'jav'}
+                  favoriteActressExclude={javFavoriteActressExclude}
+                  onToggleFavoriteActressExclude={onJavFavoriteActressExcludeChange}
                 />
               ) : null}
             </div>
@@ -1120,9 +1130,13 @@ function FavoriteGroupMenu({
   onToggleFavoriteOnly = null,
   favoriteExclude = false,
   onToggleFavoriteExclude = null,
+  favoriteExcludeLabel = '',
   showFavoriteActress = false,
   favoriteActress = false,
   onToggleFavoriteActress = null,
+  showFavoriteActressExclude = false,
+  favoriteActressExclude = false,
+  onToggleFavoriteActressExclude = null,
 }) {
   const list = Array.isArray(groups) ? groups : []
   const selected = Number(selectedGroupId) || null
@@ -1131,7 +1145,7 @@ function FavoriteGroupMenu({
     <div
       role="dialog"
       aria-label={title || zh('女优收藏夹', 'Idol favorites')}
-      className="absolute left-0 top-full z-50 mt-2.5 flex max-h-[70vh] w-[34rem] max-w-[calc(100vw-8rem)] flex-col overflow-visible rounded border border-gray-200 bg-white text-left shadow-xl dark:border-ui-border dark:bg-ui-surface"
+      className="absolute left-0 top-full z-50 mt-2.5 flex max-h-[70vh] w-[40rem] max-w-[calc(100vw-8rem)] flex-col overflow-visible rounded border border-gray-200 bg-white text-left shadow-xl dark:border-ui-border dark:bg-ui-surface"
     >
       <span
         className="absolute left-4 top-0 h-0 w-0 -translate-y-full border-x-[10px] border-b-[10px] border-x-transparent border-b-gray-200 dark:border-b-ui-border"
@@ -1141,10 +1155,10 @@ function FavoriteGroupMenu({
         className="absolute left-[17px] top-px h-0 w-0 -translate-y-full border-x-[9px] border-b-[9px] border-x-transparent border-b-white dark:border-b-ui-surface"
         aria-hidden="true"
       />
-      <div className="flex items-center justify-between gap-2 border-b bg-white px-3 py-2 dark:bg-ui-surface">
-        <div className="min-w-0">
-          <div className="flex min-h-[21px] items-center gap-1 text-xs leading-4">
-            <span className="font-semibold text-gray-700 dark:text-ui-secondary">
+      <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1.5 border-b bg-white px-3 py-2 dark:bg-ui-surface">
+        <div className="min-w-[8rem] flex-1">
+          <div className="flex min-h-[21px] flex-wrap items-center gap-1 text-xs leading-4">
+            <span className="whitespace-nowrap font-semibold text-gray-700 dark:text-ui-secondary">
               {title || zh('女优收藏夹', 'Idol favorites')}
             </span>
             {selected ? (
@@ -1163,7 +1177,7 @@ function FavoriteGroupMenu({
               : zh(`${list.length} 个收藏夹`, `${list.length} favorites`)}
           </div>
         </div>
-        <div className="flex shrink-0 items-center gap-1">
+        <div className="flex max-w-full flex-wrap items-center justify-end gap-1">
           {showFavoriteActress ? (
             <button
               type="button"
@@ -1195,11 +1209,11 @@ function FavoriteGroupMenu({
                 type="button"
                 onClick={() => onToggleFavoriteExclude?.(!favoriteExclude)}
                 aria-pressed={Boolean(favoriteExclude)}
-                aria-label={zh('排除收藏', 'Exclude favorites')}
+                aria-label={favoriteExcludeLabel || zh('排除作品收藏', 'Exclude favorite works')}
                 title={
                   favoriteExclude
-                    ? zh('排除收藏夹里的内容（点击取消）', 'Exclude favorited items (click to clear)')
-                    : zh('排除收藏过的内容', 'Exclude favorited items')
+                    ? zh('已排除收藏（点击取消）', 'Favorited items excluded (click to clear)')
+                    : favoriteExcludeLabel || zh('排除作品收藏', 'Exclude favorite works')
                 }
                 className={`flex h-[30px] shrink-0 items-center gap-1 whitespace-nowrap rounded border px-2 text-[11px] transition ${
                   favoriteExclude
@@ -1212,8 +1226,33 @@ function FavoriteGroupMenu({
                 ) : (
                   <BlockOutlinedIcon sx={{ fontSize: 14 }} />
                 )}
-                {zh('排除收藏', 'Exclude favorites')}
+                {favoriteExcludeLabel || zh('排除作品收藏', 'Exclude favorite works')}
               </button>
+              {showFavoriteActressExclude ? (
+                <button
+                  type="button"
+                  onClick={() => onToggleFavoriteActressExclude?.(!favoriteActressExclude)}
+                  aria-pressed={Boolean(favoriteActressExclude)}
+                  aria-label={zh('排除女优收藏', 'Exclude favorite actresses')}
+                  title={
+                    favoriteActressExclude
+                      ? zh('已排除收藏女优的作品（点击取消）', 'Works of favorited actresses excluded (click to clear)')
+                      : zh('排除收藏女优出演的作品', 'Exclude works featuring favorited actresses')
+                  }
+                  className={`flex h-[30px] shrink-0 items-center gap-1 whitespace-nowrap rounded border px-2 text-[11px] transition ${
+                    favoriteActressExclude
+                      ? 'border-amber-500 bg-amber-500/15 text-amber-700 dark:text-amber-300'
+                      : 'border-gray-200 text-gray-600 hover:bg-gray-100 dark:border-ui-border dark:text-ui-secondary dark:hover:bg-ui-hover'
+                  }`}
+                >
+                  {favoriteActressExclude ? (
+                    <BlockRoundedIcon sx={{ fontSize: 14 }} />
+                  ) : (
+                    <BlockOutlinedIcon sx={{ fontSize: 14 }} />
+                  )}
+                  {zh('排除女优收藏', 'Exclude favorite actresses')}
+                </button>
+              ) : null}
             </>
           ) : null}
           <IconButton

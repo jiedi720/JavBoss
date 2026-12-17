@@ -108,6 +108,7 @@ export default function App() {
     javFavoriteOnly,
     javFavoriteExclude,
     javFavoriteActress,
+    javFavoriteActressExclude,
     idolFavorite,
     idolFavoriteExclude,
     idolFavoriteGroupId,
@@ -167,6 +168,7 @@ export default function App() {
       javFavoriteOnly: s.javFavoriteOnly,
       javFavoriteExclude: s.javFavoriteExclude,
       javFavoriteActress: s.javFavoriteActress,
+      javFavoriteActressExclude: s.javFavoriteActressExclude,
       idolFavorite: s.idolFavorite,
       idolFavoriteExclude: s.idolFavoriteExclude,
       idolFavoriteGroupId: s.idolFavoriteGroupId,
@@ -239,6 +241,8 @@ export default function App() {
       favoriteOnly: Boolean(s.javFavoriteOnly),
       favoriteExclude: !s.javFavoriteOnly && Boolean(s.javFavoriteExclude),
       favoriteActress: Boolean(s.javFavoriteActress),
+      favoriteActressExclude:
+        !s.javFavoriteActress && Boolean(s.javFavoriteActressExclude),
       workAgeEnabled: Boolean(s.javWorkAgeEnabled),
       workAgeMin: s.javWorkAgeMin,
       workAgeMax: s.javWorkAgeMax,
@@ -354,6 +358,7 @@ export default function App() {
     handleJavFavoriteOnlyChange,
     handleJavFavoriteExcludeChange,
     handleJavFavoriteActressChange,
+    handleJavFavoriteActressExcludeChange,
     handleIdolFavoriteChange,
     handleIdolFavoriteExcludeChange,
     handleIdolFavoriteGroupChange,
@@ -812,6 +817,8 @@ export default function App() {
         onJavFavoriteExcludeChange={handleJavFavoriteExcludeChange}
         javFavoriteActress={javFavoriteActress}
         onJavFavoriteActressChange={handleJavFavoriteActressChange}
+        javFavoriteActressExclude={javFavoriteActressExclude}
+        onJavFavoriteActressExcludeChange={handleJavFavoriteActressExcludeChange}
         idolFavorite={idolFavorite}
         onIdolFavoriteChange={handleIdolFavoriteChange}
         idolFavoriteExclude={idolFavoriteExclude}
@@ -1138,6 +1145,7 @@ export default function App() {
         favoriteOnly={javFavoriteOnly}
         favoriteExclude={javFavoriteExclude}
         favoriteActress={javFavoriteActress}
+        favoriteActressExclude={javFavoriteActressExclude}
         workAgeEnabled={javWorkAgeEnabled}
         workAgeMin={javWorkAgeMin}
         workAgeMax={javWorkAgeMax}

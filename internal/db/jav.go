@@ -236,6 +236,9 @@ type JavSearchFilters struct {
 	// FavoriteActress keeps works whose cast includes an actress that sits in
 	// any favourite group (the "收藏女优的全部作品" shortcut).
 	FavoriteActress bool
+	// FavoriteActressExclude drops works whose cast includes an actress in any
+	// favourite group.
+	FavoriteActressExclude bool
 	// OrgasmMin keeps works whose recorded orgasm count is at least this
 	// value ("高潮次数不少于 N"); nil means no filter.
 	OrgasmMin *int
@@ -1905,6 +1908,9 @@ func (store *Store) buildJavFilter(ctx context.Context, idolIDs []int64, tagIDs 
 	}
 	if filters.FavoriteActress {
 		q = q.Where("EXISTS (SELECT 1 FROM jav_idol_map fav_m JOIN jav_idol fav_i ON fav_i.id = fav_m.jav_idol_id WHERE fav_m.jav_id = jav.id AND fav_i.gender = ? AND fav_m.jav_idol_id IN (SELECT fav_entity.entity_id FROM jav_favorite_map fav_entity WHERE fav_entity.entity_type = ?))", models.ActorGenderFemale, JavFavoriteEntityIdol)
+	}
+	if filters.FavoriteActressExclude {
+		q = q.Where("NOT EXISTS (SELECT 1 FROM jav_idol_map fav_m JOIN jav_idol fav_i ON fav_i.id = fav_m.jav_idol_id WHERE fav_m.jav_id = jav.id AND fav_i.gender = ? AND fav_m.jav_idol_id IN (SELECT fav_entity.entity_id FROM jav_favorite_map fav_entity WHERE fav_entity.entity_type = ?))", models.ActorGenderFemale, JavFavoriteEntityIdol)
 	}
 	if filters.WorkAgeMin != nil {
 		q = q.Where(javWorkAgeWhere(">="), *filters.WorkAgeMin)

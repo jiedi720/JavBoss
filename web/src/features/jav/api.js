@@ -302,6 +302,7 @@ export function javFilterParams({
   favoriteOnly = false,
   favoriteExclude = false,
   favoriteActress = false,
+  favoriteActressExclude = false,
   workAgeEnabled = false,
   workAgeMin = 18,
   workAgeMax = 60,
@@ -326,6 +327,7 @@ export function javFilterParams({
   if (favoriteOnly) params.set('favorite_only', '1')
   else if (favoriteExclude) params.set('favorite_exclude', '1')
   if (favoriteActress) params.set('favorite_actress', '1')
+  else if (favoriteActressExclude) params.set('favorite_actress_exclude', '1')
   if (workAgeEnabled) {
     params.set('work_age_min', String(workAgeMin))
     params.set('work_age_max', String(workAgeMax))
@@ -373,6 +375,7 @@ export async function fetchJavFilterOptions({
   favoriteOnly = false,
   favoriteExclude = false,
   favoriteActress = false,
+  favoriteActressExclude = false,
   workAgeEnabled = false,
   workAgeMin = 18,
   workAgeMax = 60,
@@ -404,6 +407,7 @@ export async function fetchJavFilterOptions({
   if (favoriteOnly) params.set('favorite_only', '1')
   else if (favoriteExclude) params.set('favorite_exclude', '1')
   if (favoriteActress) params.set('favorite_actress', '1')
+  else if (favoriteActressExclude) params.set('favorite_actress_exclude', '1')
   if (workAgeEnabled) {
     params.set('work_age_min', String(workAgeMin))
     params.set('work_age_max', String(workAgeMax))
@@ -482,6 +486,7 @@ export async function fetchJavTagFilterOptions({
   favoriteOnly = false,
   favoriteExclude = false,
   favoriteActress = false,
+  favoriteActressExclude = false,
 } = {}) {
   const params = new URLSearchParams()
   if (search) params.set('search', search)
@@ -502,6 +507,7 @@ export async function fetchJavTagFilterOptions({
   if (favoriteOnly) params.set('favorite_only', '1')
   else if (favoriteExclude) params.set('favorite_exclude', '1')
   if (favoriteActress) params.set('favorite_actress', '1')
+  else if (favoriteActressExclude) params.set('favorite_actress_exclude', '1')
   if (sort) params.set('sort', sort)
   if (seed != null) params.set('seed', String(seed))
   params.set('limit', String(limit))
