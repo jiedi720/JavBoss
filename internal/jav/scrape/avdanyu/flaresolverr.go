@@ -4,28 +4,78 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
 	"os"
 	"strings"
+	"sync"
 	"time"
 )
 
-// flareSolverrFetch asks a FlareSolverr service to open the page and hand back
-// the rendered HTML, so avdanyu can be read without a local browser.
+// flareSolverrFetch asks a FlareSolverr service to open the page and hand it
+// back, so avdanyu can be read without a local browser.
 const flareSolverrURLEnv = "AVDANYU_FLARESOLVERR"
 const flareSolverrProxyEnv = "AVDANYU_FLARESOLVERR_PROXY"
 
-// flareSolverrSession keeps the Cloudflare clearance cookie between calls; the
-// first request may take a while, later ones reuse the session.
-const flareSolverrSession = "javboss_avdanyu"
+// Cloudflare 持续验证失败时，连续失败到阈值就熔断一段时间，避免后台任务
+// 反复拉起挑战浏览器、把 FlareSolverr 的 chromium 留在空转。
+const (
+	flareSolverrFailureThreshold = 2
+	flareSolverrCooldown         = time.Hour
+	flareSolverrDefaultTimeout   = 45 * time.Second
+)
+
+// ErrCircuitOpen reports that avdanyu lookups are paused after repeated
+// FlareSolverr failures.
+var ErrCircuitOpen = errors.New("avdanyu: 抓取服务连续失败，熔断暂停中")
+
+var (
+	flareSolverrMu  sync.Mutex
+	flareBreakerMu  sync.Mutex
+	flareFailStreak int
+	flareOpenUntil  time.Time
+)
+
+func flareCircuitOpen() bool {
+	flareBreakerMu.Lock()
+	defer flareBreakerMu.Unlock()
+	if flareOpenUntil.IsZero() {
+		return false
+	}
+	if time.Now().Before(flareOpenUntil) {
+		return true
+	}
+	// 冷却结束，允许下一次试探。
+	flareOpenUntil = time.Time{}
+	flareFailStreak = 0
+	return false
+}
+
+// CircuitOpen reports whether the avdanyu FlareSolverr path is cooling down.
+func CircuitOpen() bool { return flareCircuitOpen() }
+
+func flareRecordFailure() {
+	flareBreakerMu.Lock()
+	defer flareBreakerMu.Unlock()
+	flareFailStreak++
+	if flareFailStreak >= flareSolverrFailureThreshold {
+		flareOpenUntil = time.Now().Add(flareSolverrCooldown)
+	}
+}
+
+func flareRecordSuccess() {
+	flareBreakerMu.Lock()
+	defer flareBreakerMu.Unlock()
+	flareFailStreak = 0
+	flareOpenUntil = time.Time{}
+}
 
 type flareSolverrRequest struct {
 	Cmd        string             `json:"cmd"`
 	URL        string             `json:"url"`
 	MaxTimeout int                `json:"maxTimeout"`
-	Session    string             `json:"session,omitempty"`
 	Proxy      *flareSolverrProxy `json:"proxy,omitempty"`
 }
 
@@ -49,43 +99,41 @@ func flareSolverrBase() string {
 	return strings.TrimSpace(os.Getenv(flareSolverrURLEnv))
 }
 
-// fetchThroughFlareSolverr renders targetURL through FlareSolverr.
+// fetchThroughFlareSolverr renders targetURL through FlareSolverr. Requests are
+// serialized, use a short timeout and never keep a persistent browser session;
+// consecutive failures trip a circuit breaker so a blocked Cloudflare challenge
+// cannot keep spawning chromium and stalling background enrichment.
 func fetchThroughFlareSolverr(ctx context.Context, base, targetURL string, timeout time.Duration) (string, error) {
 	if base == "" {
 		return "", ErrUnavailable
 	}
-	if timeout <= 0 {
-		timeout = 120 * time.Second
+	if timeout <= 0 || timeout > flareSolverrDefaultTimeout {
+		timeout = flareSolverrDefaultTimeout
 	}
-	// Cloudflare sometimes needs the challenge re-solved, and the service may
-	// be busy with another client; one retry with a fresh page load fixes most
-	// of those without bothering the caller.
+	if flareCircuitOpen() {
+		return "", ErrCircuitOpen
+	}
+	flareSolverrMu.Lock()
+	defer flareSolverrMu.Unlock()
+	if flareCircuitOpen() {
+		return "", ErrCircuitOpen
+	}
 	html, err := fetchThroughFlareSolverrOnce(ctx, base, targetURL, timeout)
-	if err == nil {
-		return html, nil
-	}
-	if ctx.Err() != nil {
+	if err != nil {
+		if ctx.Err() == nil {
+			flareRecordFailure()
+		}
 		return "", err
 	}
-	select {
-	case <-ctx.Done():
-		return "", err
-	case <-time.After(3 * time.Second):
-	}
-	html, retryErr := fetchThroughFlareSolverrOnce(ctx, base, targetURL, timeout)
-	if retryErr == nil {
-		return html, nil
-	}
-	return "", retryErr
+	flareRecordSuccess()
+	return html, nil
 }
 
 func fetchThroughFlareSolverrOnce(ctx context.Context, base, targetURL string, timeout time.Duration) (string, error) {
-
 	payload := flareSolverrRequest{
 		Cmd:        "request.get",
 		URL:        targetURL,
 		MaxTimeout: int(timeout / time.Millisecond),
-		Session:    flareSolverrSession,
 	}
 	if proxy := strings.TrimSpace(os.Getenv(flareSolverrProxyEnv)); proxy != "" {
 		payload.Proxy = &flareSolverrProxy{URL: proxy}
@@ -96,7 +144,7 @@ func fetchThroughFlareSolverrOnce(ctx context.Context, base, targetURL string, t
 	}
 
 	// The service enforces maxTimeout itself; leave headroom for the round trip.
-	client := &http.Client{Timeout: timeout + 45*time.Second}
+	client := &http.Client{Timeout: timeout + 15*time.Second}
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, strings.TrimRight(base, "/")+"/v1", bytes.NewReader(body))
 	if err != nil {
 		return "", fmt.Errorf("avdanyu: build flaresolverr request: %w", err)

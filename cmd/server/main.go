@@ -263,7 +263,7 @@ func run() int {
 	// Male cast lookups are started before the background-jobs switch below on
 	// purpose: when two instances share one database only this build knows how
 	// to scrape male actors, so it must keep running even with the switch on.
-	enrichment.StartMaleActorEnrichment(ctx, 10*time.Minute)
+	enrichment.StartMaleActorEnrichment(ctx, 30*time.Minute)
 	stream.Start(ctx, filepath.Join(dataDir, "cache", "streams"))
 	// 启动时先检查一遍已配置目录是否可用（只 stat 根路径，不扫文件），
 	// 这样离线/恢复的目录状态不用等一次扫描才更新。

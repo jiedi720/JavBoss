@@ -146,10 +146,16 @@ func (c *Client) Lookup(ctx context.Context, keyword string) (*Result, error) {
 func (c *Client) lookupViaServer(ctx context.Context, base, keyword string) (*Result, error) {
 	target := "https://avdanyuwiki.com/?s=" + url.QueryEscape(keyword)
 	timeout := c.Timeout
-	if timeout < 120*time.Second {
-		timeout = 120 * time.Second
+	if timeout <= 0 || timeout > flareSolverrDefaultTimeout {
+		timeout = flareSolverrDefaultTimeout
 	}
-	if outcome, err := c.lookupViaREST(ctx, base, keyword, timeout); err == nil && outcome != nil && len(outcome.Works) > 0 {
+	outcome, err := c.lookupViaREST(ctx, base, keyword, timeout)
+	if err != nil {
+		// 抓取服务本身失败（超时/验证失败/熔断）时直接返回，不再用另一种页面
+		// 形式再打一次，避免一次查询触发多轮 chromium 挑战。
+		return nil, err
+	}
+	if outcome != nil && len(outcome.Works) > 0 {
 		return outcome, nil
 	}
 	html, err := fetchThroughFlareSolverr(ctx, base, target, timeout)

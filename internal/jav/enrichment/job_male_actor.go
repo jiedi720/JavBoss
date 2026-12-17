@@ -2,6 +2,7 @@ package enrichment
 
 import (
 	"context"
+	"errors"
 	"os"
 	"strings"
 	"sync"
@@ -16,12 +17,13 @@ import (
 const (
 	// maleActorBatchSize caps how many works one run resolves through
 	// AV男優まとめ, because every lookup renders a Cloudflare-protected page.
-	maleActorBatchSize = 5
+	// Keep it small: challenges are CPU-heavy and this is a background backfill.
+	maleActorBatchSize = 2
 	// maleActorRetryAfter keeps a work that reported no male actors from being
 	// asked again on every tick of the scheduler.
 	maleActorRetryAfter = 12 * time.Hour
 	// maleActorLookupTimeout bounds one page render.
-	maleActorLookupTimeout = 2 * time.Minute
+	maleActorLookupTimeout = 45 * time.Second
 	// maleActorLookupGap spaces out consecutive lookups to stay polite.
 	maleActorLookupGap = 2 * time.Second
 )
@@ -43,6 +45,9 @@ func StartMaleActorEnrichment(ctx context.Context, interval time.Duration) {
 // AV男優まとめ reports. Newest works are handled first; codes pinned through
 // JAVBOSS_MALE_ACTOR_CODES are handled before everything else.
 func EnrichMaleActors(ctx context.Context) error {
+	if avdanyu.CircuitOpen() {
+		return nil
+	}
 	client := avdanyu.NewClient()
 	if !client.Enabled() {
 		return nil
@@ -72,6 +77,10 @@ func EnrichMaleActors(ctx context.Context) error {
 		resolved++
 
 		names := lookupMaleActorNames(ctx, client, code)
+		if avdanyu.CircuitOpen() {
+			logging.Info("jav male actors: avdanyu 连续失败，本轮熔断跳过剩余作品")
+			break
+		}
 		if len(names) == 0 {
 			// AV男優まとめ 没有收录时，用 macho-av 的出演名单里「非女优」的名字。
 			names = lookupMaleActorNamesFromMacho(ctx, code)
@@ -155,6 +164,9 @@ func lookupMaleActorNames(ctx context.Context, client *avdanyu.Client, code stri
 
 	result, err := client.Lookup(lookupCtx, code)
 	if err != nil {
+		if errors.Is(err, avdanyu.ErrCircuitOpen) {
+			return nil
+		}
 		logging.Error("jav male actors lookup failed code=%s err=%v", code, err)
 		return nil
 	}
