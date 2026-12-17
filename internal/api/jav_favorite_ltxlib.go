@@ -14,6 +14,7 @@ import (
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
 
+	"javboss/internal/common/logging"
 	dbpkg "javboss/internal/db"
 )
 
@@ -229,6 +230,19 @@ func triggerJavFavoriteLtxlibSyncFor(entityType string) gin.HandlerFunc {
 			respondLocalizedError(c, http.StatusInternalServerError, "写入同步请求失败", "Failed to write sync request")
 			return
 		}
+		// 点击按钮立即拉起一次性的同步容器（跑完自动退出），不再依赖常驻或轮询。
+		if err := launchJavFavoriteLtxlibRunner(); err != nil {
+			logging.Error("launch ltxlib sync runner: %v", err)
+			_ = os.Remove(requestPath)
+			rec.State = "failed"
+			rec.Message = ""
+			rec.Error = "无法启动同步任务，请检查同步环境后重试"
+			rec.FinishedAt = time.Now().Unix()
+			rec.UpdatedAt = rec.FinishedAt
+			_ = dbpkg.Default().SaveJavFavoriteLtxlibSync(ctx, rec)
+			respondLocalizedError(c, http.StatusInternalServerError, "启动同步任务失败，请稍后重试", "Failed to start the sync job; try again later")
+			return
+		}
 		// Refresh from DB so callers see the queued state.
 		updated, _ := loadLtxlibSyncStatus(ctx, entityType, groupID)
 		c.Header("Cache-Control", "no-store")
@@ -366,6 +380,9 @@ func queueJavFavoriteLtxlibDelete(ctx context.Context, entityType string, groupI
 	path := filepath.Join(dir, ltxlibDeleteRequestFile(entityType, groupID))
 	if err := os.WriteFile(path, data, 0644); err != nil {
 		return
+	}
+	if err := launchJavFavoriteLtxlibRunner(); err != nil {
+		logging.Error("launch ltxlib delete runner: %v", err)
 	}
 	rec.State = "deleting"
 	rec.Message = "收藏夹已删除，正在删除 ltxlib 片单"
