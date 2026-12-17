@@ -274,19 +274,7 @@ func listJavFilterOptions(c *gin.Context) {
 		filterQuery.Search,
 		filterQuery.Prefix,
 		nil,
-		dbpkg.JavSearchFilters{
-			StudioID:          filterQuery.StudioID,
-			SeriesID:          filterQuery.SeriesID,
-			SoloOnly:          filterQuery.SoloOnly,
-			Watched:           filterQuery.Watched,
-			ActorCounts:       filterQuery.ActorCounts,
-			MovieType:         filterQuery.MovieType,
-			FavoriteGroupID:   filterQuery.FavoriteGroupID,
-			FavoriteRatingMin: filterQuery.FavoriteRatingMin,
-			FavoriteRatingMax: filterQuery.FavoriteRatingMax,
-			FavoriteActress:   filterQuery.FavoriteActress,
-			OrgasmMin:         filterQuery.OrgasmMin,
-		},
+		filterQuery.filters(),
 		dbpkg.JavFilterOptionSearches{
 			Prefix: strings.TrimSpace(c.Query("prefix_search")),
 			Idol:   strings.TrimSpace(c.Query("idol_search")),
@@ -655,17 +643,7 @@ func listJavTagFilterOptions(c *gin.Context) {
 	if !random {
 		seed = nil
 	}
-	tags, err := dbpkg.Default().ListJavTagFilterOptions(c.Request.Context(), query.IdolIDs, query.TagIDs, query.Search, query.Prefix, dbpkg.JavSearchFilters{
-		StudioID:          query.StudioID,
-		SeriesID:          query.SeriesID,
-		SoloOnly:          query.SoloOnly,
-		ActorCounts:       query.ActorCounts,
-		MovieType:         query.MovieType,
-		FavoriteGroupID:   query.FavoriteGroupID,
-		FavoriteRatingMin: query.FavoriteRatingMin,
-		FavoriteRatingMax: query.FavoriteRatingMax,
-		OrgasmMin:         query.OrgasmMin,
-	}, seed, queryInt(c, "limit", 100))
+	tags, err := dbpkg.Default().ListJavTagFilterOptions(c.Request.Context(), query.IdolIDs, query.TagIDs, query.Search, query.Prefix, query.filters(), seed, queryInt(c, "limit", 100))
 	if err != nil {
 		logging.Error("list JAV tag filter options: %v", err)
 		respondLocalizedError(c, http.StatusInternalServerError, "加载 JAV 标签失败", "Failed to load JAV tags")
