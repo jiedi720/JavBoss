@@ -299,6 +299,11 @@ func registerJavFavoriteRoutes(router gin.IRoutes, routeEntity string, dbEntity 
 		router.POST(base+"/:id/ltxlib-sync", triggerJavFavoriteLtxlibSyncFor(dbEntity))
 		router.GET(base+"/:id/ltxlib-sync", getJavFavoriteLtxlibSyncStatusFor(dbEntity))
 	}
+	if routeEntity == "idol" {
+		// 女优收藏夹没有独立片单，所有收藏女优共用一张全局片单。
+		router.POST(base+"/ltxlib-sync-all", triggerJavFavoriteIdolsLtxlibSync)
+		router.GET(base+"/ltxlib-sync-all", getJavFavoriteIdolsLtxlibSyncStatus)
+	}
 	if routeEntity == "jav" {
 		router.GET("/jav/items/:id/favorite-groups", listJavFavoriteGroupIDsFor(dbEntity))
 		router.PUT("/jav/items/:id/favorite-groups", replaceJavFavoriteGroupsFor(dbEntity))

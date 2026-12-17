@@ -674,7 +674,18 @@ export default function TopBar({
   const favoriteMenuRef = useRef(null)
   const [favoriteMenuOpen, setFavoriteMenuOpen] = useState(false)
   const [ltxlibSyncingKeys, setLtxlibSyncingKeys] = useState({})
+  const [ltxlibAllIdolsSyncing, setLtxlibAllIdolsSyncing] = useState(false)
   const canSyncLtxlib = favoriteEntityType === 'jav' || favoriteEntityType === 'idol'
+
+  const handleSyncAllIdolsLtxlib = useCallback(async () => {
+    if (!onSyncFavoriteLtxlib || favoriteEntityType !== 'idol' || ltxlibAllIdolsSyncing) return
+    setLtxlibAllIdolsSyncing(true)
+    try {
+      await onSyncFavoriteLtxlib('idol', null)
+    } finally {
+      setLtxlibAllIdolsSyncing(false)
+    }
+  }, [favoriteEntityType, ltxlibAllIdolsSyncing, onSyncFavoriteLtxlib])
 
   const handleSyncFavoriteGroupLtxlib = useCallback(
     async (group) => {
@@ -838,9 +849,17 @@ export default function TopBar({
                     setFavoriteMenuOpen(false)
                   }}
                   onOpenManager={(group) => onOpenFavoriteManager?.(group)}
-                  onSyncGroup={canSyncLtxlib ? handleSyncFavoriteGroupLtxlib : null}
+                  onSyncGroup={
+                    canSyncLtxlib && favoriteEntityType === 'jav'
+                      ? handleSyncFavoriteGroupLtxlib
+                      : null
+                  }
                   syncingKeys={ltxlibSyncingKeys}
                   syncKeyPrefix={favoriteEntityType}
+                  onSyncAllIdols={
+                    favoriteEntityType === 'idol' ? handleSyncAllIdolsLtxlib : null
+                  }
+                  syncingAllIdols={ltxlibAllIdolsSyncing}
                   showFavoriteOnly={favoriteEntityType === 'idol' || favoriteEntityType === 'jav'}
                   favoriteOnly={favoriteEntityType === 'jav' ? javFavorite : idolFavorite}
                   onToggleFavoriteOnly={
@@ -1125,6 +1144,8 @@ function FavoriteGroupMenu({
   onSyncGroup = null,
   syncingKeys = {},
   syncKeyPrefix = '',
+  onSyncAllIdols = null,
+  syncingAllIdols = false,
   showFavoriteOnly = false,
   favoriteOnly = false,
   onToggleFavoriteOnly = null,
@@ -1200,6 +1221,29 @@ function FavoriteGroupMenu({
                 <FavoriteBorderRoundedIcon sx={{ fontSize: 14 }} />
               )}
               {zh('收藏女优作品', 'Fav actress works')}
+            </button>
+          ) : null}
+          {onSyncAllIdols ? (
+            <button
+              type="button"
+              disabled={syncingAllIdols}
+              onClick={() => onSyncAllIdols()}
+              title={
+                syncingAllIdols
+                  ? zh('正在同步所有收藏女优到 ltxlib…', 'Syncing all favorited actresses to ltxlib…')
+                  : zh(
+                      '把所有收藏女优的出演作品同步到 ltxlib 片单「收藏女优作品」',
+                      'Sync works of all favorited actresses to the ltxlib list “收藏女优作品”'
+                    )
+              }
+              aria-label={zh('同步所有收藏女优到 ltxlib', 'Sync all favorited actresses to ltxlib')}
+              className="flex h-[30px] shrink-0 items-center gap-1 whitespace-nowrap rounded border border-blue-200 bg-white px-2 text-[11px] text-ui-primary-hover transition hover:bg-blue-50 disabled:cursor-wait disabled:opacity-70 dark:border-ui-blue-border dark:bg-ui-surface dark:text-blue-300 dark:hover:bg-ui-blue-hover"
+            >
+              <SyncRoundedIcon
+                sx={{ fontSize: 14 }}
+                className={syncingAllIdols ? 'animate-spin' : undefined}
+              />
+              {syncingAllIdols ? zh('同步中…', 'Syncing…') : zh('全局同步LTX', 'Sync all LTX')}
             </button>
           ) : null}
           {showFavoriteOnly ? (

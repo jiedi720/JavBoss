@@ -36,8 +36,8 @@ func isLtxlibFavoriteEntity(entityType string) bool {
 // GetJavFavoriteLtxlibSync returns the sync row for a favorite group, or nil
 // when it has never been synced.
 func (store *Store) GetJavFavoriteLtxlibSync(ctx context.Context, entityType string, groupID int64) (*JavFavoriteLtxlibSyncRecord, error) {
-	if groupID <= 0 {
-		return nil, fmt.Errorf("favorite group id must be positive")
+	if groupID < 0 {
+		return nil, fmt.Errorf("favorite group id must be non-negative")
 	}
 	var rec JavFavoriteLtxlibSyncRecord
 	res := store.conn.WithContext(ctx).
@@ -164,4 +164,46 @@ func (store *Store) GetJavFavoriteGroupLtxlibPayload(ctx context.Context, entity
 		return "", nil, fmt.Errorf("iterate favorite group ltxlib codes: %w", err)
 	}
 	return group.Name, codes, nil
+}
+
+// JavFavoriteIdolsLtxlibListName is the single ltxlib list collecting all works
+// featuring any favorited actress. ltxlib has no actress lists, so the idol
+// favorite groups share this one global output list instead of per-group lists.
+const JavFavoriteIdolsLtxlibListName = "收藏女优作品"
+
+// GetJavFavoriteAllIdolsLtxlibPayload returns the global list name and all
+// distinct work codes featuring any idol saved in any idol favorite group.
+func (store *Store) GetJavFavoriteAllIdolsLtxlibPayload(ctx context.Context) (string, []string, error) {
+	query := `SELECT j.code
+		FROM jav_favorite_map m
+		JOIN jav_idol_map jim ON jim.jav_idol_id = m.entity_id
+		JOIN jav j ON j.id = jim.jav_id
+		WHERE m.entity_type = 'idol'
+		ORDER BY j.release_unix DESC, j.id DESC`
+	rows, err := store.conn.WithContext(ctx).Raw(query).Rows()
+	if err != nil {
+		return "", nil, fmt.Errorf("load all favorite idol ltxlib codes: %w", err)
+	}
+	defer rows.Close()
+	seen := map[string]struct{}{}
+	codes := make([]string, 0)
+	for rows.Next() {
+		var code string
+		if err := rows.Scan(&code); err != nil {
+			return "", nil, fmt.Errorf("scan all favorite idol ltxlib code: %w", err)
+		}
+		code = strings.ToUpper(strings.TrimSpace(code))
+		if code == "" {
+			continue
+		}
+		if _, ok := seen[code]; ok {
+			continue
+		}
+		seen[code] = struct{}{}
+		codes = append(codes, code)
+	}
+	if err := rows.Err(); err != nil {
+		return "", nil, fmt.Errorf("iterate all favorite idol ltxlib codes: %w", err)
+	}
+	return JavFavoriteIdolsLtxlibListName, codes, nil
 }

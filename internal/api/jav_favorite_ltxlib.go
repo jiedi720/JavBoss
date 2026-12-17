@@ -147,107 +147,143 @@ func triggerJavFavoriteLtxlibSyncFor(entityType string) gin.HandlerFunc {
 			respondLocalizedError(c, http.StatusBadRequest, "读取收藏夹失败", "Failed to load favorite group")
 			return
 		}
+		enqueueJavFavoriteLtxlibSync(c, entityType, groupID, name, codes)
+	}
+}
 
-		dir := ltxlibSyncDir()
-		requestPath := filepath.Join(dir, ltxlibRequestFile(entityType, groupID))
-		runningPath := filepath.Join(dir, ltxlibRunningFile(entityType, groupID))
-		status, err := loadLtxlibSyncStatus(ctx, entityType, groupID)
-		if err != nil {
-			respondLocalizedError(c, http.StatusInternalServerError, "读取同步状态失败", "Failed to load sync status")
-			return
-		}
-		// 已排队/正在跑：幂等返回当前状态，避免重复写请求文件。
-		if status.State == "queued" || status.State == "running" || ltxlibFileExists(requestPath) || ltxlibFileExists(runningPath) {
+// triggerJavFavoriteIdolsLtxlibSync queues the single global ltxlib list for
+// all favorited actresses (all idol favorite groups combined). The synthetic
+// key (entity_type=idol, group_id=0) keeps its list mapping/status in the same
+// sync table without colliding with real favorite group ids.
+func triggerJavFavoriteIdolsLtxlibSync(c *gin.Context) {
+	ctx := c.Request.Context()
+	name, codes, err := dbpkg.Default().GetJavFavoriteAllIdolsLtxlibPayload(ctx)
+	if err != nil {
+		logging.Error("load all favorite idol ltxlib payload: %v", err)
+		respondLocalizedError(c, http.StatusInternalServerError, "读取收藏女优失败", "Failed to load favorite idols")
+		return
+	}
+	enqueueJavFavoriteLtxlibSync(c, dbpkg.JavFavoriteEntityIdol, 0, name, codes)
+}
+
+// enqueueJavFavoriteLtxlibSync writes the request file and starts a one-shot
+// runner container that hands it to CloakBrowser on the host.
+func enqueueJavFavoriteLtxlibSync(c *gin.Context, entityType string, groupID int64, name string, codes []string) {
+	ctx := c.Request.Context()
+	dir := ltxlibSyncDir()
+	requestPath := filepath.Join(dir, ltxlibRequestFile(entityType, groupID))
+	runningPath := filepath.Join(dir, ltxlibRunningFile(entityType, groupID))
+	status, err := loadLtxlibSyncStatus(ctx, entityType, groupID)
+	if err != nil {
+		respondLocalizedError(c, http.StatusInternalServerError, "读取同步状态失败", "Failed to load sync status")
+		return
+	}
+	// 已排队/正在跑：幂等返回当前状态，避免重复写请求文件。
+	if status.State == "queued" || status.State == "running" || ltxlibFileExists(requestPath) || ltxlibFileExists(runningPath) {
+		c.Header("Cache-Control", "no-store")
+		c.JSON(http.StatusOK, status)
+		return
+	}
+
+	rec, err := dbpkg.Default().GetJavFavoriteLtxlibSync(ctx, entityType, groupID)
+	if err != nil {
+		respondLocalizedError(c, http.StatusInternalServerError, "读取同步状态失败", "Failed to load sync status")
+		return
+	}
+	if rec == nil {
+		rec = &dbpkg.JavFavoriteLtxlibSyncRecord{EntityType: entityType, GroupID: groupID}
+	}
+	now := time.Now().Unix()
+	rec.State = "queued"
+	rec.RequestedAt = now
+	rec.StartedAt = 0
+	rec.FinishedAt = 0
+	rec.Total = len(codes)
+	rec.Matched = 0
+	rec.Action = ""
+	rec.Message = "已排队，等待同步到 ltxlib"
+	rec.Error = ""
+	if err := dbpkg.Default().SaveJavFavoriteLtxlibSync(ctx, rec); err != nil {
+		respondLocalizedError(c, http.StatusInternalServerError, "写入同步状态失败", "Failed to save sync status")
+		return
+	}
+
+	if err := os.MkdirAll(dir, 0777); err != nil {
+		respondLocalizedError(c, http.StatusInternalServerError, "写入同步请求失败", "Failed to write sync request")
+		return
+	}
+	_ = os.Chmod(dir, 0777)
+	description := "JavBoss 收藏夹同步"
+	if groupID == 0 && entityType == dbpkg.JavFavoriteEntityIdol {
+		description = "JavBoss 收藏女优同步"
+	}
+	payload := javFavoriteLtxlibSyncRequest{
+		Action:      "sync",
+		EntityType:  entityType,
+		GroupID:     groupID,
+		Name:        name,
+		Codes:       codes,
+		ListID:      rec.ListID,
+		EditKey:     rec.EditKey,
+		Version:     rec.Version,
+		Description: description,
+		RequestedAt: now,
+	}
+	data, err := json.Marshal(payload)
+	if err != nil {
+		respondLocalizedError(c, http.StatusInternalServerError, "写入同步请求失败", "Failed to write sync request")
+		return
+	}
+	// 0644/0777：dev 容器以 root 写，宿主监听器以其他 uid 读取。
+	file, err := os.OpenFile(requestPath, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0644)
+	if err != nil {
+		if os.IsExist(err) {
 			c.Header("Cache-Control", "no-store")
 			c.JSON(http.StatusOK, status)
 			return
 		}
-
-		rec, err := dbpkg.Default().GetJavFavoriteLtxlibSync(ctx, entityType, groupID)
-		if err != nil {
-			respondLocalizedError(c, http.StatusInternalServerError, "读取同步状态失败", "Failed to load sync status")
-			return
-		}
-		if rec == nil {
-			rec = &dbpkg.JavFavoriteLtxlibSyncRecord{EntityType: entityType, GroupID: groupID}
-		}
-		now := time.Now().Unix()
-		rec.State = "queued"
-		rec.RequestedAt = now
-		rec.StartedAt = 0
-		rec.FinishedAt = 0
-		rec.Total = len(codes)
-		rec.Matched = 0
-		rec.Action = ""
-		rec.Message = "已排队，等待同步到 ltxlib"
-		rec.Error = ""
-		if err := dbpkg.Default().SaveJavFavoriteLtxlibSync(ctx, rec); err != nil {
-			respondLocalizedError(c, http.StatusInternalServerError, "写入同步状态失败", "Failed to save sync status")
-			return
-		}
-
-		if err := os.MkdirAll(dir, 0777); err != nil {
-			respondLocalizedError(c, http.StatusInternalServerError, "写入同步请求失败", "Failed to write sync request")
-			return
-		}
-		_ = os.Chmod(dir, 0777)
-		payload := javFavoriteLtxlibSyncRequest{
-			Action:      "sync",
-			EntityType:  entityType,
-			GroupID:     groupID,
-			Name:        name,
-			Codes:       codes,
-			ListID:      rec.ListID,
-			EditKey:     rec.EditKey,
-			Version:     rec.Version,
-			Description: "JavBoss 收藏夹同步",
-			RequestedAt: now,
-		}
-		data, err := json.Marshal(payload)
-		if err != nil {
-			respondLocalizedError(c, http.StatusInternalServerError, "写入同步请求失败", "Failed to write sync request")
-			return
-		}
-		// 0644/0777：dev 容器以 root 写，宿主监听器以其他 uid 读取。
-		file, err := os.OpenFile(requestPath, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0644)
-		if err != nil {
-			if os.IsExist(err) {
-				c.Header("Cache-Control", "no-store")
-				c.JSON(http.StatusOK, status)
-				return
-			}
-			respondLocalizedError(c, http.StatusInternalServerError, "写入同步请求失败", "Failed to write sync request")
-			return
-		}
-		if _, err := file.Write(data); err != nil {
-			_ = file.Close()
-			_ = os.Remove(requestPath)
-			respondLocalizedError(c, http.StatusInternalServerError, "写入同步请求失败", "Failed to write sync request")
-			return
-		}
-		if err := file.Close(); err != nil {
-			_ = os.Remove(requestPath)
-			respondLocalizedError(c, http.StatusInternalServerError, "写入同步请求失败", "Failed to write sync request")
-			return
-		}
-		// 点击按钮立即拉起一次性的同步容器（跑完自动退出），不再依赖常驻或轮询。
-		if err := launchJavFavoriteLtxlibRunner(); err != nil {
-			logging.Error("launch ltxlib sync runner: %v", err)
-			_ = os.Remove(requestPath)
-			rec.State = "failed"
-			rec.Message = ""
-			rec.Error = "无法启动同步任务，请检查同步环境后重试"
-			rec.FinishedAt = time.Now().Unix()
-			rec.UpdatedAt = rec.FinishedAt
-			_ = dbpkg.Default().SaveJavFavoriteLtxlibSync(ctx, rec)
-			respondLocalizedError(c, http.StatusInternalServerError, "启动同步任务失败，请稍后重试", "Failed to start the sync job; try again later")
-			return
-		}
-		// Refresh from DB so callers see the queued state.
-		updated, _ := loadLtxlibSyncStatus(ctx, entityType, groupID)
-		c.Header("Cache-Control", "no-store")
-		c.JSON(http.StatusOK, updated)
+		respondLocalizedError(c, http.StatusInternalServerError, "写入同步请求失败", "Failed to write sync request")
+		return
 	}
+	if _, err := file.Write(data); err != nil {
+		_ = file.Close()
+		_ = os.Remove(requestPath)
+		respondLocalizedError(c, http.StatusInternalServerError, "写入同步请求失败", "Failed to write sync request")
+		return
+	}
+	if err := file.Close(); err != nil {
+		_ = os.Remove(requestPath)
+		respondLocalizedError(c, http.StatusInternalServerError, "写入同步请求失败", "Failed to write sync request")
+		return
+	}
+	// 点击按钮立即拉起一次性的同步容器（跑完自动退出），不再依赖常驻或轮询。
+	if err := launchJavFavoriteLtxlibRunner(); err != nil {
+		logging.Error("launch ltxlib sync runner: %v", err)
+		_ = os.Remove(requestPath)
+		rec.State = "failed"
+		rec.Message = ""
+		rec.Error = "无法启动同步任务，请检查同步环境后重试"
+		rec.FinishedAt = time.Now().Unix()
+		rec.UpdatedAt = rec.FinishedAt
+		_ = dbpkg.Default().SaveJavFavoriteLtxlibSync(ctx, rec)
+		respondLocalizedError(c, http.StatusInternalServerError, "启动同步任务失败，请稍后重试", "Failed to start the sync job; try again later")
+		return
+	}
+	// Refresh from DB so callers see the queued state.
+	updated, _ := loadLtxlibSyncStatus(ctx, entityType, groupID)
+	c.Header("Cache-Control", "no-store")
+	c.JSON(http.StatusOK, updated)
+}
+
+// getJavFavoriteIdolsLtxlibSyncStatus returns the global idol-favorites sync status.
+func getJavFavoriteIdolsLtxlibSyncStatus(c *gin.Context) {
+	status, err := loadLtxlibSyncStatus(c.Request.Context(), dbpkg.JavFavoriteEntityIdol, 0)
+	if err != nil {
+		respondLocalizedError(c, http.StatusInternalServerError, "读取同步状态失败", "Failed to load sync status")
+		return
+	}
+	c.Header("Cache-Control", "no-store")
+	c.JSON(http.StatusOK, status)
 }
 
 // getJavFavoriteLtxlibSyncStatusFor returns the last/current sync status.
@@ -272,26 +308,27 @@ func getJavFavoriteLtxlibSyncStatusFor(entityType string) gin.HandlerFunc {
 // starts/finishes. It persists the ltxlib list id/editKey for future updates.
 func recordJavFavoriteLtxlibSyncResult(c *gin.Context) {
 	var body struct {
-		EntityType  string `json:"entity_type"`
-		GroupID     int64  `json:"group_id"`
-		State       string `json:"state"`
-		ListID      string `json:"list_id"`
-		EditKey     string `json:"edit_key"`
-		Version     int    `json:"version"`
-		Total       int    `json:"total"`
-		Matched     int    `json:"matched"`
-		Action      string `json:"action"`
-		Message     string `json:"message"`
-		Error       string `json:"error"`
-		StartedAt   int64  `json:"started_at"`
-		FinishedAt  int64  `json:"finished_at"`
-		Deleted     bool   `json:"deleted"`
+		EntityType string `json:"entity_type"`
+		GroupID    int64  `json:"group_id"`
+		State      string `json:"state"`
+		ListID     string `json:"list_id"`
+		EditKey    string `json:"edit_key"`
+		Version    int    `json:"version"`
+		Total      int    `json:"total"`
+		Matched    int    `json:"matched"`
+		Action     string `json:"action"`
+		Message    string `json:"message"`
+		Error      string `json:"error"`
+		StartedAt  int64  `json:"started_at"`
+		FinishedAt int64  `json:"finished_at"`
+		Deleted    bool   `json:"deleted"`
 	}
 	if err := c.ShouldBindJSON(&body); err != nil {
 		respondLocalizedError(c, http.StatusBadRequest, "同步结果无效", "Invalid sync result")
 		return
 	}
-	if !isLtxlibFavoriteEntityName(body.EntityType) || body.GroupID <= 0 {
+	if !isLtxlibFavoriteEntityName(body.EntityType) || body.GroupID < 0 ||
+		(body.GroupID == 0 && body.EntityType != dbpkg.JavFavoriteEntityIdol) {
 		respondLocalizedError(c, http.StatusBadRequest, "同步结果无效", "Invalid sync result")
 		return
 	}

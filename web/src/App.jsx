@@ -17,6 +17,8 @@ import useFavoriteGroups from '@/features/favorites/hooks/useFavoriteGroups'
 import {
   triggerJavFavoriteGroupLtxlibSync,
   fetchJavFavoriteGroupLtxlibSyncStatus,
+  triggerJavFavoriteIdolsLtxlibSync,
+  fetchJavFavoriteIdolsLtxlibSyncStatus,
 } from '@/features/favorites/api'
 import useContentRestoration from '@/navigation/useContentRestoration'
 import useSectionNavigation from '@/navigation/useSectionNavigation'
@@ -624,13 +626,21 @@ export default function App() {
 
   const handleSyncFavoriteLtxlib = useCallback(
     async (entityType, group) => {
+      const isIdolAll = entityType === 'idol' && !group
       const groupId = Number(group?.id)
-      const name = String(group?.name || '').trim() || `#${groupId}`
-      if (!['jav', 'idol'].includes(entityType) || !Number.isFinite(groupId) || groupId <= 0) {
+      const name = isIdolAll
+        ? '收藏女优作品'
+        : String(group?.name || '').trim() || `#${groupId}`
+      if (
+        !isIdolAll &&
+        (!['jav', 'idol'].includes(entityType) || !Number.isFinite(groupId) || groupId <= 0)
+      ) {
         return
       }
       try {
-        let status = await triggerJavFavoriteGroupLtxlibSync(entityType, groupId)
+        let status = isIdolAll
+          ? await triggerJavFavoriteIdolsLtxlibSync()
+          : await triggerJavFavoriteGroupLtxlibSync(entityType, groupId)
         showToast(`已开始同步 ltxlib：${name}`, 2200)
         const deadline = Date.now() + 240000
         while (Date.now() < deadline) {
@@ -645,7 +655,9 @@ export default function App() {
             return status
           }
           await new Promise((resolve) => setTimeout(resolve, 2000))
-          status = await fetchJavFavoriteGroupLtxlibSyncStatus(entityType, groupId)
+          status = isIdolAll
+            ? await fetchJavFavoriteIdolsLtxlibSyncStatus()
+            : await fetchJavFavoriteGroupLtxlibSyncStatus(entityType, groupId)
         }
         showToast(`ltxlib 同步仍在后台执行：${name}`, 3500)
         return status

@@ -162,3 +162,20 @@ export async function fetchJavFavoriteGroupLtxlibSyncStatus(entityType = 'idol',
   if (!res.ok) throw await apiError(res)
   return res.json()
 }
+
+// 女优收藏夹没有独立片单：所有收藏女优的出演作品合并到一张全局 ltxlib 片单。
+export async function triggerJavFavoriteIdolsLtxlibSync() {
+  const res = await apiFetch('/jav/idol-favorite-groups/ltxlib-sync-all', {
+    method: 'POST',
+    headers: jsonHeaders,
+    body: JSON.stringify({}),
+  })
+  if (!res.ok) throw await apiError(res)
+  return res.json()
+}
+
+export async function fetchJavFavoriteIdolsLtxlibSyncStatus() {
+  const res = await apiFetch('/jav/idol-favorite-groups/ltxlib-sync-all')
+  if (!res.ok) throw await apiError(res)
+  return res.json()
+}
