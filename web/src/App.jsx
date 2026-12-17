@@ -110,6 +110,7 @@ export default function App() {
     javFavoriteActress,
     idolFavorite,
     idolFavoriteExclude,
+    idolFavoriteGroupId,
     javWorkAgeEnabled,
     javWorkAgeMin,
     javWorkAgeMax,
@@ -168,6 +169,7 @@ export default function App() {
       javFavoriteActress: s.javFavoriteActress,
       idolFavorite: s.idolFavorite,
       idolFavoriteExclude: s.idolFavoriteExclude,
+      idolFavoriteGroupId: s.idolFavoriteGroupId,
       javWorkAgeEnabled: s.javWorkAgeEnabled,
       javWorkAgeMin: s.javWorkAgeMin,
       javWorkAgeMax: s.javWorkAgeMax,
@@ -354,6 +356,7 @@ export default function App() {
     handleJavFavoriteActressChange,
     handleIdolFavoriteChange,
     handleIdolFavoriteExcludeChange,
+    handleIdolFavoriteGroupChange,
     handleIdolProfileFilterChange,
     activeFilterItems,
     handleClearActiveFilters,
@@ -813,6 +816,8 @@ export default function App() {
         onIdolFavoriteChange={handleIdolFavoriteChange}
         idolFavoriteExclude={idolFavoriteExclude}
         onIdolFavoriteExcludeChange={handleIdolFavoriteExcludeChange}
+        idolFavoriteGroupId={idolFavoriteGroupId}
+        onIdolFavoriteGroupChange={handleIdolFavoriteGroupChange}
         favoriteRatingEnabled={javFavoriteRatingEnabled}
         favoriteRatingMin={javFavoriteRatingMin}
         favoriteRatingMax={javFavoriteRatingMax}
@@ -829,6 +834,7 @@ export default function App() {
           ((javTab === 'list' && javFavoriteRatingEnabled) ||
             (isActorListTab(javTab) &&
               (Boolean(String(javSearchTerm || '').trim()) ||
+                Boolean(idolFavorite || idolFavoriteExclude || idolFavoriteGroupId) ||
                 Object.values(normalizeIdolProfileFilters(idolProfileFilters)).some(
                   (value) => value.enabled
                 ))))

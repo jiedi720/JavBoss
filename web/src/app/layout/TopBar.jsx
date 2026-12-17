@@ -250,7 +250,16 @@ function IdolProfileFilter({ definition, value, onChange }) {
 
 // Saved idol-filter presets: pick one to apply, or store the current profile
 // filters under a name. Storage is local, like the JAV presets.
-function IdolFilterPresetMenu({ filters, onChange }) {
+function IdolFilterPresetMenu({
+  filters,
+  favoriteGroupId = null,
+  favorite = false,
+  favoriteExclude = false,
+  onChange,
+  onFavoriteChange,
+  onFavoriteExcludeChange,
+  onFavoriteGroupChange,
+}) {
   const anchorRef = useRef(null)
   const [open, setOpen] = useState(false)
   const [presets, setPresets] = useState(() => readIdolFilterPresets())
@@ -258,7 +267,14 @@ function IdolFilterPresetMenu({ filters, onChange }) {
   const save = () => {
     const name = window.prompt(zh('预设名称', 'Preset name'))
     if (!name) return
-    const next = writeIdolFilterPresets(upsertIdolFilterPreset(presets, name, filters))
+    const next = writeIdolFilterPresets(
+      upsertIdolFilterPreset(presets, name, {
+        filters,
+        favoriteGroupId,
+        favorite,
+        favoriteExclude,
+      })
+    )
     setPresets(next)
     setOpen(false)
   }
@@ -268,6 +284,9 @@ function IdolFilterPresetMenu({ filters, onChange }) {
     IDOL_PROFILE_FILTER_DEFINITIONS.forEach((definition) => {
       onChange?.(definition.key, next[definition.key])
     })
+    onFavoriteChange?.(Boolean(preset.favorite))
+    onFavoriteExcludeChange?.(!preset.favorite && Boolean(preset.favoriteExclude))
+    onFavoriteGroupChange?.(Number(preset.favoriteGroupId) > 0 ? Number(preset.favoriteGroupId) : null)
     setOpen(false)
   }
 
@@ -304,7 +323,10 @@ function IdolFilterPresetMenu({ filters, onChange }) {
           <MenuItem key={preset.id} onClick={() => apply(preset)}>
             <span className="min-w-0 flex-1 truncate">{preset.name}</span>
             <span className="ml-3 shrink-0 text-xs text-slate-400 dark:text-ui-faint">
-              {zh(`${countIdolFilterConditions(preset.filters)} 项`, `${countIdolFilterConditions(preset.filters)} filters`)}
+              {zh(
+                `${countIdolFilterConditions(preset)} 项`,
+                `${countIdolFilterConditions(preset)} filters`
+              )}
             </span>
             <button
               type="button"
@@ -414,7 +436,20 @@ function IdolFavoriteToggle({ value, onChange, compact = false }) {
   )
 }
 
-function IdolProfileFilters({ filters, retired, onChange, onRetiredChange, favorite = false, onFavoriteChange, showClear, onClear }) {
+function IdolProfileFilters({
+  filters,
+  retired,
+  onChange,
+  onRetiredChange,
+  favorite = false,
+  onFavoriteChange,
+  favoriteExclude = false,
+  onFavoriteExcludeChange,
+  favoriteGroupId = null,
+  onFavoriteGroupChange,
+  showClear,
+  onClear,
+}) {
   const normalized = useMemo(() => normalizeIdolProfileFilters(filters), [filters])
 
   return (
@@ -428,7 +463,16 @@ function IdolProfileFilters({ filters, retired, onChange, onRetiredChange, favor
         />
       ))}
       <IdolRetiredFilter value={retired} onChange={onRetiredChange} />
-      <IdolFilterPresetMenu filters={normalized} onChange={onChange} />
+      <IdolFilterPresetMenu
+        filters={normalized}
+        favorite={favorite}
+        favoriteExclude={favoriteExclude}
+        favoriteGroupId={favoriteGroupId}
+        onChange={onChange}
+        onFavoriteChange={onFavoriteChange}
+        onFavoriteExcludeChange={onFavoriteExcludeChange}
+        onFavoriteGroupChange={onFavoriteGroupChange}
+      />
       {showClear ? (
         <button
           type="button"
@@ -573,6 +617,8 @@ export default function TopBar({
   onIdolFavoriteChange = null,
   idolFavoriteExclude = false,
   onIdolFavoriteExcludeChange = null,
+  idolFavoriteGroupId = null,
+  onIdolFavoriteGroupChange = null,
   javFavorite = false,
   javFavoriteExclude = false,
   javFavoriteActress = false,
@@ -865,8 +911,14 @@ export default function TopBar({
             <IdolProfileFilters
               filters={idolProfileFilters}
               retired={idolRetired}
+              favorite={idolFavorite}
+              favoriteExclude={idolFavoriteExclude}
+              favoriteGroupId={idolFavoriteGroupId}
               onChange={onIdolProfileFilterChange}
               onRetiredChange={onIdolRetiredChange}
+              onFavoriteChange={onIdolFavoriteChange}
+              onFavoriteExcludeChange={onIdolFavoriteExcludeChange}
+              onFavoriteGroupChange={onIdolFavoriteGroupChange}
               showClear={hasActiveControlFilter}
               onClear={onClearFilters}
             />

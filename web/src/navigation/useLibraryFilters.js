@@ -439,7 +439,7 @@ export default function useLibraryFilters({
       const enabled = Boolean(value)
       updateJavFilters({
         javFavoriteExclude: enabled,
-        javFavoriteOnly: false,
+        ...(enabled ? { javFavoriteOnly: false } : {}),
         javRandomMode: false,
         javRandomSeed: null,
       })
@@ -471,8 +471,20 @@ export default function useLibraryFilters({
       const enabled = Boolean(value)
       updateJavFilters({
         idolFavoriteExclude: enabled,
-        idolFavorite: false,
+        ...(enabled ? { idolFavorite: false } : {}),
         idolPage: 1,
+      })
+    },
+    [updateJavFilters]
+  )
+
+  const handleIdolFavoriteGroupChange = useCallback(
+    (groupId) => {
+      const parsed = Number(groupId)
+      updateJavFilters({
+        idolFavoriteGroupId: Number.isFinite(parsed) && parsed > 0 ? parsed : null,
+        idolPage: 1,
+        idolTempSort: '',
       })
     },
     [updateJavFilters]
@@ -938,6 +950,7 @@ export default function useLibraryFilters({
     handleJavFavoriteActressChange,
     handleIdolFavoriteChange,
     handleIdolFavoriteExcludeChange,
+    handleIdolFavoriteGroupChange,
     handleIdolProfileFilterChange,
     activeFilterItems: activeFilterItems.map((item) => ({
       ...item,
