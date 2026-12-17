@@ -166,44 +166,54 @@ func (store *Store) GetJavFavoriteGroupLtxlibPayload(ctx context.Context, entity
 	return group.Name, codes, nil
 }
 
-// JavFavoriteIdolsLtxlibListName is the single ltxlib list collecting all works
-// featuring any favorited actress. ltxlib has no actress lists, so the idol
-// favorite groups share this one global output list instead of per-group lists.
-const JavFavoriteIdolsLtxlibListName = "收藏女优作品"
+// JavFavoriteIdolLtxlibEntry is one JavBoss favorited actress with all known
+// aliases, used by the host sync to match ltxlib's actor names.
+type JavFavoriteIdolLtxlibEntry struct {
+	Name    string   `json:"name"`
+	Aliases []string `json:"aliases,omitempty"`
+}
 
-// GetJavFavoriteAllIdolsLtxlibPayload returns the global list name and all
-// distinct work codes featuring any idol saved in any idol favorite group.
-func (store *Store) GetJavFavoriteAllIdolsLtxlibPayload(ctx context.Context) (string, []string, error) {
-	query := `SELECT j.code
+// ListJavFavoriteIdolsForLtxlibSync returns all favorited actresses and their
+// aliases. ltxlib has no actress lists; the global sync updates its actor
+// favorites (stars) rather than creating a play list.
+func (store *Store) ListJavFavoriteIdolsForLtxlibSync(ctx context.Context) ([]JavFavoriteIdolLtxlibEntry, error) {
+	query := `SELECT ji.id, ji.name, COALESCE(a.alias, '')
 		FROM jav_favorite_map m
-		JOIN jav_idol_map jim ON jim.jav_idol_id = m.entity_id
-		JOIN jav j ON j.id = jim.jav_id
+		JOIN jav_idol ji ON ji.id = m.entity_id
+		LEFT JOIN jav_idol_alias a ON a.jav_idol_id = ji.id
 		WHERE m.entity_type = 'idol'
-		ORDER BY j.release_unix DESC, j.id DESC`
+		GROUP BY ji.id, a.alias
+		ORDER BY ji.name, a.id`
 	rows, err := store.conn.WithContext(ctx).Raw(query).Rows()
 	if err != nil {
-		return "", nil, fmt.Errorf("load all favorite idol ltxlib codes: %w", err)
+		return nil, fmt.Errorf("load favorite idols for ltxlib: %w", err)
 	}
 	defer rows.Close()
-	seen := map[string]struct{}{}
-	codes := make([]string, 0)
+	entries := make([]JavFavoriteIdolLtxlibEntry, 0)
+	index := map[int64]int{}
 	for rows.Next() {
-		var code string
-		if err := rows.Scan(&code); err != nil {
-			return "", nil, fmt.Errorf("scan all favorite idol ltxlib code: %w", err)
+		var id int64
+		var name, alias string
+		if err := rows.Scan(&id, &name, &alias); err != nil {
+			return nil, fmt.Errorf("scan favorite idol for ltxlib: %w", err)
 		}
-		code = strings.ToUpper(strings.TrimSpace(code))
-		if code == "" {
+		name = strings.TrimSpace(name)
+		if name == "" {
 			continue
 		}
-		if _, ok := seen[code]; ok {
-			continue
+		idx, ok := index[id]
+		if !ok {
+			idx = len(entries)
+			index[id] = idx
+			entries = append(entries, JavFavoriteIdolLtxlibEntry{Name: name})
 		}
-		seen[code] = struct{}{}
-		codes = append(codes, code)
+		alias = strings.TrimSpace(alias)
+		if alias != "" && alias != entries[idx].Name {
+			entries[idx].Aliases = append(entries[idx].Aliases, alias)
+		}
 	}
 	if err := rows.Err(); err != nil {
-		return "", nil, fmt.Errorf("iterate all favorite idol ltxlib codes: %w", err)
+		return nil, fmt.Errorf("iterate favorite idols for ltxlib: %w", err)
 	}
-	return JavFavoriteIdolsLtxlibListName, codes, nil
+	return entries, nil
 }

@@ -1232,8 +1232,8 @@ function FavoriteGroupMenu({
                 syncingAllIdols
                   ? zh('正在同步所有收藏女优到 ltxlib…', 'Syncing all favorited actresses to ltxlib…')
                   : zh(
-                      '把所有收藏女优的出演作品同步到 ltxlib 片单「收藏女优作品」',
-                      'Sync works of all favorited actresses to the ltxlib list “收藏女优作品”'
+                      '把 JavBoss 收藏的女优在 ltxlib 打星标收藏',
+                      'Star all JavBoss-favorited actresses on ltxlib'
                     )
               }
               aria-label={zh('同步所有收藏女优到 ltxlib', 'Sync all favorited actresses to ltxlib')}

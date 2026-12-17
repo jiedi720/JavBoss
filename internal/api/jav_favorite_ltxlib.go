@@ -48,16 +48,17 @@ func ltxlibFileExists(path string) bool {
 }
 
 type javFavoriteLtxlibSyncRequest struct {
-	Action      string   `json:"action"`
-	EntityType  string   `json:"entity_type"`
-	GroupID     int64    `json:"group_id"`
-	Name        string   `json:"name"`
-	Codes       []string `json:"codes"`
-	ListID      string   `json:"list_id,omitempty"`
-	EditKey     string   `json:"edit_key,omitempty"`
-	Version     int      `json:"version,omitempty"`
-	Description string   `json:"description"`
-	RequestedAt int64    `json:"requested_at"`
+	Action      string                             `json:"action"`
+	EntityType  string                             `json:"entity_type"`
+	GroupID     int64                              `json:"group_id"`
+	Name        string                             `json:"name"`
+	Codes       []string                           `json:"codes,omitempty"`
+	Idols       []dbpkg.JavFavoriteIdolLtxlibEntry `json:"idols,omitempty"`
+	ListID      string                             `json:"list_id,omitempty"`
+	EditKey     string                             `json:"edit_key,omitempty"`
+	Version     int                                `json:"version,omitempty"`
+	Description string                             `json:"description"`
+	RequestedAt int64                              `json:"requested_at"`
 }
 
 type javFavoriteLtxlibSyncStatus struct {
@@ -137,6 +138,11 @@ func triggerJavFavoriteLtxlibSyncFor(entityType string) gin.HandlerFunc {
 			respondLocalizedError(c, http.StatusBadRequest, "收藏夹 ID 无效", "Invalid favorite group ID")
 			return
 		}
+		if entityType == dbpkg.JavFavoriteEntityIdol {
+			// 女优没有独立片单：统一走全局星标同步，禁止旧前端再建女优作品片单。
+			respondLocalizedError(c, http.StatusBadRequest, "女优收藏夹请使用标题栏的全局同步", "Use the global sync in the header for favorite actresses")
+			return
+		}
 		ctx := c.Request.Context()
 		name, codes, err := dbpkg.Default().GetJavFavoriteGroupLtxlibPayload(ctx, entityType, groupID)
 		if err != nil {
@@ -147,29 +153,30 @@ func triggerJavFavoriteLtxlibSyncFor(entityType string) gin.HandlerFunc {
 			respondLocalizedError(c, http.StatusBadRequest, "读取收藏夹失败", "Failed to load favorite group")
 			return
 		}
-		enqueueJavFavoriteLtxlibSync(c, entityType, groupID, name, codes)
+		enqueueJavFavoriteLtxlibSync(c, entityType, groupID, name, codes, nil)
 	}
 }
 
-// triggerJavFavoriteIdolsLtxlibSync queues the single global ltxlib list for
-// all favorited actresses (all idol favorite groups combined). The synthetic
-// key (entity_type=idol, group_id=0) keeps its list mapping/status in the same
-// sync table without colliding with real favorite group ids.
+// triggerJavFavoriteIdolsLtxlibSync queues the global sync of JavBoss
+// favorited actresses to ltxlib actor favorites (stars). ltxlib has no
+// actress lists, so nothing is written to /api/lists. The synthetic key
+// (entity_type=idol, group_id=0) only tracks status in the sync table.
 func triggerJavFavoriteIdolsLtxlibSync(c *gin.Context) {
 	ctx := c.Request.Context()
-	name, codes, err := dbpkg.Default().GetJavFavoriteAllIdolsLtxlibPayload(ctx)
+	idols, err := dbpkg.Default().ListJavFavoriteIdolsForLtxlibSync(ctx)
 	if err != nil {
-		logging.Error("load all favorite idol ltxlib payload: %v", err)
+		logging.Error("load favorite idols for ltxlib: %v", err)
 		respondLocalizedError(c, http.StatusInternalServerError, "读取收藏女优失败", "Failed to load favorite idols")
 		return
 	}
-	enqueueJavFavoriteLtxlibSync(c, dbpkg.JavFavoriteEntityIdol, 0, name, codes)
+	enqueueJavFavoriteLtxlibSync(c, dbpkg.JavFavoriteEntityIdol, 0, "收藏女优", nil, idols)
 }
 
 // enqueueJavFavoriteLtxlibSync writes the request file and starts a one-shot
 // runner container that hands it to CloakBrowser on the host.
-func enqueueJavFavoriteLtxlibSync(c *gin.Context, entityType string, groupID int64, name string, codes []string) {
+func enqueueJavFavoriteLtxlibSync(c *gin.Context, entityType string, groupID int64, name string, codes []string, idols []dbpkg.JavFavoriteIdolLtxlibEntry) {
 	ctx := c.Request.Context()
+	isActorSync := entityType == dbpkg.JavFavoriteEntityIdol && groupID == 0
 	dir := ltxlibSyncDir()
 	requestPath := filepath.Join(dir, ltxlibRequestFile(entityType, groupID))
 	runningPath := filepath.Join(dir, ltxlibRunningFile(entityType, groupID))
@@ -198,10 +205,18 @@ func enqueueJavFavoriteLtxlibSync(c *gin.Context, entityType string, groupID int
 	rec.RequestedAt = now
 	rec.StartedAt = 0
 	rec.FinishedAt = 0
-	rec.Total = len(codes)
+	if isActorSync {
+		rec.Total = len(idols)
+		rec.ListID = ""
+		rec.EditKey = ""
+		rec.Version = 0
+		rec.Message = "已排队，等待同步女优星标到 ltxlib"
+	} else {
+		rec.Total = len(codes)
+		rec.Message = "已排队，等待同步到 ltxlib"
+	}
 	rec.Matched = 0
 	rec.Action = ""
-	rec.Message = "已排队，等待同步到 ltxlib"
 	rec.Error = ""
 	if err := dbpkg.Default().SaveJavFavoriteLtxlibSync(ctx, rec); err != nil {
 		respondLocalizedError(c, http.StatusInternalServerError, "写入同步状态失败", "Failed to save sync status")
@@ -214,15 +229,18 @@ func enqueueJavFavoriteLtxlibSync(c *gin.Context, entityType string, groupID int
 	}
 	_ = os.Chmod(dir, 0777)
 	description := "JavBoss 收藏夹同步"
-	if groupID == 0 && entityType == dbpkg.JavFavoriteEntityIdol {
-		description = "JavBoss 收藏女优同步"
+	action := "sync"
+	if isActorSync {
+		description = "JavBoss 收藏女优星标同步"
+		action = "sync_actors"
 	}
 	payload := javFavoriteLtxlibSyncRequest{
-		Action:      "sync",
+		Action:      action,
 		EntityType:  entityType,
 		GroupID:     groupID,
 		Name:        name,
 		Codes:       codes,
+		Idols:       idols,
 		ListID:      rec.ListID,
 		EditKey:     rec.EditKey,
 		Version:     rec.Version,

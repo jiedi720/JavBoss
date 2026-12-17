@@ -629,7 +629,7 @@ export default function App() {
       const isIdolAll = entityType === 'idol' && !group
       const groupId = Number(group?.id)
       const name = isIdolAll
-        ? '收藏女优作品'
+        ? '收藏女优'
         : String(group?.name || '').trim() || `#${groupId}`
       if (
         !isIdolAll &&
