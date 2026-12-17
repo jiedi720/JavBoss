@@ -12,6 +12,8 @@ import VideoDirectoryFilter from '@/features/video/components/VideoDirectoryFilt
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import FavoriteBorderRoundedIcon from '@mui/icons-material/FavoriteBorderRounded'
 import FavoriteRoundedIcon from '@mui/icons-material/FavoriteRounded'
+import BlockOutlinedIcon from '@mui/icons-material/BlockOutlined'
+import BlockRoundedIcon from '@mui/icons-material/BlockRounded'
 import LibraryAddCheckOutlinedIcon from '@mui/icons-material/LibraryAddCheckOutlined'
 import CloseRoundedIcon from '@mui/icons-material/CloseRounded'
 import PushPinRoundedIcon from '@mui/icons-material/PushPinRounded'
@@ -569,9 +571,13 @@ export default function TopBar({
   idolRetired = '',
   idolFavorite = false,
   onIdolFavoriteChange = null,
+  idolFavoriteExclude = false,
+  onIdolFavoriteExcludeChange = null,
   javFavorite = false,
+  javFavoriteExclude = false,
   javFavoriteActress = false,
   onJavFavoriteChange = null,
+  onJavFavoriteExcludeChange = null,
   onJavFavoriteActressChange = null,
   buildFavoriteGroupUrl,
   filterItems = [],
@@ -791,6 +797,14 @@ export default function TopBar({
                   favoriteOnly={favoriteEntityType === 'jav' ? javFavorite : idolFavorite}
                   onToggleFavoriteOnly={
                     favoriteEntityType === 'jav' ? onJavFavoriteChange : onIdolFavoriteChange
+                  }
+                  favoriteExclude={
+                    favoriteEntityType === 'jav' ? javFavoriteExclude : idolFavoriteExclude
+                  }
+                  onToggleFavoriteExclude={
+                    favoriteEntityType === 'jav'
+                      ? onJavFavoriteExcludeChange
+                      : onIdolFavoriteExcludeChange
                   }
                   showFavoriteActress={favoriteEntityType === 'jav'}
                   favoriteActress={javFavoriteActress}
@@ -1052,6 +1066,8 @@ function FavoriteGroupMenu({
   showFavoriteOnly = false,
   favoriteOnly = false,
   onToggleFavoriteOnly = null,
+  favoriteExclude = false,
+  onToggleFavoriteExclude = null,
   showFavoriteActress = false,
   favoriteActress = false,
   onToggleFavoriteActress = null,
@@ -1121,7 +1137,32 @@ function FavoriteGroupMenu({
             </button>
           ) : null}
           {showFavoriteOnly ? (
-            <IdolFavoriteToggle value={favoriteOnly} onChange={onToggleFavoriteOnly} compact />
+            <>
+              <IdolFavoriteToggle value={favoriteOnly} onChange={onToggleFavoriteOnly} compact />
+              <button
+                type="button"
+                onClick={() => onToggleFavoriteExclude?.(!favoriteExclude)}
+                aria-pressed={Boolean(favoriteExclude)}
+                aria-label={zh('排除收藏', 'Exclude favorites')}
+                title={
+                  favoriteExclude
+                    ? zh('排除收藏夹里的内容（点击取消）', 'Exclude favorited items (click to clear)')
+                    : zh('排除收藏过的内容', 'Exclude favorited items')
+                }
+                className={`flex h-[30px] shrink-0 items-center gap-1 whitespace-nowrap rounded border px-2 text-[11px] transition ${
+                  favoriteExclude
+                    ? 'border-amber-500 bg-amber-500/15 text-amber-700 dark:text-amber-300'
+                    : 'border-gray-200 text-gray-600 hover:bg-gray-100 dark:border-ui-border dark:text-ui-secondary dark:hover:bg-ui-hover'
+                }`}
+              >
+                {favoriteExclude ? (
+                  <BlockRoundedIcon sx={{ fontSize: 14 }} />
+                ) : (
+                  <BlockOutlinedIcon sx={{ fontSize: 14 }} />
+                )}
+                {zh('排除收藏', 'Exclude favorites')}
+              </button>
+            </>
           ) : null}
           <IconButton
           type="button"

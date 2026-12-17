@@ -231,6 +231,8 @@ type JavSearchFilters struct {
 	WorkAgeMax *int
 	// FavoriteOnly keeps works that sit in a favourite group.
 	FavoriteOnly bool
+	// FavoriteExclude drops works that sit in any favourite group.
+	FavoriteExclude bool
 	// FavoriteActress keeps works whose cast includes an actress that sits in
 	// any favourite group (the "收藏女优的全部作品" shortcut).
 	FavoriteActress bool
@@ -1898,6 +1900,9 @@ func (store *Store) buildJavFilter(ctx context.Context, idolIDs []int64, tagIDs 
 	if filters.FavoriteOnly {
 		q = q.Where("EXISTS (SELECT 1 FROM jav_favorite_map jfm_only WHERE jfm_only.entity_type = ? AND jfm_only.entity_id = jav.id)", JavFavoriteEntityJav)
 	}
+	if filters.FavoriteExclude {
+		q = q.Where("NOT EXISTS (SELECT 1 FROM jav_favorite_map jfm_excl WHERE jfm_excl.entity_type = ? AND jfm_excl.entity_id = jav.id)", JavFavoriteEntityJav)
+	}
 	if filters.FavoriteActress {
 		q = q.Where("EXISTS (SELECT 1 FROM jav_idol_map fav_m JOIN jav_idol fav_i ON fav_i.id = fav_m.jav_idol_id WHERE fav_m.jav_id = jav.id AND fav_i.gender = ? AND fav_m.jav_idol_id IN (SELECT fav_entity.entity_id FROM jav_favorite_map fav_entity WHERE fav_entity.entity_type = ?))", models.ActorGenderFemale, JavFavoriteEntityIdol)
 	}
@@ -2860,6 +2865,8 @@ type JavIdolFilters struct {
 	Retired *bool
 	// FavoriteOnly keeps only idols that sit in a favourite group.
 	FavoriteOnly bool
+	// FavoriteExclude drops idols that sit in any favourite group.
+	FavoriteExclude bool
 }
 
 // JavIdolCoverOption represents one visible JAV work that can be used as an idol card cover.
@@ -3342,6 +3349,9 @@ func applyJavIdolFilters(q *gorm.DB, filters JavIdolFilters, now time.Time) *gor
 	}
 	if filters.FavoriteOnly {
 		q = q.Where("EXISTS (SELECT 1 FROM jav_favorite_map f WHERE f.entity_type = ? AND f.entity_id = ji.id)", JavFavoriteEntityIdol)
+	}
+	if filters.FavoriteExclude {
+		q = q.Where("NOT EXISTS (SELECT 1 FROM jav_favorite_map f WHERE f.entity_type = ? AND f.entity_id = ji.id)", JavFavoriteEntityIdol)
 	}
 	return q
 }

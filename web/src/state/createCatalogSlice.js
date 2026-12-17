@@ -16,6 +16,8 @@ export function createCatalogSlice({ set, get, lists }) {
     idolSort: 'work',
     idolTempSort: '',
     idolProfileFilters: createDefaultIdolProfileFilters(),
+    idolFavorite: false,
+    idolFavoriteExclude: false,
     idolItems: [],
     idolTotal: 0,
     idolLoading: false,

@@ -43,6 +43,7 @@ type javFilterQuery struct {
 	WorkAgeMin        *int
 	WorkAgeMax        *int
 	FavoriteOnly      bool
+	FavoriteExclude   bool
 	FavoriteActress   bool
 	OrgasmMin         *int
 }
@@ -61,6 +62,7 @@ func (q javFilterQuery) filters() dbpkg.JavSearchFilters {
 		WorkAgeMin:        q.WorkAgeMin,
 		WorkAgeMax:        q.WorkAgeMax,
 		FavoriteOnly:      q.FavoriteOnly,
+		FavoriteExclude:   q.FavoriteExclude,
 		FavoriteActress:   q.FavoriteActress,
 		OrgasmMin:         q.OrgasmMin,
 	}
@@ -143,6 +145,18 @@ func parseJavFilterQuery(c *gin.Context) (javFilterQuery, bool) {
 		query.FavoriteOnly = true
 	default:
 		respondLocalizedError(c, http.StatusBadRequest, "收藏筛选无效", "Invalid favorite filter")
+		return query, false
+	}
+	switch strings.TrimSpace(c.Query("favorite_exclude")) {
+	case "", "0", "false", "no":
+	case "1", "true", "yes":
+		query.FavoriteExclude = true
+	default:
+		respondLocalizedError(c, http.StatusBadRequest, "排除收藏筛选无效", "Invalid favorite exclusion filter")
+		return query, false
+	}
+	if query.FavoriteOnly && query.FavoriteExclude {
+		respondLocalizedError(c, http.StatusBadRequest, "只看收藏与排除收藏不能同时使用", "Favorites only and exclude favorites cannot be combined")
 		return query, false
 	}
 	switch strings.TrimSpace(c.Query("favorite_actress")) {
@@ -233,6 +247,7 @@ func searchJav(c *gin.Context) {
 		WorkAgeMin:        filterQuery.WorkAgeMin,
 		WorkAgeMax:        filterQuery.WorkAgeMax,
 		FavoriteOnly:      filterQuery.FavoriteOnly,
+		FavoriteExclude:   filterQuery.FavoriteExclude,
 		FavoriteActress:   filterQuery.FavoriteActress,
 		OrgasmMin:         filterQuery.OrgasmMin,
 	})

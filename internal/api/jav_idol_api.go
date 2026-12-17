@@ -138,6 +138,19 @@ func parseJavIdolFilters(c *gin.Context) (dbpkg.JavIdolFilters, bool) {
 		respondLocalizedError(c, http.StatusBadRequest, "收藏筛选无效", "Invalid favorite filter")
 		return filters, false
 	}
+	// idol_favorite_exclude=1 drops actresses saved in any favourite group.
+	switch strings.TrimSpace(c.Query("idol_favorite_exclude")) {
+	case "", "0", "false", "no":
+	case "1", "true", "yes":
+		filters.FavoriteExclude = true
+	default:
+		respondLocalizedError(c, http.StatusBadRequest, "排除收藏筛选无效", "Invalid favorite exclusion filter")
+		return filters, false
+	}
+	if filters.FavoriteOnly && filters.FavoriteExclude {
+		respondLocalizedError(c, http.StatusBadRequest, "只看收藏与排除收藏不能同时使用", "Favorites only and exclude favorites cannot be combined")
+		return filters, false
+	}
 	// idol_retired=1 lists actresses with a retirement year, 0 the active ones.
 	switch strings.TrimSpace(c.Query("idol_retired")) {
 	case "":

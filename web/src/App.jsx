@@ -106,7 +106,10 @@ export default function App() {
     javFavoriteGroupId,
     javWatched,
     javFavoriteOnly,
+    javFavoriteExclude,
     javFavoriteActress,
+    idolFavorite,
+    idolFavoriteExclude,
     javWorkAgeEnabled,
     javWorkAgeMin,
     javWorkAgeMax,
@@ -161,7 +164,10 @@ export default function App() {
       javFavoriteGroupId: s.javFavoriteGroupId,
       javWatched: s.javWatched,
       javFavoriteOnly: s.javFavoriteOnly,
+      javFavoriteExclude: s.javFavoriteExclude,
       javFavoriteActress: s.javFavoriteActress,
+      idolFavorite: s.idolFavorite,
+      idolFavoriteExclude: s.idolFavoriteExclude,
       javWorkAgeEnabled: s.javWorkAgeEnabled,
       javWorkAgeMin: s.javWorkAgeMin,
       javWorkAgeMax: s.javWorkAgeMax,
@@ -229,6 +235,7 @@ export default function App() {
       favoriteRatingMin: s.javFavoriteRatingMin,
       favoriteRatingMax: s.javFavoriteRatingMax,
       favoriteOnly: Boolean(s.javFavoriteOnly),
+      favoriteExclude: !s.javFavoriteOnly && Boolean(s.javFavoriteExclude),
       favoriteActress: Boolean(s.javFavoriteActress),
       workAgeEnabled: Boolean(s.javWorkAgeEnabled),
       workAgeMin: s.javWorkAgeMin,
@@ -342,6 +349,11 @@ export default function App() {
     handleVideoRandomClick,
     handleFavoriteRatingEnabledChange,
     handleFavoriteRatingRangeChange,
+    handleJavFavoriteOnlyChange,
+    handleJavFavoriteExcludeChange,
+    handleJavFavoriteActressChange,
+    handleIdolFavoriteChange,
+    handleIdolFavoriteExcludeChange,
     handleIdolProfileFilterChange,
     activeFilterItems,
     handleClearActiveFilters,
@@ -791,6 +803,16 @@ export default function App() {
         favoriteGroupsError={activeFavoriteGroupsError}
         favoriteManagerOpen={idolFavoriteManageOpen}
         onSyncFavoriteLtxlib={handleSyncFavoriteLtxlib}
+        javFavorite={javFavoriteOnly}
+        onJavFavoriteChange={handleJavFavoriteOnlyChange}
+        javFavoriteExclude={javFavoriteExclude}
+        onJavFavoriteExcludeChange={handleJavFavoriteExcludeChange}
+        javFavoriteActress={javFavoriteActress}
+        onJavFavoriteActressChange={handleJavFavoriteActressChange}
+        idolFavorite={idolFavorite}
+        onIdolFavoriteChange={handleIdolFavoriteChange}
+        idolFavoriteExclude={idolFavoriteExclude}
+        onIdolFavoriteExcludeChange={handleIdolFavoriteExcludeChange}
         favoriteRatingEnabled={javFavoriteRatingEnabled}
         favoriteRatingMin={javFavoriteRatingMin}
         favoriteRatingMax={javFavoriteRatingMax}
@@ -1108,6 +1130,7 @@ export default function App() {
         favoriteRatingMax={javFavoriteRatingMax}
         watched={javWatched}
         favoriteOnly={javFavoriteOnly}
+        favoriteExclude={javFavoriteExclude}
         favoriteActress={javFavoriteActress}
         workAgeEnabled={javWorkAgeEnabled}
         workAgeMin={javWorkAgeMin}

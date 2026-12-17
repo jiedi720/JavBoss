@@ -55,6 +55,7 @@ export function javQuery(state) {
     favoriteRatingMax: state.javFavoriteRatingMax,
     favoriteGroupId: state.javFavoriteGroupId,
     favoriteOnly: Boolean(state.javFavoriteOnly),
+    favoriteExclude: !state.javFavoriteOnly && Boolean(state.javFavoriteExclude),
     favoriteActress: Boolean(state.javFavoriteActress),
     workAgeEnabled: Boolean(state.javWorkAgeEnabled),
     workAgeMin: state.javWorkAgeMin,
@@ -83,6 +84,7 @@ export function idolQuery(state) {
     profileFilters: normalizeIdolProfileFilters(state.idolProfileFilters),
     retired: state.idolRetired || '',
     favorite: Boolean(state.idolFavorite),
+    favoriteExclude: !state.idolFavorite && Boolean(state.idolFavoriteExclude),
     gender: actorGender,
   }
 }

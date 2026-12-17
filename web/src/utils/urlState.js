@@ -168,6 +168,7 @@ export const parseUrlState = (searchString = window.location.search, options = {
     // 只输出扁平键（与 queryState 的 javFields 同名），不再另发一个对象形状。
     orgasmMin: normalizeJavOrgasmMin(sp.get('orgasm_min')),
     favoriteOnly: sp.get('favorite_only') === '1',
+    favoriteExclude: sp.get('favorite_only') !== '1' && sp.get('favorite_exclude') === '1',
     favoriteActress: sp.get('favorite_actress') === '1',
     // Only the flat trio is published. A stale `workAge` object survives the
     // page-state spread, and the URL builder would then keep re-emitting the
@@ -188,6 +189,9 @@ export const parseUrlState = (searchString = window.location.search, options = {
     favoriteRatingMax: favoriteRatingEnabled ? favoriteRatingMax : 5,
     favoriteGroupId: parsePositiveInt(sp.get('favorite_group_id')),
     idolFavoriteGroupId: parsePositiveInt(sp.get('favorite_group_id')),
+    idolFavorite: sp.get('idol_favorite') === '1',
+    idolFavoriteExclude:
+      sp.get('idol_favorite') !== '1' && sp.get('idol_favorite_exclude') === '1',
     idolRetired: (() => {
       const raw = String(sp.get('idol_retired') || '').trim()
       return raw === '1' ? 'retired' : raw === '0' ? 'active' : ''
@@ -250,6 +254,8 @@ export const buildUrlFromState = (state, basePath = window.location.pathname) =>
     }
     if (state.jav.tab === 'list' && state.jav.favoriteOnly) {
       sp.set('favorite_only', '1')
+    } else if (state.jav.tab === 'list' && state.jav.favoriteExclude) {
+      sp.set('favorite_exclude', '1')
     }
     // The navigation layer keeps flat query fields; older callers pass a
     // workAge object. Accept either so the range survives a URL round trip.
@@ -290,6 +296,7 @@ export const buildUrlFromState = (state, basePath = window.location.pathname) =>
     }
     if (isActorListTab(state.jav.tab)) {
       if (state.jav.idolFavorite) sp.set('idol_favorite', '1')
+      else if (state.jav.idolFavoriteExclude) sp.set('idol_favorite_exclude', '1')
       if (state.jav.idolRetired === 'retired') sp.set('idol_retired', '1')
       else if (state.jav.idolRetired === 'active') sp.set('idol_retired', '0')
       const profileFilters = normalizeIdolProfileFilters(state.jav.idolProfileFilters)
@@ -401,6 +408,7 @@ export const normalizeUrlStateFromStore = (store, tagsByName) => {
       watched: store.javWatched || '',
       orgasmMin: normalizeJavOrgasmMin(store.javOrgasmMin),
       favoriteOnly: Boolean(store.javFavoriteOnly),
+      favoriteExclude: !store.javFavoriteOnly && Boolean(store.javFavoriteExclude),
       favoriteActress: Boolean(store.javFavoriteActress),
       workAgeEnabled: Boolean(store.javWorkAgeEnabled),
       workAgeMin: store.javWorkAgeMin || 18,
@@ -421,11 +429,15 @@ export const normalizeUrlStateFromStore = (store, tagsByName) => {
             ? store.seriesFavoriteGroupId || null
             : store.javFavoriteGroupId || null,
       idolFavoriteGroupId: isActorListTab(store.javTab) ? store.idolFavoriteGroupId || null : null,
+      idolFavorite: isActorListTab(store.javTab) ? Boolean(store.idolFavorite) : false,
+      idolFavoriteExclude:
+        isActorListTab(store.javTab) && !store.idolFavorite
+          ? Boolean(store.idolFavoriteExclude)
+          : false,
       idolProfileFilters: isActorListTab(store.javTab)
         ? normalizeIdolProfileFilters(store.idolProfileFilters)
         : createDefaultIdolProfileFilters(),
       idolRetired: isActorListTab(store.javTab) ? store.idolRetired || '' : '',
-      idolFavorite: isActorListTab(store.javTab) ? Boolean(store.idolFavorite) : false,
       tempSort:
         store.javTab === 'list' && !store.javRandomMode
           ? store.javTempSort || ''

@@ -300,6 +300,7 @@ export function javFilterParams({
   favoriteRatingMax = 5,
   favoriteGroupId = null,
   favoriteOnly = false,
+  favoriteExclude = false,
   favoriteActress = false,
   workAgeEnabled = false,
   workAgeMin = 18,
@@ -323,6 +324,7 @@ export function javFilterParams({
   }
   if (favoriteGroupId) params.set('favorite_group_id', String(favoriteGroupId))
   if (favoriteOnly) params.set('favorite_only', '1')
+  else if (favoriteExclude) params.set('favorite_exclude', '1')
   if (favoriteActress) params.set('favorite_actress', '1')
   if (workAgeEnabled) {
     params.set('work_age_min', String(workAgeMin))
@@ -369,6 +371,7 @@ export async function fetchJavFilterOptions({
   favoriteRatingMax = 5,
   favoriteGroupId = null,
   favoriteOnly = false,
+  favoriteExclude = false,
   favoriteActress = false,
   workAgeEnabled = false,
   workAgeMin = 18,
@@ -399,6 +402,7 @@ export async function fetchJavFilterOptions({
   }
   if (favoriteGroupId) params.set('favorite_group_id', String(favoriteGroupId))
   if (favoriteOnly) params.set('favorite_only', '1')
+  else if (favoriteExclude) params.set('favorite_exclude', '1')
   if (favoriteActress) params.set('favorite_actress', '1')
   if (workAgeEnabled) {
     params.set('work_age_min', String(workAgeMin))
@@ -476,6 +480,7 @@ export async function fetchJavTagFilterOptions({
   favoriteRatingMax = 5,
   favoriteGroupId = null,
   favoriteOnly = false,
+  favoriteExclude = false,
   favoriteActress = false,
 } = {}) {
   const params = new URLSearchParams()
@@ -495,6 +500,7 @@ export async function fetchJavTagFilterOptions({
   }
   if (favoriteGroupId) params.set('favorite_group_id', String(favoriteGroupId))
   if (favoriteOnly) params.set('favorite_only', '1')
+  else if (favoriteExclude) params.set('favorite_exclude', '1')
   if (favoriteActress) params.set('favorite_actress', '1')
   if (sort) params.set('sort', sort)
   if (seed != null) params.set('seed', String(seed))
@@ -888,6 +894,7 @@ export async function fetchJavIdols({
   profileFilters = {},
   retired = '',
   favorite = false,
+  favoriteExclude = false,
   gender = ACTOR_GENDER_FEMALE,
   signal,
 } = {}) {
@@ -906,6 +913,7 @@ export async function fetchJavIdols({
   if (retired === 'retired') params.set('idol_retired', '1')
   else if (retired === 'active') params.set('idol_retired', '0')
   if (favorite) params.set('idol_favorite', '1')
+  else if (favoriteExclude) params.set('idol_favorite_exclude', '1')
   // 收藏夹筛选：漏了这一步，点收藏夹就会「URL 带了参数、列表还是全部女优」。
   const groupId = Number(favoriteGroupId)
   if (Number.isFinite(groupId) && groupId > 0) params.set('favorite_group_id', String(groupId))

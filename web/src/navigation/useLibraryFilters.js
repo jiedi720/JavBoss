@@ -198,6 +198,7 @@ export default function useLibraryFilters({
           javMovieType: '',
           javWatched: '',
           javFavoriteOnly: false,
+          javFavoriteExclude: false,
           javFavoriteActress: false,
           javWorkAgeEnabled: false,
           javWorkAgeMin: 18,
@@ -415,6 +416,63 @@ export default function useLibraryFilters({
       updateJavFilters({
         javFavoriteRatingMin: min,
         javFavoriteRatingMax: max,
+      })
+    },
+    [updateJavFilters]
+  )
+
+  const handleJavFavoriteOnlyChange = useCallback(
+    (value) => {
+      const enabled = Boolean(value)
+      updateJavFilters({
+        javFavoriteOnly: enabled,
+        javFavoriteExclude: false,
+        javRandomMode: false,
+        javRandomSeed: null,
+      })
+    },
+    [updateJavFilters]
+  )
+
+  const handleJavFavoriteExcludeChange = useCallback(
+    (value) => {
+      const enabled = Boolean(value)
+      updateJavFilters({
+        javFavoriteExclude: enabled,
+        javFavoriteOnly: false,
+        javRandomMode: false,
+        javRandomSeed: null,
+      })
+    },
+    [updateJavFilters]
+  )
+
+  const handleJavFavoriteActressChange = useCallback(
+    (value) => {
+      updateJavFilters({ javFavoriteActress: Boolean(value) })
+    },
+    [updateJavFilters]
+  )
+
+  const handleIdolFavoriteChange = useCallback(
+    (value) => {
+      const enabled = Boolean(value)
+      updateJavFilters({
+        idolFavorite: enabled,
+        idolFavoriteExclude: false,
+        idolPage: 1,
+      })
+    },
+    [updateJavFilters]
+  )
+
+  const handleIdolFavoriteExcludeChange = useCallback(
+    (value) => {
+      const enabled = Boolean(value)
+      updateJavFilters({
+        idolFavoriteExclude: enabled,
+        idolFavorite: false,
+        idolPage: 1,
       })
     },
     [updateJavFilters]
@@ -694,6 +752,7 @@ export default function useLibraryFilters({
         javMovieType: '',
         javWatched: '',
         javFavoriteOnly: false,
+        javFavoriteExclude: false,
         javFavoriteActress: false,
         javWorkAgeEnabled: false,
         javWorkAgeMin: 18,
@@ -708,6 +767,8 @@ export default function useLibraryFilters({
     } else if (isActorListTab(javTab)) {
       Object.assign(updates, {
         idolPage: 1,
+        idolFavorite: false,
+        idolFavoriteExclude: false,
         idolProfileFilters: createDefaultIdolProfileFilters(),
       })
     } else if (javTab === 'studio') {
@@ -808,6 +869,12 @@ export default function useLibraryFilters({
           ? Number(query.favoriteGroupId)
           : null
         : currentState.javFavoriteGroupId ?? null
+      const nextFavoriteOnly = hasOwn('favoriteOnly')
+        ? Boolean(query?.favoriteOnly)
+        : Boolean(currentState.javFavoriteOnly)
+      const nextFavoriteExclude = hasOwn('favoriteExclude')
+        ? Boolean(query?.favoriteExclude)
+        : Boolean(currentState.javFavoriteExclude)
       saveScrollBeforeUrlStateChange()
       useStore.getState().updateQuery({
         viewMode: 'jav',
@@ -827,9 +894,8 @@ export default function useLibraryFilters({
         javActorCounts: normalizeJavActorCounts(query?.actorCounts),
         javMovieType: normalizeJavMovieType(query?.movieType),
         javWatched: normalizeJavWatched(query?.watched),
-        javFavoriteOnly: hasOwn('favoriteOnly')
-          ? Boolean(query?.favoriteOnly)
-          : currentState.javFavoriteOnly,
+        javFavoriteOnly: nextFavoriteOnly && !nextFavoriteExclude,
+        javFavoriteExclude: nextFavoriteExclude && !nextFavoriteOnly,
         javFavoriteActress: hasOwn('favoriteActress')
           ? Boolean(query?.favoriteActress)
           : currentState.javFavoriteActress,
@@ -867,6 +933,11 @@ export default function useLibraryFilters({
     handleVideoRandomClick,
     handleFavoriteRatingEnabledChange,
     handleFavoriteRatingRangeChange,
+    handleJavFavoriteOnlyChange,
+    handleJavFavoriteExcludeChange,
+    handleJavFavoriteActressChange,
+    handleIdolFavoriteChange,
+    handleIdolFavoriteExcludeChange,
     handleIdolProfileFilterChange,
     activeFilterItems: activeFilterItems.map((item) => ({
       ...item,

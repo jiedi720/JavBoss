@@ -117,6 +117,7 @@ export default function JavQueryEditorModal({
   showSimplifiedTags = false,
   favoriteGroupId = null,
   favoriteOnly = false,
+  favoriteExclude = false,
   favoriteActress = false,
   favoriteRatingEnabled = false,
   favoriteRatingMin = 0.5,
@@ -163,6 +164,7 @@ export default function JavQueryEditorModal({
   const [selectedMovieType, setSelectedMovieType] = useState('')
   const [selectedFavoriteRatingEnabled, setSelectedFavoriteRatingEnabled] = useState(false)
   const [selectedFavoriteOnly, setSelectedFavoriteOnly] = useState(false)
+  const [selectedFavoriteExclude, setSelectedFavoriteExclude] = useState(false)
   const [selectedFavoriteActress, setSelectedFavoriteActress] = useState(false)
   const [selectedFavoriteGroupId, setSelectedFavoriteGroupId] = useState(null)
   const [selectedWorkAgeEnabled, setSelectedWorkAgeEnabled] = useState(false)
@@ -226,6 +228,7 @@ export default function JavQueryEditorModal({
     setSelectedMovieType(normalizeJavMovieType(movieType))
     setSelectedFavoriteRatingEnabled(Boolean(favoriteRatingEnabled))
     setSelectedFavoriteOnly(Boolean(favoriteOnly))
+    setSelectedFavoriteExclude(!favoriteOnly && Boolean(favoriteExclude))
     setSelectedFavoriteActress(Boolean(favoriteActress))
     setSelectedFavoriteGroupId(Number(favoriteGroupId) > 0 ? Number(favoriteGroupId) : null)
     setSelectedWorkAgeEnabled(Boolean(workAgeEnabled))
@@ -255,6 +258,7 @@ export default function JavQueryEditorModal({
     actorCounts,
     movieType,
     favoriteOnly,
+    favoriteExclude,
     favoriteActress,
     favoriteGroupId,
     favoriteRatingEnabled,
@@ -297,6 +301,7 @@ export default function JavQueryEditorModal({
         watched: selectedWatched,
         favoriteGroupId: selectedFavoriteGroupId,
         favoriteOnly: selectedFavoriteOnly,
+        favoriteExclude: selectedFavoriteExclude,
         favoriteActress: selectedFavoriteActress,
         favoriteRatingEnabled: selectedFavoriteRatingEnabled,
         favoriteRatingMin: selectedFavoriteRatingRange[0],
@@ -346,6 +351,7 @@ export default function JavQueryEditorModal({
     }
   }, [
     selectedFavoriteOnly,
+    selectedFavoriteExclude,
     selectedFavoriteActress,
     selectedFavoriteGroupId,
     idolOptions,
@@ -654,6 +660,7 @@ export default function JavQueryEditorModal({
     orgasmMin: normalizeJavOrgasmMin(selectedOrgasmMin),
     // 作品收藏夹里的筛选也一起进出，避免从这里保存/应用时被清空
     favoriteOnly: Boolean(selectedFavoriteOnly),
+    favoriteExclude: Boolean(selectedFavoriteExclude),
     favoriteActress: Boolean(selectedFavoriteActress),
     favoriteGroupId: selectedFavoriteGroupId,
   })
@@ -696,6 +703,7 @@ export default function JavQueryEditorModal({
     setSelectedWatched(normalizeWatched(query.watched))
     setSelectedFavoriteRatingEnabled(Boolean(query.favoriteRatingEnabled))
     setSelectedFavoriteOnly(Boolean(query.favoriteOnly))
+    setSelectedFavoriteExclude(!query.favoriteOnly && Boolean(query.favoriteExclude))
     setSelectedFavoriteActress(Boolean(query.favoriteActress))
     setSelectedFavoriteGroupId(Number(query.favoriteGroupId) > 0 ? Number(query.favoriteGroupId) : null)
     const workAgeEnabled = Boolean(query.workAge?.enabled ?? query.workAgeEnabled)
@@ -1005,7 +1013,19 @@ export default function JavQueryEditorModal({
                 key: 'only',
                 label: zh('只看收藏', 'Favorites only'),
                 active: selectedFavoriteOnly,
-                toggle: () => setSelectedFavoriteOnly((current) => !current),
+                toggle: () => {
+                  setSelectedFavoriteOnly((current) => !current)
+                  setSelectedFavoriteExclude(false)
+                },
+              },
+              {
+                key: 'exclude',
+                label: zh('排除收藏', 'Exclude favorites'),
+                active: selectedFavoriteExclude,
+                toggle: () => {
+                  setSelectedFavoriteExclude((current) => !current)
+                  setSelectedFavoriteOnly(false)
+                },
               },
               {
                 key: 'actress',

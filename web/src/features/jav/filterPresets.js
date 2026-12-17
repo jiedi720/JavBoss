@@ -54,8 +54,9 @@ export function normalizePresetQuery(raw) {
     favoriteRatingEnabled: Boolean(query?.favoriteRatingEnabled),
     favoriteRatingMin,
     favoriteRatingMax,
-    // 作品收藏夹弹层里的筛选项：只看收藏 / 收藏女优作品 / 选中的收藏夹
+    // 作品收藏夹弹层里的筛选项：只看收藏 / 排除收藏 / 收藏女优作品 / 选中的收藏夹
     favoriteOnly: Boolean(query?.favoriteOnly),
+    favoriteExclude: !query?.favoriteOnly && Boolean(query?.favoriteExclude),
     favoriteActress: Boolean(query?.favoriteActress),
     favoriteGroupId: toPositiveIds([query?.favoriteGroupId])[0] || null,
     // 演员人数 / 有码无码 / 拍摄年龄，漏掉就会被 normalize 静默丢掉
@@ -82,6 +83,7 @@ export function countPresetConditions(raw) {
   if (query.watched) count += 1
   if (query.favoriteRatingEnabled) count += 1
   if (query.favoriteOnly) count += 1
+  if (query.favoriteExclude) count += 1
   if (query.favoriteActress) count += 1
   if (query.favoriteGroupId) count += 1
   count += query.actorCounts.length
