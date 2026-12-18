@@ -1197,7 +1197,7 @@ export default function JavStatsPage({ query = '', onOpenStudio, onOpenSeries, o
               {zh('还没有观看时长记录', 'No watch time yet')}
             </p>
           ) : (
-            <ol className="max-h-[26rem] min-h-0 flex-1 2xl:max-h-none space-y-1 overflow-y-auto overflow-x-hidden pr-6">
+            <ol className="max-h-[26rem] min-h-0 flex-1 2xl:max-h-none space-y-1 overflow-y-auto overflow-x-hidden pr-8">
               {visibleIdolRanking.map((item, index) => {
                 const top = visibleIdolRanking[0]?.seconds || 1
                 const width = Math.max(4, Math.round(((item.seconds || 0) / top) * 100))
@@ -1213,7 +1213,7 @@ export default function JavStatsPage({ query = '', onOpenStudio, onOpenSeries, o
                       <span className="w-5 shrink-0 text-center text-[11px] font-medium text-zinc-400 dark:text-ui-faint">
                         {index + 1}
                       </span>
-                      <div className="relative w-[128px] shrink-0 pr-1">
+                      <div className="relative w-[128px] min-w-[56px] shrink pr-1">
                         <div
                           className="bg-emerald-500/12 absolute inset-y-0 left-0 rounded"
                           style={{ width: `${width}%` }}
@@ -1231,7 +1231,7 @@ export default function JavStatsPage({ query = '', onOpenStudio, onOpenSeries, o
                         {zh(`${item.titles || 0} 部`, `${item.titles || 0} titles`)}
                       </span>
                       <span className="min-w-0 flex-1" />
-                      <span className="w-[76px] shrink-0 whitespace-nowrap pl-2 text-right text-[11px] text-zinc-500 dark:text-ui-faint">
+                      <span className="shrink-0 whitespace-nowrap pl-2 text-right text-[11px] text-zinc-500 dark:text-ui-faint">
                         {formatDuration(item.seconds)}
                       </span>
                     </button>
