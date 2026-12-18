@@ -36,7 +36,12 @@ export function registerPreviewDisplay(videojs) {
       this.update = PreviewDisplay.prototype.update.bind(this)
       this.images = new Map()
       this.source = null
-      this.bucket = null
+      this.hoverBucket = null
+      this.timer = null
+      this.retryTimer = null
+      this.retryAfter = 0
+      this.request = null
+      this.hasImage = false
       this.image = document.createElement('img')
       this.image.className = 'player-timeline-preview'
       this.image.alt = ''
@@ -48,13 +53,15 @@ export function registerPreviewDisplay(videojs) {
       this.placeholder.hidden = true
       this.el().appendChild(this.placeholder)
       this.image.onload = () => {
-        const visible = Boolean(this.source) && this.images.get(this.bucket) === this.image.src
-        this.image.hidden = !visible
-        if (visible) this.placeholder.hidden = true
+        if (!this.source || this.hoverBucket === null) return
+        this.image.hidden = false
+        this.placeholder.hidden = true
+        this.hasImage = true
       }
       this.image.onerror = () => {
         this.image.hidden = true
         this.placeholder.hidden = true
+        this.hasImage = false
       }
       player.ready(() => {
         if (this.isDisposed()) return
@@ -65,23 +72,62 @@ export function registerPreviewDisplay(videojs) {
     }
 
     setSource(source) {
-      this.cancel()
+      this.clearTimers()
+      this.request?.abort()
+      this.request = null
+      this.hoverBucket = null
+      this.hasImage = false
+      this.image.hidden = true
+      this.placeholder.hidden = true
+      this.image.removeAttribute('src')
       for (const url of this.images.values()) URL.revokeObjectURL(url)
       this.images.clear()
       this.source = source
+      this.retryAfter = 0
     }
 
-    cancel() {
+    clearTimers() {
       this.clearTimeout(this.timer)
       this.timer = null
       this.clearTimeout(this.retryTimer)
       this.retryTimer = null
-      this.request?.abort()
-      this.request = null
-      this.bucket = null
+    }
+
+    // Pointer left the timeline or controls went inactive. Do not abort an
+    // in-flight request: let it finish so its result is cached, and never show
+    // it after the pointer has gone.
+    cancel() {
+      this.clearTimers()
+      this.hoverBucket = null
       this.image.hidden = true
-      this.image.removeAttribute('src')
-      if (this.placeholder) this.placeholder.hidden = true
+      this.placeholder.hidden = true
+      this.hasImage = false
+    }
+
+    showImage(url) {
+      this.placeholder.hidden = true
+      this.image.hidden = false
+      this.hasImage = true
+      if (this.image.src !== url) this.image.src = url
+    }
+
+    scheduleFetch(delay = HOVER_DELAY) {
+      if (this.timer || this.retryTimer || this.request) return
+      this.timer = this.setTimeout(() => {
+        this.timer = null
+        this.fetchPending()
+      }, delay)
+    }
+
+    scheduleRetry() {
+      if (this.retryTimer || this.hoverBucket === null) return
+      this.retryTimer = this.setTimeout(() => {
+        this.retryTimer = null
+        this.retryAfter = 0
+        if (!this.source || this.hoverBucket === null || !this.progress?.matches(':hover')) return
+        if (!this.hasImage) this.placeholder.hidden = false
+        this.fetchPending()
+      }, RETRY_DELAY)
     }
 
     update(rect, point) {
@@ -105,27 +151,41 @@ export function registerPreviewDisplay(videojs) {
       if (this.placeholder) {
         this.placeholder.style.width = `${width}px`
         this.placeholder.style.left = left
-        this.placeholder.hidden = !this.image.hidden
       }
-      if (bucket === this.bucket) return
-      this.cancel()
-      this.bucket = bucket
+      if (bucket === this.hoverBucket) return
+      this.hoverBucket = bucket
+      this.clearTimers()
       const cached = this.images.get(bucket)
       if (cached) {
         this.images.delete(bucket)
         this.images.set(bucket, cached)
-        this.placeholder.hidden = true
-        this.image.src = cached
+        this.showImage(cached)
         return
       }
-      this.placeholder.hidden = false
-      this.timer = this.setTimeout(() => this.load(bucket), HOVER_DELAY)
+      // Keep the previous preview visible while the next one loads. Only show
+      // the loading box when there is no image yet at all.
+      if (!this.hasImage) {
+        this.image.hidden = true
+        this.placeholder.hidden = false
+      }
+      this.scheduleFetch()
     }
 
-    async load(bucket) {
-      if (!this.source) {
-        this.bucket = null
-        if (this.placeholder) this.placeholder.hidden = true
+    async fetchPending() {
+      if (!this.source || this.hoverBucket === null) return
+      const bucket = this.hoverBucket
+      const cached = this.images.get(bucket)
+      if (cached) {
+        this.showImage(cached)
+        return
+      }
+      // One request at a time: the gateway does not cancel upstream work when
+      // the browser moves the pointer, so firing previews for every bucket
+      // fills the server's 2 preview workers with 503s.
+      if (this.request) return
+      if (Date.now() < this.retryAfter) {
+        if (!this.hasImage) this.placeholder.hidden = true
+        this.scheduleRetry()
         return
       }
       const source = this.source
@@ -133,7 +193,7 @@ export function registerPreviewDisplay(videojs) {
       this.request = request
       try {
         const blob = await fetchVideoPreview(source.id, source.locationId, bucket, request.signal)
-        if (request.signal.aborted || this.source !== source || this.bucket !== bucket) return
+        if (this.source !== source) return
         const url = URL.createObjectURL(blob)
         this.images.set(bucket, url)
         if (this.images.size > MAX_IMAGES) {
@@ -141,29 +201,37 @@ export function registerPreviewDisplay(videojs) {
           URL.revokeObjectURL(this.images.get(oldest))
           this.images.delete(oldest)
         }
-        this.image.src = url
+        this.retryAfter = 0
+        if (this.hoverBucket === bucket) {
+          this.showImage(url)
+        }
       } catch {
-        if (!request.signal.aborted && this.source === source) {
-          this.bucket = null
-          if (this.placeholder) this.placeholder.hidden = true
-          // 后端预览进程满（503）时隔一会儿重试，避免占位框永久停在“生成中”。
-          this.clearTimeout(this.retryTimer)
-          this.retryTimer = this.setTimeout(() => {
-            this.retryTimer = null
-            if (this.source !== source || this.bucket !== null || !this.progress?.matches(':hover')) return
-            this.bucket = bucket
-            if (this.placeholder) this.placeholder.hidden = false
-            this.load(bucket)
-          }, RETRY_DELAY)
+        if (this.source === source && !request.signal.aborted) {
+          this.retryAfter = Date.now() + RETRY_DELAY
+          if (!this.hasImage) this.placeholder.hidden = true
+          this.scheduleRetry()
         }
       } finally {
         if (this.request === request) this.request = null
-        if (this.placeholder && !this.source) this.placeholder.hidden = true
+        if (this.source === source && this.hoverBucket !== null && !this.request) {
+          const cachedNow = this.images.get(this.hoverBucket)
+          if (cachedNow) {
+            this.showImage(cachedNow)
+          } else if (!this.timer && !this.retryTimer) {
+            if (Date.now() < this.retryAfter) this.scheduleRetry()
+            else this.scheduleFetch(0)
+          }
+        }
       }
     }
 
     dispose() {
-      this.setSource(null)
+      this.clearTimers()
+      this.request?.abort()
+      this.request = null
+      for (const url of this.images.values()) URL.revokeObjectURL(url)
+      this.images.clear()
+      this.source = null
       this.image.onload = null
       this.image.onerror = null
       this.placeholder = null
