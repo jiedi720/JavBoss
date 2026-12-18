@@ -23,7 +23,7 @@ import LocalDownloadSettings from '@/features/settings/components/LocalDownloadS
 import AppUpdateSettings from '@/features/settings/components/AppUpdateSettings'
 import AppearanceSettings from '@/features/settings/components/AppearanceSettings'
 import TitleTranslationToolSettings from '@/features/settings/components/TitleTranslationToolSettings'
-import { downloadFFmpeg, fetchTools } from '@/features/settings/api'
+import { downloadFFmpeg, fetchAppUpdate, fetchTools, requestAppUpdate } from '@/features/settings/api'
 import { parsePlayerHotkeys } from '@/utils/playerHotkeys'
 import { zh } from '@/utils/i18n'
 import { getErrorMessage } from '@/utils/errors'
@@ -210,21 +210,32 @@ export default function GlobalSettingsModal({
   const [upstreamCheck, setUpstreamCheck] = useState(null)
 
   // Compare against the upstream project's latest GitHub release.
+  // 走 JavBoss 后端检查（NAS 有代理能访问 GitHub）；浏览器直连 GitHub 在局域网/国内网络会失败。
   const checkUpstreamRelease = async () => {
     if (upstreamCheck?.status === 'checking') return
     setUpstreamCheck({ status: 'checking' })
     try {
-      const res = await fetch('https://api.github.com/repos/Solr159/JavBoss/releases/latest', {
-        headers: { Accept: 'application/vnd.github+json' },
-      })
-      if (!res.ok) throw new Error(`HTTP ${res.status}`)
-      const data = await res.json()
-      const latest = String(data?.tag_name || '')
+      const before = await fetchAppUpdate()
+      const startCheckedAt = Number(before?.checked_at || 0)
+      try {
+        await requestAppUpdate('check')
+      } catch {
+        // 已有检查在跑时 POST 会返回 409，继续轮询等待结果即可。
+      }
+      let data = before
+      for (let i = 0; i < 40; i += 1) {
+        await new Promise((resolve) => window.setTimeout(resolve, 300))
+        data = await fetchAppUpdate()
+        if (data?.error) break
+        if (data?.phase === 'idle' && Number(data.checked_at || 0) > startCheckedAt) break
+      }
+      if (data?.error) throw new Error(data.error)
+      const latest = String(data?.latest_version || '')
       if (!latest) throw new Error('empty tag')
       setUpstreamCheck({
         status: compareVersion(latest, upstreamVersion || '') > 0 ? 'newer' : 'latest',
         tag: latest,
-        url: data?.html_url || 'https://github.com/Solr159/JavBoss/releases',
+        url: data?.release_url || 'https://github.com/Solr159/JavBoss/releases',
       })
     } catch (err) {
       setUpstreamCheck({ status: 'error', message: getErrorMessage(err) })
