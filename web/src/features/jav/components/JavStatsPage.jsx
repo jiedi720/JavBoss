@@ -1197,7 +1197,7 @@ export default function JavStatsPage({ query = '', onOpenStudio, onOpenSeries, o
               {zh('还没有观看时长记录', 'No watch time yet')}
             </p>
           ) : (
-            <ol className="max-h-[26rem] min-h-0 flex-1 2xl:max-h-none space-y-1 overflow-y-auto overflow-x-hidden pr-3">
+            <ol className="max-h-[26rem] min-h-0 flex-1 2xl:max-h-none space-y-1 overflow-y-auto overflow-x-hidden pr-6">
               {visibleIdolRanking.map((item, index) => {
                 const top = visibleIdolRanking[0]?.seconds || 1
                 const width = Math.max(4, Math.round(((item.seconds || 0) / top) * 100))
