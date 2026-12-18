@@ -1085,11 +1085,11 @@ body.has-page-scroll .sticky-pagination {
 @container (max-width: 198px) {
   /* 封面右上角是一列三颗操作按钮，容器不能限高：限成 24px 会把每颗按钮压成 28×16 的扁片。 */
   .jav-card-cover-edit {
-    right: 4rem;
+    right: 4.25rem;
   }
 
   .jav-card-cover-tags {
-    right: 2.25rem;
+    right: 2.5rem;
   }
 }
 
