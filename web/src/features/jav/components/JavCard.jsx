@@ -615,6 +615,10 @@ export default function JavCard(props) {
                 <RefreshRoundedIcon sx={{ fontSize: portrait ? 16 : 18 }} />
               </button>
             </Tooltip>
+          </div>
+          <div
+            className={`jav-card-cover-action card-hover-focus-visible absolute top-11 z-10 flex opacity-0 transition-opacity group-hover:opacity-100 [@media(hover:none)]:opacity-100 ${portrait ? 'jav-card-portrait-cover-action right-10' : 'right-12'}`}
+          >
             <Tooltip
               placement="left"
               title={
