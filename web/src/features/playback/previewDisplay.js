@@ -154,7 +154,6 @@ export function registerPreviewDisplay(videojs) {
       }
       if (bucket === this.hoverBucket) return
       this.hoverBucket = bucket
-      this.clearTimers()
       const cached = this.images.get(bucket)
       if (cached) {
         this.images.delete(bucket)
@@ -163,7 +162,9 @@ export function registerPreviewDisplay(videojs) {
         return
       }
       // Keep the previous preview visible while the next one loads. Only show
-      // the loading box when there is no image yet at all.
+      // the loading box when there is no image yet at all. Do not reset the
+      // debounce timer on every bucket change: while the pointer sweeps across
+      // the bar we still want the pending request to fire for the latest spot.
       if (!this.hasImage) {
         this.image.hidden = true
         this.placeholder.hidden = false
@@ -202,7 +203,9 @@ export function registerPreviewDisplay(videojs) {
           this.images.delete(oldest)
         }
         this.retryAfter = 0
-        if (this.hoverBucket === bucket) {
+        // 鼠标还在进度条上就立刻显示刚取到的预览；即使指针已经滑到附近别的秒，
+        // 也先给真实画面再继续追最新位置，避免一直停在「预览生成中…」。
+        if (this.hoverBucket !== null) {
           this.showImage(url)
         }
       } catch {
