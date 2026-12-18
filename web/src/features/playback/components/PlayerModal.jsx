@@ -31,6 +31,10 @@ import { registerSubtitleMenu } from '@/features/playback/subtitleMenu'
 import { registerTimeDisplay } from '@/features/playback/timeDisplay'
 import { registerPreviewDisplay } from '@/features/playback/previewDisplay'
 import {
+  PLAYBACK_RATE_STEPS,
+  registerPlaybackRateButton,
+} from '@/features/playback/playbackRateButton'
+import {
   createPlaybackSession,
   reportPlaybackSession,
   resolveVideoSubtitle,
@@ -42,12 +46,15 @@ import { fetchTools } from '@/features/settings/api'
 registerSubtitleMenu(videojs)
 registerTimeDisplay(videojs)
 registerPreviewDisplay(videojs)
+registerPlaybackRateButton(videojs)
 
 const VOLUME_STORAGE_KEY = 'javboss.player.volume'
 const HOTKEY_HINT_DURATION_MS = 5000
 const SUBTITLE_RESULT_DURATION_MS = 3000
-const WHEEL_SEEK_SECONDS = 5
-const WHEEL_SEEK_THRESHOLD = 100
+const WHEEL_SEEK_SECONDS = 3
+const WHEEL_THRESHOLD = 100
+const WHEEL_VOLUME_STEP = 0.05
+const WHEEL_ZOOM_STEP = 0.1
 
 function formatSignedAmount(amount) {
   return amount > 0 ? `+${amount}` : String(amount)
@@ -102,7 +109,13 @@ export default function PlayerModal({
       return zh(`${key}：截图`, `${key}: Screenshot`)
     })
     lines.push(zh('空格：暂停/继续', 'Space: Pause/Resume'))
-    lines.push(zh('鼠标滚轮：快退/快进 5 秒', 'Mouse wheel: Seek ±5 seconds'))
+    lines.push(
+      zh(
+        '鼠标滚轮：向下快进 / 向上后退 3 秒',
+        'Mouse wheel: down forward / up backward 3 seconds'
+      )
+    )
+    lines.push(zh('Ctrl + 滚轮：缩放画面', 'Ctrl + wheel: Zoom picture'))
     lines.push(zh('ESC：退出播放器', 'ESC: Close player'))
     lines.push(
       zh(
@@ -198,7 +211,7 @@ export default function PlayerModal({
       languages: { 'zh-cn': zhCN },
       persistTextTrackSettings: true,
       textTrackSettings: { componentClass: 'JavBossTextTrackSettings' },
-      playbackRates: [0.5, 0.75, 1, 1.25, 1.5, 2],
+      playbackRates: PLAYBACK_RATE_STEPS,
       controlBar: {
         children: [
           'playToggle',
@@ -231,6 +244,7 @@ export default function PlayerModal({
           },
         },
         subsCapsButton: { componentClass: 'JavBossSubtitleButton' },
+        playbackRateMenuButton: { componentClass: 'JavBossPlaybackRateButton' },
         currentTimeDisplay: { componentClass: 'JavBossCurrentTimeDisplay' },
         remainingTimeDisplay: false,
       },
@@ -293,6 +307,51 @@ export default function PlayerModal({
       const current = player.volume()
       const next = Math.min(1, Math.max(0, current + delta))
       player.volume(next)
+    }
+
+    let videoZoom = 1
+    const applyZoom = (value) => {
+      const next = Math.min(3, Math.max(1, Math.round(value * 100) / 100))
+      if (Math.abs(next - videoZoom) < 0.001) return
+      videoZoom = next
+      const videoEl = playerEl?.querySelector('video')
+      if (!videoEl) return
+      videoEl.style.transformOrigin = 'center center'
+      videoEl.style.transform = videoZoom > 1.001 ? `scale(${videoZoom})` : ''
+    }
+    const resetZoom = () => applyZoom(1)
+
+    const cycleTextTrack = (direction) => {
+      const tracks = Array.from(player.textTracks()).filter(
+        (track) => track.kind === 'subtitles' || track.kind === 'captions'
+      )
+      if (!tracks.length) return
+      const current = tracks.findIndex((track) => track.mode === 'showing')
+      const next =
+        current < 0
+          ? direction > 0
+            ? 0
+            : tracks.length - 1
+          : (current + direction + tracks.length) % tracks.length
+      tracks.forEach((track, index) => {
+        track.mode = index === next ? 'showing' : 'disabled'
+      })
+    }
+
+    const cycleAudioTrack = (direction) => {
+      const tracks = player.audioTracks?.()
+      if (!tracks || tracks.length < 2) return
+      const list = Array.from(tracks)
+      const current = list.findIndex((track) => track.enabled)
+      const next =
+        current < 0
+          ? direction > 0
+            ? 0
+            : list.length - 1
+          : (current + direction + list.length) % list.length
+      list.forEach((track, index) => {
+        track.enabled = index === next
+      })
     }
 
     const captureScreenshot = () => {
@@ -377,28 +436,69 @@ export default function PlayerModal({
       }
     }
 
-    let wheelAccumulator = 0
+    const wheelAccumulators = { seek: 0, volume: 0, zoom: 0, textTrack: 0, audioTrack: 0 }
+    const normalizeWheelDelta = (event) => {
+      if (event.deltaMode === 1) return event.deltaY * (WHEEL_THRESHOLD / 3)
+      if (event.deltaMode === 2) return event.deltaY * WHEEL_THRESHOLD
+      return event.deltaY
+    }
+    const wheelSteps = (zone, delta) => {
+      wheelAccumulators[zone] += delta
+      const steps = Math.trunc(wheelAccumulators[zone] / WHEEL_THRESHOLD)
+      if (steps !== 0) wheelAccumulators[zone] -= steps * WHEEL_THRESHOLD
+      return steps
+    }
+
     const handleWheel = (event) => {
-      if (subtitleSettings.opened() || event.ctrlKey || event.metaKey || event.altKey) return
+      if (subtitleSettings.opened()) return
       if (!activePlaybackRef.current) return
       const target = event.target
       if (
         target instanceof Element &&
         (target.isContentEditable ||
-          target.closest('input, textarea, select, [contenteditable="true"]'))
+          target.closest(
+            'input, textarea, select, [contenteditable="true"], .vjs-menu, .vjs-text-track-settings, .player-subtitle-offset-settings'
+          ))
       ) {
         return
       }
-      const unit = event.deltaMode === 1 ? 32 : event.deltaMode === 2 ? 800 : 1
-      const delta = event.deltaY * unit
+      const delta = normalizeWheelDelta(event)
       if (!Number.isFinite(delta) || delta === 0) return
+      const el = target instanceof Element ? target : null
+      // Ctrl/Cmd + 滚轮：缩放画面（普通滚轮留给快进/快退）。
+      if (event.ctrlKey || event.metaKey) {
+        event.preventDefault()
+        if (el?.closest('button, .vjs-button, .vjs-volume-panel, .vjs-playback-rate, .vjs-subs-caps-button, .vjs-audio-button')) {
+          return
+        }
+        const steps = wheelSteps('zoom', delta)
+        if (steps) applyZoom(videoZoom + steps * WHEEL_ZOOM_STEP)
+        return
+      }
+      if (event.altKey) return
       event.preventDefault()
-      wheelAccumulator += delta
-      const steps = Math.trunc(wheelAccumulator / WHEEL_SEEK_THRESHOLD)
-      if (steps === 0) return
-      wheelAccumulator -= steps * WHEEL_SEEK_THRESHOLD
-      // 滚轮向上 = 快进，向下 = 快退（与 MPV 默认方向一致）。
-      seekBy(-steps * WHEEL_SEEK_SECONDS)
+      if (el?.closest('.vjs-playback-rate')) return
+      // 音量条：向下 +5%、向上 -5%
+      if (el?.closest('.vjs-volume-panel, .vjs-volume-bar, .vjs-volume-control') && !el.closest('.vjs-mute-control')) {
+        const steps = wheelSteps('volume', delta)
+        if (steps) adjustVolume(steps * WHEEL_VOLUME_STEP)
+        return
+      }
+      // 字幕/音轨按钮：向下切下一条、向上切上一条
+      if (el?.closest('.vjs-subs-caps-button')) {
+        const steps = wheelSteps('textTrack', delta)
+        if (steps) cycleTextTrack(Math.sign(steps))
+        return
+      }
+      if (el?.closest('.vjs-audio-button')) {
+        const steps = wheelSteps('audioTrack', delta)
+        if (steps) cycleAudioTrack(Math.sign(steps))
+        return
+      }
+      // 按钮不响应快进/快退；画面、底部黑边、进度条可滚轮。
+      if (el?.closest('button, .vjs-button, [role="button"], .vjs-menu-button')) return
+      const steps = wheelSteps('seek', delta)
+      if (steps) seekBy(steps * WHEEL_SEEK_SECONDS)
     }
 
     const focusPlayer = () => {
@@ -423,6 +523,7 @@ export default function PlayerModal({
     player.ready(focusPlayer)
     player.on('fullscreenchange', focusPlayer)
     player.on('volumechange', handleVolumeChange)
+    player.on('loadstart', resetZoom)
 
     return () => {
       // Stop per-video work before disposing the shared player, including on unmount.
@@ -434,6 +535,7 @@ export default function PlayerModal({
       playerEl.removeEventListener('click', closeSubtitleSettingsOutside, true)
       player.off('fullscreenchange', focusPlayer)
       player.off('volumechange', handleVolumeChange)
+      player.off('loadstart', resetZoom)
       player.dispose()
       setPlayer((current) => (current === player ? null : current))
     }

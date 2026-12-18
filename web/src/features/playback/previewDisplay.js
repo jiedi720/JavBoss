@@ -1,4 +1,5 @@
 import { fetchVideoPreview } from '@/features/playback/api'
+import { zh } from '@/utils/i18n'
 
 const HOVER_DELAY = 100
 const MAX_IMAGES = 48
@@ -41,11 +42,19 @@ export function registerPreviewDisplay(videojs) {
       this.image.alt = ''
       this.image.hidden = true
       this.el().appendChild(this.image)
+      this.placeholder = document.createElement('div')
+      this.placeholder.className = 'player-timeline-preview-loading'
+      this.placeholder.textContent = zh('预览生成中…', 'Loading preview...')
+      this.placeholder.hidden = true
+      this.el().appendChild(this.placeholder)
       this.image.onload = () => {
-        this.image.hidden = !this.source || this.images.get(this.bucket) !== this.image.src
+        const visible = Boolean(this.source) && this.images.get(this.bucket) === this.image.src
+        this.image.hidden = !visible
+        if (visible) this.placeholder.hidden = true
       }
       this.image.onerror = () => {
         this.image.hidden = true
+        this.placeholder.hidden = true
       }
       player.ready(() => {
         if (this.isDisposed()) return
@@ -71,6 +80,7 @@ export function registerPreviewDisplay(videojs) {
       this.bucket = null
       this.image.hidden = true
       this.image.removeAttribute('src')
+      if (this.placeholder) this.placeholder.hidden = true
     }
 
     update(rect, point) {
@@ -88,8 +98,14 @@ export function registerPreviewDisplay(videojs) {
       const bucket = Math.floor(time)
       const width = Math.min(192, rect.width)
       const position = rect.width * point
+      const left = `${Math.max(0, Math.min(position - width / 2, rect.width - width)) - position}px`
       this.image.style.width = `${width}px`
-      this.image.style.left = `${Math.max(0, Math.min(position - width / 2, rect.width - width)) - position}px`
+      this.image.style.left = left
+      if (this.placeholder) {
+        this.placeholder.style.width = `${width}px`
+        this.placeholder.style.left = left
+        this.placeholder.hidden = !this.image.hidden
+      }
       if (bucket === this.bucket) return
       this.cancel()
       this.bucket = bucket
@@ -97,9 +113,11 @@ export function registerPreviewDisplay(videojs) {
       if (cached) {
         this.images.delete(bucket)
         this.images.set(bucket, cached)
+        this.placeholder.hidden = true
         this.image.src = cached
         return
       }
+      this.placeholder.hidden = false
       this.timer = this.setTimeout(() => this.load(bucket), HOVER_DELAY)
     }
 
@@ -129,6 +147,7 @@ export function registerPreviewDisplay(videojs) {
         }
       } finally {
         if (this.request === request) this.request = null
+        if (this.placeholder && !this.source) this.placeholder.hidden = true
       }
     }
 
@@ -136,6 +155,7 @@ export function registerPreviewDisplay(videojs) {
       this.setSource(null)
       this.image.onload = null
       this.image.onerror = null
+      this.placeholder = null
       super.dispose()
     }
   }
