@@ -1,7 +1,8 @@
 import { fetchVideoPreview } from '@/features/playback/api'
 import { zh } from '@/utils/i18n'
 
-const HOVER_DELAY = 100
+const HOVER_DELAY = 180
+const RETRY_DELAY = 2000
 const MAX_IMAGES = 48
 
 export function registerPreviewDisplay(videojs) {
@@ -36,7 +37,6 @@ export function registerPreviewDisplay(videojs) {
       this.images = new Map()
       this.source = null
       this.bucket = null
-      this.retryAfter = 0
       this.image = document.createElement('img')
       this.image.className = 'player-timeline-preview'
       this.image.alt = ''
@@ -69,12 +69,13 @@ export function registerPreviewDisplay(videojs) {
       for (const url of this.images.values()) URL.revokeObjectURL(url)
       this.images.clear()
       this.source = source
-      this.retryAfter = 0
     }
 
     cancel() {
       this.clearTimeout(this.timer)
       this.timer = null
+      this.clearTimeout(this.retryTimer)
+      this.retryTimer = null
       this.request?.abort()
       this.request = null
       this.bucket = null
@@ -122,8 +123,9 @@ export function registerPreviewDisplay(videojs) {
     }
 
     async load(bucket) {
-      if (!this.source || Date.now() < this.retryAfter) {
+      if (!this.source) {
         this.bucket = null
+        if (this.placeholder) this.placeholder.hidden = true
         return
       }
       const source = this.source
@@ -142,8 +144,17 @@ export function registerPreviewDisplay(videojs) {
         this.image.src = url
       } catch {
         if (!request.signal.aborted && this.source === source) {
-          this.retryAfter = Date.now() + 3000
           this.bucket = null
+          if (this.placeholder) this.placeholder.hidden = true
+          // 后端预览进程满（503）时隔一会儿重试，避免占位框永久停在“生成中”。
+          this.clearTimeout(this.retryTimer)
+          this.retryTimer = this.setTimeout(() => {
+            this.retryTimer = null
+            if (this.source !== source || this.bucket !== null || !this.progress?.matches(':hover')) return
+            this.bucket = bucket
+            if (this.placeholder) this.placeholder.hidden = false
+            this.load(bucket)
+          }, RETRY_DELAY)
         }
       } finally {
         if (this.request === request) this.request = null
