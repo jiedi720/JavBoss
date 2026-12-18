@@ -46,6 +46,8 @@ registerPreviewDisplay(videojs)
 const VOLUME_STORAGE_KEY = 'javboss.player.volume'
 const HOTKEY_HINT_DURATION_MS = 5000
 const SUBTITLE_RESULT_DURATION_MS = 3000
+const WHEEL_SEEK_SECONDS = 5
+const WHEEL_SEEK_THRESHOLD = 100
 
 function formatSignedAmount(amount) {
   return amount > 0 ? `+${amount}` : String(amount)
@@ -100,6 +102,7 @@ export default function PlayerModal({
       return zh(`${key}：截图`, `${key}: Screenshot`)
     })
     lines.push(zh('空格：暂停/继续', 'Space: Pause/Resume'))
+    lines.push(zh('鼠标滚轮：快退/快进 5 秒', 'Mouse wheel: Seek ±5 seconds'))
     lines.push(zh('ESC：退出播放器', 'ESC: Close player'))
     lines.push(
       zh(
@@ -374,6 +377,30 @@ export default function PlayerModal({
       }
     }
 
+    let wheelAccumulator = 0
+    const handleWheel = (event) => {
+      if (subtitleSettings.opened() || event.ctrlKey || event.metaKey || event.altKey) return
+      if (!activePlaybackRef.current) return
+      const target = event.target
+      if (
+        target instanceof Element &&
+        (target.isContentEditable ||
+          target.closest('input, textarea, select, [contenteditable="true"]'))
+      ) {
+        return
+      }
+      const unit = event.deltaMode === 1 ? 32 : event.deltaMode === 2 ? 800 : 1
+      const delta = event.deltaY * unit
+      if (!Number.isFinite(delta) || delta === 0) return
+      event.preventDefault()
+      wheelAccumulator += delta
+      const steps = Math.trunc(wheelAccumulator / WHEEL_SEEK_THRESHOLD)
+      if (steps === 0) return
+      wheelAccumulator -= steps * WHEEL_SEEK_THRESHOLD
+      // 滚轮向上 = 快进，向下 = 快退（与 MPV 默认方向一致）。
+      seekBy(-steps * WHEEL_SEEK_SECONDS)
+    }
+
     const focusPlayer = () => {
       playerEl?.focus({ preventScroll: true })
     }
@@ -383,6 +410,7 @@ export default function PlayerModal({
     }
 
     window.addEventListener('keydown', handleKeyDown, true)
+    playerEl.addEventListener('wheel', handleWheel, { passive: false })
 
     const handleVolumeChange = () => {
       try {
@@ -402,6 +430,7 @@ export default function PlayerModal({
       setSubtitleSettingsOpen(false)
       setSubtitleSettingsHost((current) => (current === settingsHost ? null : current))
       window.removeEventListener('keydown', handleKeyDown, true)
+      playerEl.removeEventListener('wheel', handleWheel)
       playerEl.removeEventListener('click', closeSubtitleSettingsOutside, true)
       player.off('fullscreenchange', focusPlayer)
       player.off('volumechange', handleVolumeChange)
