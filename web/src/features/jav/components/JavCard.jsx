@@ -269,7 +269,7 @@ export default function JavCard(props) {
   return (
     <>
       <div
-        className={`jav-card card-glow relative flex flex-col overflow-hidden border bg-white shadow-sm transition hover:shadow-lg dark:bg-ui-surface ${frameKind === 'cutted' ? 'jav-card-frame-cutted rounded-[14px]' : frameKind === 'cloud' ? 'jav-card-frame-cloud rounded-lg' : 'rounded-lg'} ${checked ? 'border-sky-400 ring-2 ring-sky-200 dark:border-sky-400 dark:ring-sky-800' : ''}`}
+        className={`jav-card card-glow relative flex flex-col overflow-hidden rounded-lg border bg-white shadow-sm transition hover:shadow-lg dark:bg-ui-surface ${frameKind === 'cloud' ? 'jav-card-frame-cloud' : ''} ${checked ? 'border-sky-400 ring-2 ring-sky-200 dark:border-sky-400 dark:ring-sky-800' : ''}`}
         style={portrait ? { containerType: 'inline-size' } : undefined}
       >
         <div
@@ -711,7 +711,9 @@ export default function JavCard(props) {
             </span>
           ) : null}
         </div>
-        <div className={`flex flex-1 flex-col gap-2 py-3 ${portrait ? 'px-2' : 'px-3'}`}>
+        <div
+          className={`flex flex-1 flex-col gap-2 py-3 ${portrait ? 'px-2' : 'px-3'} ${frameKind === 'cutted' ? 'jav-card-info-cutted' : ''}`}
+        >
           <div
             className={`leading-tight ${portrait ? 'text-[13px]' : 'text-sm'}`}
             title={titleText}
