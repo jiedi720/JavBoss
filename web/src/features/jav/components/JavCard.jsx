@@ -72,6 +72,17 @@ export default function JavCard(props) {
   })
   // v2.1.7 合并时解构里丢了这个动作，卡片「管理」菜单要用。
   const handleOpenVideoManager = model.handleOpenVideoManager || props.handleOpenVideoManager
+  // 封面来源角标：网盘模式目录（cloud_scan_mode）橙色虚线，/G/Cutted 紫色实线。
+  const frameKind = (() => {
+    const dirs = (Array.isArray(model.item?.videos) ? model.item.videos : [])
+      .map((video) => video?.directory || video?.locations?.[0]?.directory)
+      .filter((directory) => directory && directory.path)
+    const isCutted = dirs.some((directory) =>
+      /(?:^|\/)G\/Cutted(?:\/|$)/.test(String(directory.path).replace(/\\/g, '/'))
+    )
+    if (isCutted) return 'cutted'
+    return dirs.some((directory) => directory.cloud_scan_mode === true) ? 'cloud' : ''
+  })()
 
   const {
     checked,
@@ -258,7 +269,7 @@ export default function JavCard(props) {
   return (
     <>
       <div
-        className={`jav-card card-glow flex flex-col overflow-hidden rounded-lg border bg-white shadow-sm transition hover:shadow-lg dark:bg-ui-surface ${checked ? 'border-sky-400 ring-2 ring-sky-200 dark:border-sky-400 dark:ring-sky-800' : ''}`}
+        className={`jav-card card-glow relative flex flex-col overflow-hidden border bg-white shadow-sm transition hover:shadow-lg dark:bg-ui-surface ${frameKind === 'cutted' ? 'jav-card-frame-cutted rounded-[14px]' : frameKind === 'cloud' ? 'jav-card-frame-cloud rounded-lg' : 'rounded-lg'} ${checked ? 'border-sky-400 ring-2 ring-sky-200 dark:border-sky-400 dark:ring-sky-800' : ''}`}
         style={portrait ? { containerType: 'inline-size' } : undefined}
       >
         <div
