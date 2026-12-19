@@ -27,6 +27,7 @@ import { getIdolDisplayNames } from '@/utils/javIdol'
 import { openJavDBWithAssist } from '@/utils/javdb'
 import { zh } from '@/utils/i18n'
 import { getErrorMessage } from '@/utils/errors'
+import { isBlacklistedActress, useActressBlacklist } from '@/features/jav/actressBlacklist'
 
 export { getIdolDisplayName, getIdolDisplayNames } from '@/utils/javIdol'
 
@@ -300,6 +301,10 @@ export function IdolCard({
     ? `https://javdb.com/search?f=actor&q=${encodeURIComponent(javDBSearchName)}`
     : ''
   const { primaryName, secondaryName } = getIdolDisplayNames(item, preferChineseName)
+  const blockedActresses = useActressBlacklist()
+  const blacklisted = [item?.name, item?.chinese_name, ...aliases].some((name) =>
+    isBlacklistedActress(blockedActresses, name)
+  )
   const metaRows = buildMetaRows({ birthDate, birthDisplay, height, bwh, bwhDisplay, cup, aliases })
   const canOpenJavDB = Boolean(javDBSearchURL)
   const idolExternalLinks = buildIdolExternalLinks(item, gender)
@@ -554,8 +559,10 @@ export function IdolCard({
       <div className="flex flex-1 select-text flex-col gap-2 p-3">
         <div className="flex min-w-0 items-baseline gap-1.5 leading-tight">
           <span
-            className="min-w-0 max-w-[70%] truncate text-sm font-semibold text-gray-950 dark:text-ui-text"
-            title={primaryName}
+            className={`min-w-0 max-w-[70%] truncate text-sm font-semibold text-gray-950 dark:text-ui-text ${
+              blacklisted ? 'line-through decoration-red-500/80 decoration-[1.5px]' : ''
+            }`}
+            title={blacklisted ? zh(`${primaryName}（已拉黑）`, `${primaryName} (blacklisted)`) : primaryName}
           >
             {primaryName}
           </span>

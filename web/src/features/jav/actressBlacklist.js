@@ -1,3 +1,4 @@
+import { useEffect, useSyncExternalStore } from 'react'
 import { apiFetch } from '@/api/client'
 
 // 女优黑名单：真身在 /opt/data/scripts/actress_filter.py 的 BLOCKED_ACTRESSES，
@@ -13,18 +14,50 @@ export const normalizeActressName = (value) =>
     .replace(BLACKLIST_STRIP, '')
 
 let blacklistPromise = null
+let blacklistSnapshot = null
+const blacklistListeners = new Set()
+const EMPTY_BLACKLIST = new Set()
+
+const publishBlacklist = (keys) => {
+  if (blacklistSnapshot === keys) return
+  blacklistSnapshot = keys
+  for (const listener of blacklistListeners) listener()
+}
 
 export const loadActressBlacklist = () => {
   if (!blacklistPromise) {
     blacklistPromise = apiFetch('/jav/actress-blacklist')
       .then(async (res) => {
-        if (!res.ok) return new Set()
+        if (!res.ok) return EMPTY_BLACKLIST
         const data = await res.json()
-        return new Set((Array.isArray(data?.keys) ? data.keys : []).map((key) => String(key)))
+        const keys = new Set((Array.isArray(data?.keys) ? data.keys : []).map((key) => String(key)))
+        publishBlacklist(keys)
+        return keys
       })
-      .catch(() => new Set())
+      .catch(() => {
+        publishBlacklist(EMPTY_BLACKLIST)
+        return EMPTY_BLACKLIST
+      })
   }
   return blacklistPromise
+}
+
+const subscribeBlacklist = (listener) => {
+  blacklistListeners.add(listener)
+  return () => blacklistListeners.delete(listener)
+}
+
+// 所有女优卡片共用同一份黑名单快照，避免各卡片各自请求、状态不同步。
+export const useActressBlacklist = () => {
+  useEffect(() => {
+    void loadActressBlacklist()
+  }, [])
+  const keys = useSyncExternalStore(
+    subscribeBlacklist,
+    () => blacklistSnapshot,
+    () => null
+  )
+  return keys || EMPTY_BLACKLIST
 }
 
 export const isBlacklistedActress = (keys, name) =>
