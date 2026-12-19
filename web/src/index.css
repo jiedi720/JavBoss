@@ -1593,23 +1593,16 @@ html.jb-cover-blur [data-jb-cover] {
    只加 box-shadow、不改 border-color ——「引退女优」那圈红边是行内样式，
    这样荧光和红边能同时显示，不会被盖掉。常亮，不做呼吸动画。
    配色：#ff6a76 主光 + #ff3d6e 外扩，暖粉霓虹。 */
-.jav-card-frame-cutted::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  z-index: 20;
-  border-radius: inherit;
-  pointer-events: none;
-}
-
 .jav-card-frame-cloud {
   /* 橙色虚线比卡片边缘再向外扩约 1px。 */
   outline: 2px dashed #fc750a;
   outline-offset: -1px;
 }
 
-.jav-card-frame-cutted::after {
-  border: 2px solid #6d28d9;
+.jav-card-frame-cutted {
+  /* 紫色实线同样比卡片边缘向外扩约 1px。 */
+  outline: 2px solid #6d28d9;
+  outline-offset: -1px;
 }
 
 .card-glow {
