@@ -42,6 +42,38 @@ func Load(ctx context.Context, store *db.Store, video *models.Video, path string
 	return load(ctx, store, video, path, util.ProbeVideoContext)
 }
 
+// EnsureChapters lazily probes chapter markers for media_info rows probed before
+// chapter support existed. Errors are non-fatal: playback continues without
+// chapter markers and a later playback retries.
+func EnsureChapters(ctx context.Context, store *db.Store, video *models.Video, path string, info *models.MediaInfo) *models.MediaInfo {
+	if info == nil || info.ChaptersKnown || video == nil || video.ID <= 0 {
+		return info
+	}
+	gate := backfillGates[uint64(video.ID)%uint64(len(backfillGates))]
+	select {
+	case gate <- struct{}{}:
+		defer func() { <-gate }()
+	case <-ctx.Done():
+		return info
+	}
+	probeCtx, cancel := context.WithTimeout(ctx, 15*time.Second)
+	chapters, err := util.ProbeChaptersContext(probeCtx, path)
+	cancel()
+	if err != nil {
+		logging.Error("chapter probe failed: video_id=%d path=%q err=%v", video.ID, path, err)
+		return info
+	}
+	next := *info
+	next.Chapters = chapters
+	next.ChaptersKnown = true
+	if store != nil {
+		if _, err := store.FillVideoMediaInfoChapters(ctx, video.ID, next); err != nil {
+			logging.Error("persist chapter probe failed: video_id=%d err=%v", video.ID, err)
+		}
+	}
+	return &next
+}
+
 func load(ctx context.Context, store *db.Store, video *models.Video, path string, probe func(context.Context, string) (*util.VideoMetadata, error)) (*models.MediaInfo, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err

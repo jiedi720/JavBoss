@@ -12,7 +12,7 @@ import videojs from 'video.js'
 import zhCN from 'video.js/dist/lang/zh-CN.json'
 import 'video.js/dist/video-js.css'
 import '@/features/playback/components/PlayerModal.css'
-import { createVideoScreenshot, fetchPlaybackInfo, fetchVideoScreenshots } from '@/features/video/api'
+import { createVideoScreenshot, fetchPlaybackInfo } from '@/features/video/api'
 import { getVideoDisplayName } from '@/utils/display'
 import {
   PLAYER_HOTKEY_ACTIONS,
@@ -30,7 +30,11 @@ import { startSubtitleLoading } from '@/features/playback/subtitles'
 import { registerSubtitleMenu } from '@/features/playback/subtitleMenu'
 import { registerTimeDisplay } from '@/features/playback/timeDisplay'
 import { registerPreviewDisplay } from '@/features/playback/previewDisplay'
-import { formatBookmarkTime, screenshotTimeSeconds } from '@/features/playback/screenshotBookmarks'
+import {
+  buildChaptersVTT,
+  formatChapterTime,
+  normalizePlaybackChapters,
+} from '@/features/playback/chapters'
 import {
   PLAYBACK_RATE_STEPS,
   registerPlaybackRateButton,
@@ -48,6 +52,13 @@ registerSubtitleMenu(videojs)
 registerTimeDisplay(videojs)
 registerPreviewDisplay(videojs)
 registerPlaybackRateButton(videojs)
+
+const PLAYER_LANGUAGES = {
+  'zh-cn': {
+    ...zhCN,
+    Chapters: '章节',
+  },
+}
 
 const VOLUME_STORAGE_KEY = 'javboss.player.volume'
 const HOTKEY_HINT_DURATION_MS = 5000
@@ -96,7 +107,6 @@ export default function PlayerModal({
   const [startupFinishedVideo, setStartupFinishedVideo] = useState(null)
   const [screenshotNotice, setScreenshotNotice] = useState('')
   const [hotkeyHintVisible, setHotkeyHintVisible] = useState(false)
-  const [bookmarkTimes, setBookmarkTimes] = useState([])
   const [seekBarHost, setSeekBarHost] = useState(null)
   const [timelineDuration, setTimelineDuration] = useState(0)
   const normalizedHotkeys = useMemo(() => parsePlayerHotkeys(hotkeys), [hotkeys])
@@ -132,6 +142,10 @@ export default function PlayerModal({
   const selectedSource = useMemo(() => {
     if (playbackInfo?.video !== video) return null
     return selectPlaybackSource(playbackInfo, document.createElement('video'))
+  }, [playbackInfo, video])
+  const chapters = useMemo(() => {
+    if (playbackInfo?.video !== video) return []
+    return normalizePlaybackChapters(playbackInfo?.chapters)
   }, [playbackInfo, video])
 
   useEffect(() => {
@@ -203,25 +217,6 @@ export default function PlayerModal({
   }, [video])
 
   useEffect(() => {
-    setBookmarkTimes([])
-    if (!video?.id) return undefined
-    let cancelled = false
-    fetchVideoScreenshots(video.id)
-      .then((items) => {
-        if (cancelled) return
-        const times = items
-          .map((item) => screenshotTimeSeconds(item?.name))
-          .filter((time) => Number.isFinite(time))
-          .sort((a, b) => a - b)
-        setBookmarkTimes(Array.from(new Set(times)))
-      })
-      .catch(() => {})
-    return () => {
-      cancelled = true
-    }
-  }, [video?.id])
-
-  useEffect(() => {
     if (!isOpen || !videoContainer) return
 
     // Video.js removes its element on dispose; let React own only the container.
@@ -231,7 +226,7 @@ export default function PlayerModal({
     videoContainer.appendChild(videoElement)
     const player = videojs(videoElement, {
       language: 'zh-CN',
-      languages: { 'zh-cn': zhCN },
+      languages: PLAYER_LANGUAGES,
       persistTextTrackSettings: true,
       textTrackSettings: { componentClass: 'JavBossTextTrackSettings' },
       playbackRates: PLAYBACK_RATE_STEPS,
@@ -397,16 +392,6 @@ export default function PlayerModal({
       screenshotInFlightRef.current = true
       showNotice(zh('已截图', 'Screenshot taken'))
       createVideoScreenshot(video.id, { second, locationId })
-        .then((created) => {
-          if (activePlaybackRef.current !== playback) return
-          const parsed = screenshotTimeSeconds(created?.name)
-          const bookmarkTime = Number.isFinite(parsed) ? parsed : second
-          setBookmarkTimes((current) => {
-            const next = current.filter((time) => Math.abs(time - bookmarkTime) > 0.0005)
-            next.push(bookmarkTime)
-            return next.sort((a, b) => a - b)
-          })
-        })
         .catch((err) => {
           console.error(zh('截图失败', 'Failed to capture screenshot'), err)
           showNotice(zh('截图失败', 'Screenshot failed'), 3000)
@@ -603,6 +588,43 @@ export default function PlayerModal({
       }
     }
   }, [player])
+
+  useEffect(() => {
+    if (!player || player.isDisposed() || chapters.length === 0) return undefined
+    const vtt = buildChaptersVTT(chapters, Number(video?.duration_sec) || 0)
+    if (!vtt) return undefined
+    const url = URL.createObjectURL(new Blob([vtt], { type: 'text/vtt' }))
+    const trackElement = player.addRemoteTextTrack(
+      {
+        kind: 'chapters',
+        label: zh('章节', 'Chapters'),
+        language: 'zh-CN',
+        src: url,
+        default: false,
+      },
+      true
+    )
+    const track = trackElement?.track || trackElement
+    const syncChaptersButton = () => {
+      if (player.isDisposed()) return
+      const button = player.getChild('controlBar')?.getChild('chaptersButton')
+      button?.update?.()
+    }
+    track?.addEventListener?.('load', syncChaptersButton)
+    player.ready(syncChaptersButton)
+    syncChaptersButton()
+    return () => {
+      track?.removeEventListener?.('load', syncChaptersButton)
+      if (!player.isDisposed() && track) {
+        try {
+          player.removeRemoteTextTrack(track)
+        } catch {
+          // Player teardown may have already removed the track.
+        }
+      }
+      URL.revokeObjectURL(url)
+    }
+  }, [player, chapters, video?.duration_sec])
 
   useEffect(() => {
     if (!player || player.isDisposed() || loadingPlayback || !video || !selectedSource?.src) return
@@ -913,27 +935,29 @@ export default function PlayerModal({
           onPointerDown={(event) => playerWindow.onResizeStart(event, direction)}
         />
       ))}
-      {player && !player.isDisposed() && seekBarHost && timelineDuration > 0 && bookmarkTimes.length > 0
+      {player && !player.isDisposed() && seekBarHost && timelineDuration > 0 && chapters.length > 0
         ? createPortal(
-            <div className="player-seek-bookmarks">
-              {bookmarkTimes.map((time) => {
-                const left = Math.min(100, Math.max(0, (time / timelineDuration) * 100))
-                const label = formatBookmarkTime(time)
+            <div className="player-seek-chapters">
+              {chapters.map((chapter, index) => {
+                if (chapter.start <= 0.05) return null
+                const left = Math.min(100, Math.max(0, (chapter.start / timelineDuration) * 100))
+                const label = chapter.title || zh(`章节 ${index + 1}`, `Chapter ${index + 1}`)
+                const timeLabel = formatChapterTime(chapter.start)
                 return (
                   <button
-                    key={`${time}`}
+                    key={`${chapter.start}-${index}`}
                     type="button"
-                    className="player-seek-bookmark"
+                    className="player-seek-chapter"
                     style={{ left: `${left}%` }}
-                    title={zh(`书签 ${label}`, `Bookmark ${label}`)}
-                    aria-label={zh(`跳转到书签 ${label}`, `Jump to bookmark ${label}`)}
+                    title={zh(`${label} · ${timeLabel}`, `${label} · ${timeLabel}`)}
+                    aria-label={zh(`跳转到章节：${label}`, `Jump to chapter: ${label}`)}
                     onMouseDown={(event) => event.stopPropagation()}
                     onTouchStart={(event) => event.stopPropagation()}
                     onPointerDown={(event) => event.stopPropagation()}
                     onClick={(event) => {
                       event.preventDefault()
                       event.stopPropagation()
-                      player.currentTime?.(time)
+                      player.currentTime?.(chapter.start)
                     }}
                   />
                 )

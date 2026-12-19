@@ -10,6 +10,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"sort"
 	"strconv"
 	"strings"
 	"sync"
@@ -177,6 +178,7 @@ func ProbeVideoContext(ctx context.Context, path string) (*VideoMetadata, error)
 		"-print_format", "json",
 		"-show_entries", "stream=index,codec_type,codec_name,width,height,avg_frame_rate,r_frame_rate,sample_rate,channels,bit_rate",
 		"-show_entries", "format=duration,size,bit_rate,format_name:format_tags=major_brand",
+		"-show_entries", "chapter=start_time,end_time:chapter_tags=title",
 		path,
 	)
 	var stderr bytes.Buffer
@@ -217,9 +219,17 @@ type ffprobeStream struct {
 	Channels     int    `json:"channels"`
 	BitRate      string `json:"bit_rate"`
 }
+type ffprobeChapter struct {
+	StartTime string `json:"start_time"`
+	EndTime   string `json:"end_time"`
+	Tags      struct {
+		Title string `json:"title"`
+	} `json:"tags"`
+}
 type ffprobeResult struct {
-	Streams []ffprobeStream `json:"streams"`
-	Format  struct {
+	Streams  []ffprobeStream  `json:"streams"`
+	Chapters []ffprobeChapter `json:"chapters"`
+	Format   struct {
 		Duration   string `json:"duration"`
 		Size       string `json:"size"`
 		BitRate    string `json:"bit_rate"`
@@ -228,6 +238,71 @@ type ffprobeResult struct {
 			MajorBrand string `json:"major_brand"`
 		} `json:"tags"`
 	} `json:"format"`
+}
+
+// ParseFFprobeChapters converts ffprobe chapter output into the persisted shape.
+func parseFFprobeChapters(raw []ffprobeChapter) []models.MediaChapter {
+	if len(raw) == 0 {
+		return nil
+	}
+	chapters := make([]models.MediaChapter, 0, len(raw))
+	for _, chapter := range raw {
+		start := parseFloat(chapter.StartTime)
+		if start < 0 {
+			continue
+		}
+		end := parseFloat(chapter.EndTime)
+		if end < start {
+			end = start
+		}
+		chapters = append(chapters, models.MediaChapter{
+			StartSeconds: start,
+			EndSeconds:   end,
+			Title:        strings.TrimSpace(chapter.Tags.Title),
+		})
+	}
+	sort.SliceStable(chapters, func(i, j int) bool {
+		return chapters[i].StartSeconds < chapters[j].StartSeconds
+	})
+	return chapters
+}
+
+// ProbeChaptersContext reads embedded chapter markers from an existing video.
+func ProbeChaptersContext(ctx context.Context, path string) ([]models.MediaChapter, error) {
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	if strings.TrimSpace(path) == "" {
+		return nil, errors.New("empty path")
+	}
+	ffprobe, err := ResolveFFprobePath()
+	if err != nil {
+		return nil, err
+	}
+	cmd := BackgroundCommandContext(ctx, ffprobe,
+		"-v", "error",
+		"-print_format", "json",
+		"-show_entries", "chapter=start_time,end_time:chapter_tags=title",
+		path,
+	)
+	var stderr bytes.Buffer
+	cmd.Stderr = &stderr
+	out, err := cmd.Output()
+	if err != nil {
+		if ctxErr := ctx.Err(); ctxErr != nil {
+			return nil, ctxErr
+		}
+		errMsg := strings.TrimSpace(stderr.String())
+		if errMsg != "" {
+			return nil, fmt.Errorf("ffprobe chapters: %w: %s", err, errMsg)
+		}
+		return nil, fmt.Errorf("ffprobe chapters: %w", err)
+	}
+	var res ffprobeResult
+	if err := json.Unmarshal(out, &res); err != nil {
+		return nil, fmt.Errorf("parse ffprobe chapters json: %w", err)
+	}
+	return parseFFprobeChapters(res.Chapters), nil
 }
 
 func parseFFprobeOutput(out []byte, path string) (*VideoMetadata, error) {
@@ -287,6 +362,8 @@ func parseFFprobeOutput(out []byte, path string) (*VideoMetadata, error) {
 	if audio != nil {
 		meta.AudioBitRate = parseInt64(audio.BitRate)
 	}
+	meta.Chapters = parseFFprobeChapters(res.Chapters)
+	meta.ChaptersKnown = true
 	return meta, nil
 }
 

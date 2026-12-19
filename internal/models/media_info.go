@@ -8,23 +8,32 @@ import (
 
 const MediaInfoVersion = 1
 
+// MediaChapter is one embedded chapter marker probed from the video container.
+type MediaChapter struct {
+	StartSeconds float64 `json:"start_seconds"`
+	EndSeconds   float64 `json:"end_seconds"`
+	Title        string  `json:"title,omitempty"`
+}
+
 // MediaInfo is the persisted result of a successful video probe.
 type MediaInfo struct {
-	Version         int     `json:"version"`
-	Codec           string  `json:"codec"`
-	VideoCodec      string  `json:"video_codec"`
-	AudioCodec      string  `json:"audio_codec"`
-	Container       string  `json:"container"`
-	FormatName      string  `json:"format_name"`
-	Width           int     `json:"width"`
-	Height          int     `json:"height"`
-	FPS             float64 `json:"fps"`
-	SampleRate      int     `json:"sample_rate"`
-	Channels        int     `json:"channels"`
-	DurationSeconds float64 `json:"duration_seconds"`
-	FormatBitRate   int64   `json:"format_bit_rate"`
-	VideoBitRate    int64   `json:"video_bit_rate"`
-	AudioBitRate    int64   `json:"audio_bit_rate"`
+	Version         int            `json:"version"`
+	Codec           string         `json:"codec"`
+	VideoCodec      string         `json:"video_codec"`
+	AudioCodec      string         `json:"audio_codec"`
+	Container       string         `json:"container"`
+	FormatName      string         `json:"format_name"`
+	Width           int            `json:"width"`
+	Height          int            `json:"height"`
+	FPS             float64        `json:"fps"`
+	SampleRate      int            `json:"sample_rate"`
+	Channels        int            `json:"channels"`
+	DurationSeconds float64        `json:"duration_seconds"`
+	FormatBitRate   int64          `json:"format_bit_rate"`
+	VideoBitRate    int64          `json:"video_bit_rate"`
+	AudioBitRate    int64          `json:"audio_bit_rate"`
+	Chapters        []MediaChapter `json:"chapters,omitempty"`
+	ChaptersKnown   bool           `json:"chapters_known,omitempty"`
 }
 
 func (m *MediaInfo) Fingerprint(size int64) string {

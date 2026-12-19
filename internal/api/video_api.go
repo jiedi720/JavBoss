@@ -184,12 +184,13 @@ type playbackSource struct {
 }
 
 type playbackInfo struct {
-	VideoID       int64            `json:"video_id"`
-	LocationID    int64            `json:"location_id"`
-	PreferredKind string           `json:"preferred_kind"`
-	Sources       []playbackSource `json:"sources"`
-	VideoCodec    string           `json:"video_codec"`
-	AudioCodec    string           `json:"audio_codec"`
+	VideoID       int64                 `json:"video_id"`
+	LocationID    int64                 `json:"location_id"`
+	PreferredKind string                `json:"preferred_kind"`
+	Sources       []playbackSource      `json:"sources"`
+	VideoCodec    string                `json:"video_codec"`
+	AudioCodec    string                `json:"audio_codec"`
+	Chapters      []models.MediaChapter `json:"chapters,omitempty"`
 }
 
 type videoScreenshotInfo struct {
@@ -266,9 +267,12 @@ func getVideoStreams(c *gin.Context) {
 		respondPlaybackError(c, err)
 		return
 	}
+	mediaInfo = metadata.EnsureChapters(c.Request.Context(), dbpkg.Default(), video, fullPath, mediaInfo)
 
 	probe := util.AssessPlaybackSupport(mediaInfo)
-	c.JSON(http.StatusOK, buildPlaybackInfo(video, locationID, &probe))
+	info := buildPlaybackInfo(video, locationID, &probe)
+	info.Chapters = mediaInfo.Chapters
+	c.JSON(http.StatusOK, info)
 }
 
 func buildPlaybackInfo(video *models.Video, locationID int64, probe *util.PlaybackProbeResult) playbackInfo {

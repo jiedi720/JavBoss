@@ -28,6 +28,26 @@ func (store *Store) FillVideoMediaInfo(ctx context.Context, videoID int64, info 
 	return result.RowsAffected > 0, nil
 }
 
+// FillVideoMediaInfoChapters caches chapter markers for already-probed media.
+// Existing version-1 rows lack chapters_known, so playback lazily fills them
+// without forcing a full media-info re-probe across the library.
+func (store *Store) FillVideoMediaInfoChapters(ctx context.Context, videoID int64, info models.MediaInfo) (bool, error) {
+	if videoID <= 0 || !info.Complete() || !info.ChaptersKnown {
+		return false, errors.New("video id and chapter probe are required")
+	}
+	raw, err := json.Marshal(info)
+	if err != nil {
+		return false, fmt.Errorf("encode video media info chapters: %w", err)
+	}
+	result := store.conn.WithContext(ctx).Model(&models.Video{}).
+		Where("id = ? AND COALESCE(json_extract(media_info, '$.chapters_known'), 0) = 0", videoID).
+		UpdateColumn("media_info", string(raw))
+	if result.Error != nil {
+		return false, fmt.Errorf("save video media info chapters: %w", result.Error)
+	}
+	return result.RowsAffected > 0, nil
+}
+
 // ListVideosNeedingMediaInfo returns videos whose probe data is missing or written
 // by an older schema, restricted to files on directories that are currently usable.
 // One row per video: any reachable location is enough to probe it.
