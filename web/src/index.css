@@ -1597,9 +1597,9 @@ html.jb-cover-blur [data-jb-cover] {
 .jav-card-frame-cutted::after {
   content: '';
   position: absolute;
-  inset: 1px;
+  inset: 0;
   z-index: 20;
-  border-radius: 7px;
+  border-radius: inherit;
   pointer-events: none;
 }
 
@@ -1609,7 +1609,6 @@ html.jb-cover-blur [data-jb-cover] {
 
 .jav-card-frame-cutted::after {
   border: 2px solid #6d28d9;
-  border-radius: 13px;
 }
 
 .card-glow {
