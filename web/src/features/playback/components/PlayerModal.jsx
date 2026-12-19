@@ -12,7 +12,7 @@ import videojs from 'video.js'
 import zhCN from 'video.js/dist/lang/zh-CN.json'
 import 'video.js/dist/video-js.css'
 import '@/features/playback/components/PlayerModal.css'
-import { createVideoScreenshot, fetchPlaybackInfo } from '@/features/video/api'
+import { createVideoScreenshot, fetchPlaybackInfo, fetchVideoScreenshots } from '@/features/video/api'
 import { getVideoDisplayName } from '@/utils/display'
 import {
   PLAYER_HOTKEY_ACTIONS,
@@ -30,6 +30,7 @@ import { startSubtitleLoading } from '@/features/playback/subtitles'
 import { registerSubtitleMenu } from '@/features/playback/subtitleMenu'
 import { registerTimeDisplay } from '@/features/playback/timeDisplay'
 import { registerPreviewDisplay } from '@/features/playback/previewDisplay'
+import { formatBookmarkTime, screenshotTimeSeconds } from '@/features/playback/screenshotBookmarks'
 import {
   PLAYBACK_RATE_STEPS,
   registerPlaybackRateButton,
@@ -95,6 +96,9 @@ export default function PlayerModal({
   const [startupFinishedVideo, setStartupFinishedVideo] = useState(null)
   const [screenshotNotice, setScreenshotNotice] = useState('')
   const [hotkeyHintVisible, setHotkeyHintVisible] = useState(false)
+  const [bookmarkTimes, setBookmarkTimes] = useState([])
+  const [seekBarHost, setSeekBarHost] = useState(null)
+  const [timelineDuration, setTimelineDuration] = useState(0)
   const normalizedHotkeys = useMemo(() => parsePlayerHotkeys(hotkeys), [hotkeys])
   const hotkeyHintLines = useMemo(() => {
     const lines = normalizedHotkeys.map((item) => {
@@ -197,6 +201,25 @@ export default function PlayerModal({
       cancelled = true
     }
   }, [video])
+
+  useEffect(() => {
+    setBookmarkTimes([])
+    if (!video?.id) return undefined
+    let cancelled = false
+    fetchVideoScreenshots(video.id)
+      .then((items) => {
+        if (cancelled) return
+        const times = items
+          .map((item) => screenshotTimeSeconds(item?.name))
+          .filter((time) => Number.isFinite(time))
+          .sort((a, b) => a - b)
+        setBookmarkTimes(Array.from(new Set(times)))
+      })
+      .catch(() => {})
+    return () => {
+      cancelled = true
+    }
+  }, [video?.id])
 
   useEffect(() => {
     if (!isOpen || !videoContainer) return
@@ -374,6 +397,16 @@ export default function PlayerModal({
       screenshotInFlightRef.current = true
       showNotice(zh('已截图', 'Screenshot taken'))
       createVideoScreenshot(video.id, { second, locationId })
+        .then((created) => {
+          if (activePlaybackRef.current !== playback) return
+          const parsed = screenshotTimeSeconds(created?.name)
+          const bookmarkTime = Number.isFinite(parsed) ? parsed : second
+          setBookmarkTimes((current) => {
+            const next = current.filter((time) => Math.abs(time - bookmarkTime) > 0.0005)
+            next.push(bookmarkTime)
+            return next.sort((a, b) => a - b)
+          })
+        })
         .catch((err) => {
           console.error(zh('截图失败', 'Failed to capture screenshot'), err)
           showNotice(zh('截图失败', 'Screenshot failed'), 3000)
@@ -540,6 +573,36 @@ export default function PlayerModal({
       setPlayer((current) => (current === player ? null : current))
     }
   }, [isOpen, videoContainer])
+
+  useEffect(() => {
+    if (!player || player.isDisposed()) {
+      setSeekBarHost(null)
+      setTimelineDuration(0)
+      return undefined
+    }
+    let disposed = false
+    const sync = () => {
+      if (disposed || player.isDisposed()) return
+      const holder = player.el()?.querySelector('.vjs-progress-holder')
+      if (holder) {
+        setSeekBarHost((current) => (current === holder ? current : holder))
+      }
+      const duration = Number(player.duration())
+      setTimelineDuration(Number.isFinite(duration) && duration > 0 ? duration : 0)
+    }
+    sync()
+    player.ready(sync)
+    player.on('durationchange', sync)
+    player.on('loadedmetadata', sync)
+    return () => {
+      disposed = true
+      if (!player.isDisposed()) {
+        player.off('ready', sync)
+        player.off('durationchange', sync)
+        player.off('loadedmetadata', sync)
+      }
+    }
+  }, [player])
 
   useEffect(() => {
     if (!player || player.isDisposed() || loadingPlayback || !video || !selectedSource?.src) return
@@ -850,6 +913,35 @@ export default function PlayerModal({
           onPointerDown={(event) => playerWindow.onResizeStart(event, direction)}
         />
       ))}
+      {player && !player.isDisposed() && seekBarHost && timelineDuration > 0 && bookmarkTimes.length > 0
+        ? createPortal(
+            <div className="player-seek-bookmarks">
+              {bookmarkTimes.map((time) => {
+                const left = Math.min(100, Math.max(0, (time / timelineDuration) * 100))
+                const label = formatBookmarkTime(time)
+                return (
+                  <button
+                    key={`${time}`}
+                    type="button"
+                    className="player-seek-bookmark"
+                    style={{ left: `${left}%` }}
+                    title={zh(`书签 ${label}`, `Bookmark ${label}`)}
+                    aria-label={zh(`跳转到书签 ${label}`, `Jump to bookmark ${label}`)}
+                    onMouseDown={(event) => event.stopPropagation()}
+                    onTouchStart={(event) => event.stopPropagation()}
+                    onPointerDown={(event) => event.stopPropagation()}
+                    onClick={(event) => {
+                      event.preventDefault()
+                      event.stopPropagation()
+                      player.currentTime?.(time)
+                    }}
+                  />
+                )
+              })}
+            </div>,
+            seekBarHost
+          )
+        : null}
       {subtitleSettingsOpen && subtitleSettingsHost && player && !player.isDisposed()
         ? createPortal(
             <SubtitleOffsetSettings
