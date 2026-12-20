@@ -1,8 +1,8 @@
 export function javBulkQuery(state, sort) {
   return {
-    search: state.javSearchTerm || '',
-    idolIds: state.javIdolIds,
-    tagIds: state.javTags,
+    search: state.navigation?.pages['jav-list'].search ?? state.javSearchTerm ?? '',
+    idolIds: state.javIdolIds || [],
+    tagIds: state.javTags || [],
     studioId: state.javStudioId,
     seriesId: state.javSeriesId,
     prefix: state.javPrefix,
