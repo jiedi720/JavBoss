@@ -11,10 +11,8 @@ import (
 	"javboss/internal/util"
 )
 
-// resolve 先按候选顺序查本地库。全部未命中时才请求外部元数据并保存影片。
-// 这里得到的影片 ID 供各文件分别关联，封面和缺失字段由后续 Complete 处理。
-func (batch *Batch) resolve(ctx context.Context, job *models.JavScrapeMovieTask, codes []string, candidates util.JavCodeCandidates, shared *flight) error {
-	recorder := steps{list: &job.Steps, flush: func() error { return shared.publish(job.Steps) }}
+// findExistingJav 在本地库按候选番号查找已有影片；同时尝试补全号段（GANA-1965 → 200GANA-1965）。
+func (batch *Batch) findExistingJav(ctx context.Context, codes []string) (*models.Jav, error) {
 	for _, code := range codes {
 		variants := []string{code}
 		if display := metadata.DisplayCode(code); display != "" && display != code {
@@ -23,19 +21,33 @@ func (batch *Batch) resolve(ctx context.Context, job *models.JavScrapeMovieTask,
 		for _, variant := range variants {
 			existing, err := batch.store.GetJavByCode(ctx, variant)
 			if err != nil {
-				return err
+				return nil, err
 			}
 			if existing != nil {
-				job.JavID, job.Code = existing.ID, existing.Code
-				return recorder.record(models.JavScrapeStep{Name: "local", Status: "success", Data: map[string]any{"code": job.Code}})
+				return existing, nil
 			}
 		}
+	}
+	return nil, nil
+}
+
+// resolve 先按候选顺序查本地库。全部未命中时才请求外部元数据并保存影片。
+// 这里得到的影片 ID 供各文件分别关联，封面和缺失字段由后续 Complete 处理。
+func (batch *Batch) resolve(ctx context.Context, job *models.JavScrapeMovieTask, codes []string, candidates util.JavCodeCandidates, shared *flight) error {
+	recorder := steps{list: &job.Steps, flush: func() error { return shared.publish(job.Steps) }}
+	existing, err := batch.findExistingJav(ctx, codes)
+	if err != nil {
+		return err
+	}
+	if existing != nil {
+		job.JavID, job.Code = existing.ID, existing.Code
+		return recorder.record(models.JavScrapeStep{Name: "local", Status: "success", Data: map[string]any{"code": job.Code}})
 	}
 	if err := recorder.record(models.JavScrapeStep{Name: "local", Status: "not_found"}); err != nil {
 		return err
 	}
 	var info *scrape.JavInfo
-	err := recorder.run(ctx, "metadata", func(ctx context.Context) (stepResult, error) {
+	err = recorder.run(ctx, "metadata", func(ctx context.Context) (stepResult, error) {
 		var lookupErr error
 		info, lookupErr = scrape.ResolveJavCandidates(ctx, candidates)
 		if lookupErr != nil {

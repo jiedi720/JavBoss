@@ -41,24 +41,34 @@ func (batch *Batch) link(ctx context.Context, task *models.JavScrapeFileTask) er
 		},
 	}
 	forcedCode := forcedJavScrapeCode(video.JavScrapeOverride)
-	if err := link.check(forcedCode); err != nil || task.Status == "skipped" {
-		return err
-	}
 	filename := filepath.Base(filepath.FromSlash(video.Filename))
 	candidates := javScrapeCodesForVideo(filename, forcedCode)
+	if err := link.check(ctx, forcedCode, candidates); err != nil || task.Status == "skipped" {
+		return err
+	}
 	return link.identify(ctx, forcedCode, candidates)
 }
 
-func (link fileLink) check(forcedCode string) error {
+func (link fileLink) check(ctx context.Context, forcedCode string, candidates util.JavCodeCandidates) error {
 	video := link.video
 	if strings.EqualFold(strings.TrimSpace(video.JavScrapeOverride), models.JavScrapeOverrideSkip) {
 		link.task.Status = "skipped"
 		return link.recorder.skip("check", "override")
 	}
-	// 短片过滤只用于未关联且未手动指定番号的视频。
+	// 短片过滤只用于未关联且未手动指定番号的视频；显式重试/刮削，以及本地已有同番号影片时放行。
 	if forcedCode == "" && video.JavID == nil && video.DurationSec > 0 && video.DurationSec < 900 {
-		link.task.Status = "skipped"
-		return link.recorder.skip("check", "short")
+		allow := link.batch.row.Trigger == "retry"
+		if !allow {
+			existing, err := link.batch.findExistingJav(ctx, candidates.All())
+			if err != nil {
+				return err
+			}
+			allow = existing != nil
+		}
+		if !allow {
+			link.task.Status = "skipped"
+			return link.recorder.skip("check", "short")
+		}
 	}
 	check := models.JavScrapeStep{Name: "check", Status: "success"}
 	if forcedCode != "" {
