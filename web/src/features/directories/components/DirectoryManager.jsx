@@ -4,6 +4,7 @@ import BuildRoundedIcon from '@mui/icons-material/BuildRounded'
 import CloseRoundedIcon from '@mui/icons-material/CloseRounded'
 import DeleteOutlineRoundedIcon from '@mui/icons-material/DeleteOutlineRounded'
 import EditRoundedIcon from '@mui/icons-material/EditRounded'
+import ListAltRoundedIcon from '@mui/icons-material/ListAltRounded'
 import InfoOutlinedIcon from '@mui/icons-material/InfoOutlined'
 import PlayArrowRoundedIcon from '@mui/icons-material/PlayArrowRounded'
 import SettingsRoundedIcon from '@mui/icons-material/SettingsRounded'
@@ -11,6 +12,7 @@ import StopRoundedIcon from '@mui/icons-material/StopRounded'
 import { CircularProgress, IconButton, Switch } from '@mui/material'
 
 import DirectoryPickerModal from '@/features/directories/components/DirectoryPickerModal'
+import DirectoryScrapeTasksModal from '@/features/directories/components/DirectoryScrapeTasksModal'
 import DirectoryCleanupPanel from '@/features/directories/components/DirectoryCleanupPanel'
 import DirectoryDuplicatesPanel from '@/features/directories/components/DirectoryDuplicatesPanel'
 import { fetchTools } from '@/features/settings/api'
@@ -301,6 +303,7 @@ export default function DirectoryManager({
   const [duplicatesDirectory, setDuplicatesDirectory] = useState(null)
   const [duplicatesBusy, setDuplicatesBusy] = useState(false)
   const [cleanupDirectory, setCleanupDirectory] = useState(null)
+  const [scrapeDirectory, setScrapeDirectory] = useState(null)
   const [cleanupBusy, setCleanupBusy] = useState('')
   const [toolMode, setToolMode] = useState(DIRECTORY_PROCESS_SIDECAR)
   const [toolLayout, setToolLayout] = useState(DIRECTORY_PROCESS_LAYOUT_PREFIX)
@@ -854,6 +857,13 @@ export default function DirectoryManager({
                             </DirectoryRowIconButton>
                           )
                         )}
+                        <DirectoryRowIconButton
+                          label={zh('刮削任务', 'Scrape tasks')}
+                          onClick={() => setScrapeDirectory(d)}
+                          disabled={d.is_delete}
+                        >
+                          <ListAltRoundedIcon fontSize="small" />
+                        </DirectoryRowIconButton>
                         <DirectoryRowIconButton
                           label={zh('工具', 'Tools')}
                           onClick={() => {
@@ -1455,6 +1465,12 @@ export default function DirectoryManager({
             </button>
           </div>
         </AppModal>
+      )}
+      {open && scrapeDirectory && (
+        <DirectoryScrapeTasksModal
+          directory={scrapeDirectory}
+          onClose={() => setScrapeDirectory(null)}
+        />
       )}
       {open && pickerTarget && (
         <DirectoryPickerModal

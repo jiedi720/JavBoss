@@ -508,11 +508,11 @@ export default function VideoCard({
                 <MovieEdit className="h-4 w-4" fontSize="inherit" />
               </button>
             </Tooltip>
-            <Tooltip title={zh('刮削设置', 'Scrape settings')}>
+            <Tooltip title={zh('视频刮削', 'Video scrape')}>
               <button
                 type="button"
                 onClick={handleOpenScrapeSettings}
-                aria-label={zh('刮削设置', 'Scrape settings')}
+                aria-label={zh('视频刮削', 'Video scrape')}
                 className={coverButtonClassName}
               >
                 <ManageSearchIcon

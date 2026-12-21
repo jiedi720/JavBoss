@@ -241,6 +241,11 @@ func run() int {
 	dataDir := filepath.Dir(cfg.DatabasePath)
 	ffmpeg.Init(ctx, baseDir)
 
+	if err := store.RecoverScrapes(ctx); err != nil {
+		logger.Printf("recover scrape tasks: %v", err)
+		return 1
+	}
+
 	directory.Init(ctx, cfg.JavCoverDir)
 	translation.Init(ctx)
 	defer func() {

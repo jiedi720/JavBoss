@@ -58,7 +58,8 @@ import JavQueryEditorModal from '@/features/jav/components/JavQueryEditorModal'
 import { configFlag } from '@/utils/config'
 import VideoScreenshotsModal from '@/features/video/components/VideoScreenshotsModal'
 import PlayerModal from '@/features/playback/components/PlayerModal'
-import VideoScrapeSettingsModal from '@/features/video/components/VideoScrapeSettingsModal'
+import VideoScrapeModal from '@/features/video/components/VideoScrapeModal'
+import DirectoryScanStatus from '@/features/directories/components/DirectoryScanStatus'
 import DisplaySettings from '@/features/settings/components/DisplaySettings'
 import JavVideoPickerModal from '@/features/jav/components/JavVideoPickerModal'
 import { buildVideoFullPath } from '@/utils/display'
@@ -194,6 +195,7 @@ export default function App() {
 
   const [displaySettingsTab, setDisplaySettingsTab] = useState(null)
   const [globalSettingsOpen, setGlobalSettingsOpen] = useState(false)
+  const [settingsInitialSection, setSettingsInitialSection] = useState('')
   const [downloadOpen, setDownloadOpen] = useState(false)
   const [javTagModalOpen, setJavTagModalOpen] = useState(false)
 
@@ -1186,7 +1188,7 @@ export default function App() {
         onClose={closePlayer}
       />
 
-      <VideoScrapeSettingsModal
+      <VideoScrapeModal
         open={Boolean(scrapeSettingsVideo)}
         video={scrapeSettingsVideo}
         saving={scrapeSettingsSaving}
@@ -1410,7 +1412,17 @@ export default function App() {
       <GlobalSettings
         onToast={showToast}
         open={globalSettingsOpen}
-        onClose={() => setGlobalSettingsOpen(false)}
+        initialSection={settingsInitialSection}
+        onClose={() => {
+          setGlobalSettingsOpen(false)
+          setSettingsInitialSection('')
+        }}
+      />
+      <DirectoryScanStatus
+        onManage={() => {
+          setSettingsInitialSection('directories')
+          setGlobalSettingsOpen(true)
+        }}
       />
       <Toast
         key={toastId}

@@ -225,11 +225,13 @@ func (c *MetadataClient) resolve(ctx context.Context, code string, sources []loo
 		lookupCtx, cancel := context.WithTimeout(ctx, perSourceTimeout)
 		var info *JavInfo
 		var err error
+		finishAttempt := observe(lookupCtx, s.provider, codeForSource(s.id, code), "")
 		if fresh {
 			info, err = c.lookupJavByCodeFresh(lookupCtx, codeForSource(s.id, code), s.provider)
 		} else {
 			info, err = c.LookupJavByCode(lookupCtx, codeForSource(s.id, code), s.provider)
 		}
+		finishAttempt(info, err, false)
 		cancel()
 		elapsed := time.Since(started).Milliseconds()
 		if err != nil {
@@ -581,7 +583,12 @@ func isKana(r rune) bool {
 
 // resolveAggregated resolves a single code through the multi-source aggregator.
 func (c *MetadataClient) resolveAggregated(ctx context.Context, code string) (*JavInfo, error) {
-	return c.AggregateResolve(ctx, code, orderedSourcesForCode(code))
+	sources := orderedSourcesForCode(code)
+	if movieRefresh(ctx) {
+		info, _, err := c.resolve(ctx, code, sources, nil, true, false, false)
+		return info, err
+	}
+	return c.AggregateResolve(ctx, code, sources)
 }
 
 // ResolveJavWithTrace resolves one code through the configured priority list and

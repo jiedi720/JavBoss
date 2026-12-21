@@ -106,6 +106,7 @@ type Jav struct {
 	ZhTitle                      string          `json:"zh_title" gorm:"not null;default:''"`
 	WatchedMS                    int64           `json:"watched_ms" gorm:"not null;default:0"`
 	CoverCropPosition            float64         `json:"cover_crop_position" gorm:"not null;default:1"`
+	NoSeries                     bool            `json:"no_series" gorm:"not null;default:false"`
 	Description                  string          `json:"description" gorm:"not null;default:'"`
 	ZhDescription                string          `json:"zh_description" gorm:"not null;default:''"`
 	DescriptionTranslationModel  string          `json:"description_translation_model" gorm:"not null;default:''"`

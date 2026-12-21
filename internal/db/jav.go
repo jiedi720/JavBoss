@@ -94,6 +94,7 @@ func javCodePrefixSQL(column string) string {
 
 // JavScanVideo contains the fields the scanner needs to resolve or refresh JAV metadata.
 type JavScanVideo struct {
+	Revision          string    `gorm:"column:revision"`
 	LocationID        int64     `gorm:"column:location_id"`
 	VideoID           int64     `gorm:"column:video_id"`
 	Filename          string    `gorm:"column:filename"`
@@ -160,8 +161,10 @@ type JavStudioUpdateInput struct {
 type JavEnrichmentItem struct {
 	ID           int64  `gorm:"column:id"`
 	Code         string `gorm:"column:code"`
+	ReleaseUnix  int64  `gorm:"column:release_unix"`
 	StudioID     *int64 `gorm:"column:studio_id"`
 	SeriesID     *int64 `gorm:"column:series_id"`
+	NoSeries     bool   `gorm:"column:no_series"`
 	IsUncensored *bool  `gorm:"column:is_uncensored"`
 }
 
@@ -4045,7 +4048,7 @@ func (store *Store) videosForJavScanQuery(ctx context.Context) *gorm.DB {
 		Joins("LEFT JOIN jav j ON j.id = vl.jav_id").
 		Where("COALESCE(d.is_delete, 0) = 0").
 		Where("COALESCE(d.missing, 0) = 0").
-		Select("vl.id AS location_id, vl.video_id, COALESCE(NULLIF(vl.filename, ''), vl.relative_path) AS filename, vl.jav_id, j.code AS jav_code, vl.updated_at, v.duration_sec, v.jav_scrape_override")
+		Select("vl.id AS location_id, vl.video_id, COALESCE(NULLIF(vl.filename, ''), vl.relative_path) AS filename, vl.jav_id, j.code AS jav_code, vl.updated_at, coalesce(CAST(vl.updated_at AS TEXT), '') AS revision, v.duration_sec, v.jav_scrape_override")
 }
 
 // GetJavByCode fetches a jav record by code.
