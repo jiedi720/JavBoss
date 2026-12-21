@@ -11,5 +11,8 @@ func NormalizeFC2Code(code string) (string, bool) {
 	if m := fc2PPVCodeRe.FindStringSubmatch(code); m != nil && m[1] == "" && m[0] == code {
 		return "FC2-PPV-" + m[2], true
 	}
+	if m := fc2BareCodeRe.FindStringSubmatch(code); m != nil && m[1] == "" && m[0] == code {
+		return "FC2-PPV-" + m[2], true
+	}
 	return "", false
 }

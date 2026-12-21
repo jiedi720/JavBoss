@@ -18,6 +18,9 @@ func (batch *Batch) findExistingJav(ctx context.Context, codes []string) (*model
 		if display := metadata.DisplayCode(code); display != "" && display != code {
 			variants = append(variants, display)
 		}
+		if canonical, ok := util.NormalizeFC2Code(code); ok {
+			variants = append(variants, canonical, "FC2-"+strings.TrimPrefix(canonical, "FC2-PPV-"))
+		}
 		for _, variant := range variants {
 			existing, err := batch.store.GetJavByCode(ctx, variant)
 			if err != nil {
