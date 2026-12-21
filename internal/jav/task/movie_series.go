@@ -7,22 +7,18 @@ import (
 
 	"javboss/internal/db"
 	"javboss/internal/jav/scrape"
-	"javboss/internal/util"
 )
 
 func (batch *Batch) fillSeries(ctx context.Context, item db.JavEnrichmentItem, lookup movieLookup) (map[string]any, error) {
 	code := strings.TrimSpace(item.Code)
+	// Keep the existing dev enrichment source order:
+	// uncensored → Avsox; censored → JavDatabase, JavMenu, then Avmoo.
 	var providers []scrape.Provider
 	confirmNoSeries := false
-	if fc2, ok := util.NormalizeFC2Code(code); ok {
-		code = fc2
-		providers = scrape.FC2Providers()
-	} else if isUncensored(item) {
+	if isUncensored(item) {
 		providers = []scrape.Provider{scrape.ProviderAvsox}
 	} else {
-		// Dev uses JavMenu/JavBus for series; AVBase can return 403 here.
-		providers = []scrape.Provider{scrape.ProviderJavMenu, scrape.ProviderJavBus}
-		// 仅当所有来源都匹配到影片且系列均为空时，才确认无系列。
+		providers = []scrape.Provider{scrape.ProviderJavDatabase, scrape.ProviderJavMenu, scrape.ProviderAvmoo}
 		confirmNoSeries = true
 	}
 

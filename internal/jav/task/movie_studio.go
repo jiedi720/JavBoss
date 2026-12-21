@@ -8,16 +8,11 @@ import (
 
 	"javboss/internal/db"
 	"javboss/internal/jav/scrape"
-	"javboss/internal/util"
 )
 
 // 无码影片并发查询 Avsox 和 JavBus，按固定位置保存结果，避免返回顺序影响选择。
 // 有码影片先查 JavDatabase，未取得英文厂商名时再查 R18Dev。
 func (batch *Batch) fillStudio(ctx context.Context, item db.JavEnrichmentItem, lookup movieLookup) (map[string]any, error) {
-	if fc2, ok := util.NormalizeFC2Code(item.Code); ok {
-		return batch.fillFC2Studio(ctx, item, fc2, lookup)
-	}
-
 	var names [2]string
 	var errs [2]error
 	lookupStudio := func(index int, provider scrape.Provider) {

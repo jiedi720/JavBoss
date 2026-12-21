@@ -26,7 +26,10 @@ func (work *movieSteps) fillField(ctx context.Context, name string, exists bool)
 
 	filled := false
 	err := work.steps.run(ctx, name, func(ctx context.Context) (stepResult, error) {
-		data, err := work.batch.fillMovieMetadata(ctx, work.movie.JavEnrichmentItem, name, scrape.LookupJavByCodeAndDate)
+		lookup := func(ctx context.Context, code string, provider scrape.Provider, _ int64) (*scrape.JavInfo, error) {
+			return scrape.LookupJavByCode(ctx, code, provider)
+		}
+		data, err := work.batch.fillMovieMetadata(ctx, work.movie.JavEnrichmentItem, name, lookup)
 		if err != nil {
 			return stepResult{}, err
 		}

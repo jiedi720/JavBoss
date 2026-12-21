@@ -7,20 +7,17 @@ import (
 
 	"javboss/internal/db"
 	"javboss/internal/jav/scrape"
-	"javboss/internal/util"
 )
 
 func (batch *Batch) fillIdols(ctx context.Context, item db.JavEnrichmentItem, lookup movieLookup) (map[string]any, error) {
 	code := strings.TrimSpace(item.Code)
+	// Keep the existing dev enrichment sources: explicit uncensored → Avsox;
+	// everything else → JPHoo then JavDatabase.
 	var providers []scrape.Provider
-	if fc2, ok := util.NormalizeFC2Code(code); ok {
-		code = fc2
-		providers = scrape.FC2Providers()
-	} else if isUncensored(item) {
-		providers = []scrape.Provider{scrape.ProviderAvsox, scrape.ProviderFreeJavBT}
+	if isUncensored(item) {
+		providers = []scrape.Provider{scrape.ProviderAvsox}
 	} else {
-		// Dev prefers JPHoo's original cast names; JavBus is the fallback.
-		providers = []scrape.Provider{scrape.ProviderJPHoo, scrape.ProviderJavBus, scrape.ProviderFreeJavBT}
+		providers = []scrape.Provider{scrape.ProviderJPHoo, scrape.ProviderJavDatabase}
 	}
 
 	var failure error
