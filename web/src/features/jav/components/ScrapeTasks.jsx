@@ -635,14 +635,6 @@ export default function ScrapeTasks({ directoryId }) {
             {page.scan?.status === 'failed' && page.scan.error && (
               <p className="break-all text-red-500">{page.scan.error}</p>
             )}
-            {page.scan?.id > 0 && !active && (counts.failed > 0 || counts.partial > 0) && (
-              <p role="status" className={tone('partial')}>
-                {zh(
-                  '上次扫描有任务失败或仅部分成功，可重新扫描此目录以重试。',
-                  'Some tasks failed or only partially succeeded. Rescan this directory to retry.'
-                )}
-              </p>
-            )}
             <div className="hidden flex-wrap gap-1 lg:flex [@media(max-height:550px)]:hidden">
               {filters.map((k) => (
                 <button

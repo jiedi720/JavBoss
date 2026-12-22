@@ -79,7 +79,11 @@ func (batch *Batch) fillMovieMetadata(ctx context.Context, item db.JavEnrichment
 	}
 }
 
-// 只有明确标记为无码时才使用无码数据源，未知状态沿用有码规则。
+// 明确标记为无码时用无码数据源；老记录没标记但属于 HEYZO 这类无码厂的也按无码处理。
 func isUncensored(item db.JavEnrichmentItem) bool {
-	return item.IsUncensored != nil && *item.IsUncensored
+	if item.IsUncensored != nil {
+		return *item.IsUncensored
+	}
+	code := strings.ToUpper(strings.TrimSpace(item.Code))
+	return strings.HasPrefix(code, "HEYZO-") || strings.HasPrefix(code, "HEYZO_")
 }
