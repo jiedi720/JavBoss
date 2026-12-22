@@ -151,6 +151,11 @@ export default function PlayerModal({
   }, [playbackInfo, video])
 
   useEffect(() => {
+    if (!player || player.isDisposed()) return
+    player.javbossChapters = chapters
+  }, [player, chapters])
+
+  useEffect(() => {
     onEndedRef.current = () => {
       if (currentIndex + 1 < playlist.length) onSelectVideo?.(currentIndex + 1)
     }

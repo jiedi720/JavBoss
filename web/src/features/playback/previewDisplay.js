@@ -5,6 +5,24 @@ const HOVER_DELAY = 180
 const RETRY_DELAY = 2000
 const MAX_IMAGES = 48
 
+function chapterTitleAt(player, time) {
+  const chapters = player?.javbossChapters
+  if (!Array.isArray(chapters) || chapters.length === 0) return ''
+  const seconds = Number(time)
+  if (!Number.isFinite(seconds)) return ''
+  let current = null
+  for (const chapter of chapters) {
+    const start = Number(chapter.start) || 0
+    const end = chapter.end == null ? null : Number(chapter.end)
+    if (seconds + 0.001 < start) break
+    if (seconds >= start && (end == null || seconds < end + 0.001)) {
+      current = chapter
+      break
+    }
+  }
+  return String(current?.title || '').trim()
+}
+
 export function registerPreviewDisplay(videojs) {
   const ProgressControl = videojs.getComponent('ProgressControl')
   const MouseTimeDisplay = videojs.getComponent('MouseTimeDisplay')
@@ -26,7 +44,19 @@ export function registerPreviewDisplay(videojs) {
   class PreviewTimeTooltip extends TimeTooltip {
     constructor(player, options) {
       super(player, options)
-      this.update = TimeTooltip.prototype.update.bind(this)
+      this.currentTime = 0
+      this.update = this.updateWithChapter.bind(this)
+    }
+
+    updateTime(seekBarRect, seekBarPoint, time, cb) {
+      this.currentTime = Number(time) || 0
+      return TimeTooltip.prototype.updateTime.call(this, seekBarRect, seekBarPoint, time, cb)
+    }
+
+    updateWithChapter(seekBarRect, seekBarPoint, content) {
+      const title = chapterTitleAt(this.player(), this.currentTime)
+      const text = title ? `${content}\n${title}` : content
+      return TimeTooltip.prototype.update.call(this, seekBarRect, seekBarPoint, text)
     }
   }
 
