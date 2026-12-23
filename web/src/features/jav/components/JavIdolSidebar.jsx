@@ -66,18 +66,22 @@ function IdolSidebarAvatar({ id, name }) {
 const IdolSidebarItem = memo(function IdolSidebarItem({
   item,
   active,
-  isInFavoriteGroup = false,
+  favoriteGroupNames = [],
   buildJavUrl,
   onSelect,
   preferChineseName,
 }) {
   const name = getIdolDisplayName(item, preferChineseName)
+  const isInFavoriteGroup = favoriteGroupNames.length > 0
+  const rowTitle = isInFavoriteGroup
+    ? `${name} · ${zh('收藏夹：', 'Favorites: ')}${favoriteGroupNames.join(zh('、', ', '))}`
+    : name
   const workCount = Number(item.work_count) || 0
   return (
     <a
       href={buildJavUrl({ idolIds: [item.id] })}
       aria-current={active ? 'true' : undefined}
-      title={name}
+      title={rowTitle}
       onClick={(event) => {
         if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)
           return
@@ -91,7 +95,7 @@ const IdolSidebarItem = memo(function IdolSidebarItem({
       }`}
     >
       {isInFavoriteGroup ? (
-        <span className="relative shrink-0" title={`${name} · ${zh('收藏夹内女优', 'In idol favorites')}`}>
+        <span className="relative shrink-0">
           <IdolSidebarAvatar id={item.id} name={name} />
           <span
             aria-hidden="true"
@@ -154,8 +158,8 @@ const IdolList = memo(function IdolList({
   const [error, setError] = useState('')
   const [retry, setRetry] = useState(0)
   const revision = useLibraryRevision((state) => state.revision)
-  // 收藏夹内女优 ID 集合：汇总所有女优收藏夹的成员（与 favorite_count > 0 口径一致）。
-  const [favIdolIds, setFavIdolIds] = useState(() => new Set())
+  // 收藏夹内女优所属收藏夹名称映射：key 为女优 ID，值为所在收藏夹名称列表（与 favorite_count > 0 口径一致）。
+  const [favGroupNamesByIdol, setFavGroupNamesByIdol] = useState({})
   useEffect(() => {
     const controller = new AbortController()
     ;(async () => {
@@ -164,25 +168,37 @@ const IdolList = memo(function IdolList({
         if (!res.ok) return
         const data = await res.json()
         const groupList = Array.isArray(data) ? data : data.items || []
-        const memberLists = await Promise.all(
+        const entries = await Promise.all(
           groupList.map(async (group) => {
             try {
               const itemRes = await apiFetch(
                 `/jav/idol-favorite-groups/${encodeURIComponent(group.id)}/items`,
                 { signal: controller.signal }
               )
-              if (!itemRes.ok) return []
+              if (!itemRes.ok) return { name: group.name, ids: [] }
               const itemData = await itemRes.json()
               const list = Array.isArray(itemData) ? itemData : itemData.items || []
-              return list
-                .map((entry) => Number(entry.id ?? entry.item_id))
-                .filter((id) => Number.isFinite(id))
+              return {
+                name: group.name,
+                ids: list
+                  .map((entry) => Number(entry.id ?? entry.item_id))
+                  .filter((id) => Number.isFinite(id)),
+              }
             } catch {
-              return []
+              return { name: group.name, ids: [] }
             }
           })
         )
-        if (!controller.signal.aborted) setFavIdolIds(new Set(memberLists.flat()))
+        if (controller.signal.aborted) return
+        const next = {}
+        for (const entry of entries) {
+          if (!entry.name) continue
+          for (const id of entry.ids) {
+            if (!next[id]) next[id] = []
+            if (!next[id].includes(entry.name)) next[id].push(entry.name)
+          }
+        }
+        setFavGroupNamesByIdol(next)
       } catch {
         // 请求取消或网络异常时保留上次结果。
       }
@@ -242,7 +258,7 @@ const IdolList = memo(function IdolList({
               <IdolSidebarItem
                 item={item}
                 active={selectedIds.includes(Number(item.id))}
-                isInFavoriteGroup={favIdolIds.has(Number(item.id))}
+                favoriteGroupNames={favGroupNamesByIdol[Number(item.id)]}
                 buildJavUrl={buildJavUrl}
                 onSelect={onSelect}
                 preferChineseName={preferChineseName}
