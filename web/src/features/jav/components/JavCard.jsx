@@ -774,7 +774,7 @@ export default function JavCard(props) {
               <>
                 <span className="inline-flex items-center gap-1 align-baseline">
                   {codeText ? (
-                    <span className="group/code relative inline-flex items-center">
+                    <span className="group/code inline-flex items-center">
                       <span className="font-semibold text-gray-800 [text-box:trim-both_cap_alphabetic] dark:text-ui-text">
                         {codeText}
                       </span>
@@ -796,17 +796,19 @@ export default function JavCard(props) {
                           codeCopyTimer.current = window.setTimeout(() => setCodeCopied(false), 1600)
                         }}
                         onDoubleClick={(event) => event.stopPropagation()}
-                        className={`absolute left-full top-1/2 z-20 inline-flex h-5 w-5 -translate-y-1/2 items-center justify-center rounded-full bg-white/95 text-gray-600 shadow-sm ring-1 ring-black/10 transition-all duration-200 ease-out hover:text-blue-600 dark:bg-neutral-800/95 dark:text-neutral-200 dark:ring-white/15 dark:hover:text-blue-300 ${
+                        className={`inline-flex h-4 shrink-0 items-center justify-center overflow-hidden rounded p-0 transition-all duration-200 ease-out hover:text-blue-600 dark:hover:text-blue-300 ${
                           codeCopied
-                            ? 'pointer-events-auto translate-x-0 scale-100 text-emerald-600 opacity-100 dark:text-emerald-400'
-                            : 'pointer-events-none -translate-x-1.5 scale-50 opacity-0 group-hover/code:pointer-events-auto group-hover/code:translate-x-0 group-hover/code:scale-100 group-hover/code:opacity-100 focus-visible:pointer-events-auto focus-visible:opacity-100'
+                            ? 'pointer-events-auto ml-0.5 w-4 text-emerald-600 opacity-100 dark:text-emerald-400'
+                            : 'pointer-events-none ml-0 w-0 opacity-0 group-hover/code:pointer-events-auto group-hover/code:ml-0.5 group-hover/code:w-4 group-hover/code:opacity-100 focus-visible:pointer-events-auto focus-visible:ml-0.5 focus-visible:w-4 focus-visible:opacity-100'
                         }`}
                       >
-                        {codeCopied ? (
-                          <CheckRoundedIcon sx={{ fontSize: 13 }} />
-                        ) : (
-                          <ContentCopyRoundedIcon sx={{ fontSize: 12 }} />
-                        )}
+                        <span className="inline-flex h-4 w-4 shrink-0 items-center justify-center">
+                          {codeCopied ? (
+                            <CheckRoundedIcon sx={{ fontSize: 13 }} />
+                          ) : (
+                            <ContentCopyRoundedIcon sx={{ fontSize: 12 }} />
+                          )}
+                        </span>
                       </button>
                     </span>
                   ) : null}
