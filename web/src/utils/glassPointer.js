@@ -9,6 +9,6 @@ export function handleGlassPointerMove(event) {
 }
 
 export function handleGlassPointerLeave(event) {
-  const spec = event.currentTarget.querySelector('.glass-spec')
+  const spec = event.currentTarget.querySelector(':scope > .glass-spec')
   if (spec) spec.style.opacity = '0'
 }

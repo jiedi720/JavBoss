@@ -421,13 +421,11 @@ export function IdolCard({
   return (
     <a
       href={href || '#'}
-      className={`card-glow card-hover-scope idol-card-glass group flex cursor-pointer flex-col overflow-hidden rounded-lg border bg-white shadow-sm transition hover:shadow-lg dark:bg-ui-surface ${
+      className={`card-glow card-hover-scope ${favoriteCount > 0 ? 'idol-card-glass' : ''} group flex cursor-pointer flex-col overflow-hidden rounded-lg border bg-white shadow-sm transition hover:shadow-lg dark:bg-ui-surface ${
         retired ? 'border-2' : ''
       }`}
       style={retired ? { borderColor: '#d51c44' } : undefined}
       draggable={false}
-      onMouseMove={handleGlassPointerMove}
-      onMouseLeave={handleGlassPointerLeave}
       onClick={handleClick}
       onKeyDown={(e) => {
         if (e.key === ' ') {
@@ -436,13 +434,6 @@ export function IdolCard({
         }
       }}
     >
-      <span className="glass-aurora" aria-hidden="true">
-        <i />
-        <i />
-        <i />
-      </span>
-      <span className="glass-ring" aria-hidden="true" />
-      <span className="glass-spec" aria-hidden="true" />
       <div
         className="relative w-full overflow-hidden bg-gray-100 dark:bg-ui-muted"
         style={{ paddingTop: `${coverAspectPercent}%` }} // 固定纵横比，图片多出的部分裁掉，避免黑边
@@ -566,7 +557,22 @@ export function IdolCard({
           <EditRoundedIcon sx={{ fontSize: 16 }} />
         </button>
       </div>
-      <div className="idol-card-info-glass flex flex-1 select-text flex-col gap-2 p-3">
+      <div
+        className={`flex flex-1 select-text flex-col gap-2 p-3 ${favoriteCount > 0 ? 'idol-card-info-glass' : ''}`}
+        onMouseMove={favoriteCount > 0 ? handleGlassPointerMove : undefined}
+        onMouseLeave={favoriteCount > 0 ? handleGlassPointerLeave : undefined}
+      >
+        {favoriteCount > 0 ? (
+          <>
+            <span className="glass-aurora" aria-hidden="true">
+              <i />
+              <i />
+              <i />
+            </span>
+            <span className="glass-ring" aria-hidden="true" />
+            <span className="glass-spec" aria-hidden="true" />
+          </>
+        ) : null}
         <div className="flex min-w-0 items-baseline gap-1.5 leading-tight">
           <span
             className={`min-w-0 max-w-[70%] truncate text-sm font-semibold text-gray-950 dark:text-ui-text ${

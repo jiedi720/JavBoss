@@ -272,20 +272,7 @@ export default function JavCard(props) {
       <div
         className={`jav-card card-glow relative flex flex-col overflow-hidden rounded-lg border bg-white shadow-sm transition hover:shadow-lg dark:bg-ui-surface ${frameKind === 'cloud' ? 'jav-card-frame-cloud' : ''} ${frameKind === 'cutted' ? 'jav-card-cutted-glass' : ''} ${checked ? 'border-sky-400 ring-2 ring-sky-200 dark:border-sky-400 dark:ring-sky-800' : ''}`}
         style={portrait ? { containerType: 'inline-size' } : undefined}
-        onMouseMove={frameKind === 'cutted' ? handleGlassPointerMove : undefined}
-        onMouseLeave={frameKind === 'cutted' ? handleGlassPointerLeave : undefined}
       >
-        {frameKind === 'cutted' ? (
-          <>
-            <span className="glass-aurora" aria-hidden="true">
-              <i />
-              <i />
-              <i />
-            </span>
-            <span className="glass-ring" aria-hidden="true" />
-            <span className="glass-spec" aria-hidden="true" />
-          </>
-        ) : null}
         <div
           className={`card-hover-scope group relative shrink-0 overflow-hidden bg-white dark:bg-ui-surface ${favoriteRatingEditing ? 'jav-card-rating-editing' : ''}`}
           style={{ aspectRatio: portrait ? `100 / ${coverAspectPercent}` : '800 / 538' }}
@@ -727,7 +714,20 @@ export default function JavCard(props) {
         </div>
         <div
           className={`flex flex-1 flex-col gap-2 py-3 ${portrait ? 'px-2' : 'px-3'} ${frameKind === 'cutted' ? 'jav-card-info-cutted' : ''}`}
+          onMouseMove={frameKind === 'cutted' ? handleGlassPointerMove : undefined}
+          onMouseLeave={frameKind === 'cutted' ? handleGlassPointerLeave : undefined}
         >
+          {frameKind === 'cutted' ? (
+            <>
+              <span className="glass-aurora" aria-hidden="true">
+                <i />
+                <i />
+                <i />
+              </span>
+              <span className="glass-ring" aria-hidden="true" />
+              <span className="glass-spec" aria-hidden="true" />
+            </>
+          ) : null}
           <div
             className={`leading-tight ${portrait ? 'text-[13px]' : 'text-sm'}`}
             title={titleText}
