@@ -772,43 +772,43 @@ export default function JavCard(props) {
           >
             {codeText || item?.is_uncensored === true || videoCount > 1 ? (
               <>
-                <span className="group/code inline-flex items-center gap-1 align-baseline">
+                <span className="inline-flex items-center gap-1 align-baseline">
                   {codeText ? (
-                    <span className="font-semibold text-gray-800 [text-box:trim-both_cap_alphabetic] dark:text-ui-text">
-                      {codeText}
+                    <span className="group/code relative inline-flex items-center">
+                      <span className="font-semibold text-gray-800 [text-box:trim-both_cap_alphabetic] dark:text-ui-text">
+                        {codeText}
+                      </span>
+                      <button
+                        type="button"
+                        title={codeCopied ? zh('已复制', 'Copied') : zh('复制番号', 'Copy code')}
+                        aria-label={codeCopied ? zh('已复制番号', 'Code copied') : zh(`复制番号 ${codeText}`, `Copy code ${codeText}`)}
+                        onMouseDown={(event) => {
+                          event.preventDefault()
+                          event.stopPropagation()
+                        }}
+                        onClick={async (event) => {
+                          event.preventDefault()
+                          event.stopPropagation()
+                          const ok = await copyCodeToClipboard(codeText)
+                          if (!ok) return
+                          setCodeCopied(true)
+                          if (codeCopyTimer.current) window.clearTimeout(codeCopyTimer.current)
+                          codeCopyTimer.current = window.setTimeout(() => setCodeCopied(false), 1600)
+                        }}
+                        onDoubleClick={(event) => event.stopPropagation()}
+                        className={`absolute left-full top-1/2 z-20 inline-flex h-5 w-5 -translate-y-1/2 items-center justify-center rounded-full bg-white/95 text-gray-600 shadow-sm ring-1 ring-black/10 transition-all duration-200 ease-out hover:text-blue-600 dark:bg-neutral-800/95 dark:text-neutral-200 dark:ring-white/15 dark:hover:text-blue-300 ${
+                          codeCopied
+                            ? 'pointer-events-auto translate-x-0 scale-100 text-emerald-600 opacity-100 dark:text-emerald-400'
+                            : 'pointer-events-none -translate-x-1.5 scale-50 opacity-0 group-hover/code:pointer-events-auto group-hover/code:translate-x-0 group-hover/code:scale-100 group-hover/code:opacity-100 focus-visible:pointer-events-auto focus-visible:opacity-100'
+                        }`}
+                      >
+                        {codeCopied ? (
+                          <CheckRoundedIcon sx={{ fontSize: 13 }} />
+                        ) : (
+                          <ContentCopyRoundedIcon sx={{ fontSize: 12 }} />
+                        )}
+                      </button>
                     </span>
-                  ) : null}
-                  {codeText ? (
-                    <button
-                      type="button"
-                      title={codeCopied ? zh('已复制', 'Copied') : zh('复制番号', 'Copy code')}
-                      aria-label={codeCopied ? zh('已复制番号', 'Code copied') : zh(`复制番号 ${codeText}`, `Copy code ${codeText}`)}
-                      onMouseDown={(event) => {
-                        event.preventDefault()
-                        event.stopPropagation()
-                      }}
-                      onClick={async (event) => {
-                        event.preventDefault()
-                        event.stopPropagation()
-                        const ok = await copyCodeToClipboard(codeText)
-                        if (!ok) return
-                        setCodeCopied(true)
-                        if (codeCopyTimer.current) window.clearTimeout(codeCopyTimer.current)
-                        codeCopyTimer.current = window.setTimeout(() => setCodeCopied(false), 1600)
-                      }}
-                      onDoubleClick={(event) => event.stopPropagation()}
-                      className={`inline-flex h-4 w-4 shrink-0 items-center justify-center rounded transition hover:text-blue-600 dark:hover:text-blue-300 ${
-                        codeCopied
-                          ? 'text-emerald-600 opacity-100 dark:text-emerald-400'
-                          : 'pointer-events-none opacity-0 group-hover/code:pointer-events-auto group-hover/code:opacity-100 focus-visible:pointer-events-auto focus-visible:opacity-100'
-                      }`}
-                    >
-                      {codeCopied ? (
-                        <CheckRoundedIcon sx={{ fontSize: 13 }} />
-                      ) : (
-                        <ContentCopyRoundedIcon sx={{ fontSize: 12 }} />
-                      )}
-                    </button>
                   ) : null}
                   {item?.is_uncensored === true ? <UncensoredBadge portrait={portrait} /> : null}
                   {videoCount > 1 ? (
