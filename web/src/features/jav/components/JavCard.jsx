@@ -280,6 +280,7 @@ export default function JavCard(props) {
             <span className="glass-aurora" aria-hidden="true">
               <i />
               <i />
+              <i />
             </span>
             <span className="glass-ring" aria-hidden="true" />
             <span className="glass-spec" aria-hidden="true" />
