@@ -1630,6 +1630,13 @@ html.jb-cover-blur [data-jb-cover] {
   border-width: 0;
 }
 
+/* Cutted 玻璃卡片的体积标签往里收，避开外圈玻璃边框。 */
+.jav-card-cutted-glass .jav-volume-badge {
+  bottom: 8px;
+  right: 8px;
+  border-radius: 6px;
+}
+
 /* hover 不位移弹跳，只提亮整块玻璃板的光泽与外沿。 */
 .jav-card-cutted-glass:hover,
 .idol-card-glass:hover {

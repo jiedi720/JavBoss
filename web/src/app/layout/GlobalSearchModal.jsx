@@ -15,6 +15,7 @@ import {
 import { zh } from '@/utils/i18n'
 import { getErrorMessage } from '@/utils/errors'
 import { javTagMatchedAlias, javTagMatchesQuery } from '@/utils/javTag'
+import { isBlacklistedActress, useActressBlacklist } from '@/features/jav/actressBlacklist'
 
 const EMPTY = { jav: [], idols: [], studios: [], series: [], tags: [], missing: [] }
 
@@ -58,6 +59,7 @@ export default function GlobalSearchModal({
   const [error, setError] = useState('')
   const inputRef = useRef(null)
   const tagsRef = useRef(null)
+  const blockedActresses = useActressBlacklist()
 
   useEffect(() => {
     if (!open) return undefined
@@ -236,17 +238,28 @@ export default function GlobalSearchModal({
         </Section>
 
         <Section title={zh('女优', 'Idols')} count={results.idols.length}>
-          {results.idols.map((item) => (
-            <Row key={`idol-${item.id}`} onClick={() => pick(onOpenIdol)(item)}>
-              <span className="w-10 shrink-0 text-[11px] text-slate-400 dark:text-ui-faint">
-                {item.gender === 'male' ? zh('男优', 'Actor') : zh('女优', 'Idol')}
-              </span>
-              <span className="min-w-0 flex-1 truncate text-xs text-slate-800 dark:text-ui-text">{item.name}</span>
-              <span className="shrink-0 text-[11px] text-slate-400 dark:text-ui-faint">
-                {item.work_count ? zh(`${item.work_count} 部`, `${item.work_count}`) : ''}
-              </span>
-            </Row>
-          ))}
+          {results.idols.map((item) => {
+            const blacklisted =
+              isBlacklistedActress(blockedActresses, item.name) ||
+              isBlacklistedActress(blockedActresses, item.chinese_name)
+            return (
+              <Row key={`idol-${item.id}`} onClick={() => pick(onOpenIdol)(item)}>
+                <span className="w-10 shrink-0 text-[11px] text-slate-400 dark:text-ui-faint">
+                  {item.gender === 'male' ? zh('男优', 'Actor') : zh('女优', 'Idol')}
+                </span>
+                <span
+                  className={`min-w-0 flex-1 truncate text-xs text-slate-800 dark:text-ui-text ${
+                    blacklisted ? 'line-through decoration-red-500 decoration-[1.5px]' : ''
+                  }`}
+                >
+                  {item.name}
+                </span>
+                <span className="shrink-0 text-[11px] text-slate-400 dark:text-ui-faint">
+                  {item.work_count ? zh(`${item.work_count} 部`, `${item.work_count}`) : ''}
+                </span>
+              </Row>
+            )
+          })}
         </Section>
 
         <Section title={zh('片商', 'Studios')} count={results.studios.length}>
