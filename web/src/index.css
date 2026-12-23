@@ -1626,7 +1626,7 @@ html.jb-cover-blur [data-jb-cover] {
   position: relative;
   isolation: isolate;
   overflow: hidden;
-  background: linear-gradient(135deg, #1e3a8a, #6d28d9 52%, #0ea5e9);
+  background: linear-gradient(135deg, rgb(30 58 138 / 50%), rgb(109 40 217 / 50%) 52%, rgb(14 165 233 / 50%));
   border-top: 1px solid var(--glass-border);
   color: #fff;
   text-shadow: 0 1px 2px rgb(2 6 23 / 38%);
