@@ -1600,23 +1600,37 @@ html.jb-cover-blur [data-jb-cover] {
   outline-offset: -1px;
 }
 
-/* Cutted JAV 卡片 / 女优卡片信息栏：统一极光毛玻璃。
-   所有这类卡片共用同一个 #050816 深色底 + 蓝/紫/青/粉极光渐变，缓慢流动；
-   毛玻璃层半透明、细边框、柔和阴影，直接铺满整条信息栏，不套子卡片。 */
+/* Cutted JAV 卡片 / 女优卡片信息栏：与参考稿一致的毛玻璃。
+   统一背景：linear-gradient(135deg,#1e3a8a,#6d28d9 52%,#0ea5e9) + 左上粉/右下青两个模糊光斑；
+   信息栏玻璃层 rgba(255,255,255,.14) + blur(16px) + 1px 白边 + 白字，悬停变亮。 */
+.jav-card-cutted-glass,
+.idol-card-glass {
+  box-shadow: 0 12px 32px rgb(2 6 23 / 24%);
+  transition:
+    transform 250ms ease,
+    box-shadow 250ms ease,
+    border-color 250ms ease;
+}
+
+.jav-card-cutted-glass:hover,
+.idol-card-glass:hover {
+  transform: translateY(-2px);
+}
+
 .jav-card-info-cutted,
 .idol-card-info-glass {
-  --glass-overlay: rgb(5 8 22 / 24%);
-  --glass-overlay-hover: rgb(5 8 22 / 16%);
-  --glass-border: rgb(255 255 255 / 8%);
-  --glass-border-hover: rgb(255 255 255 / 22%);
+  --glass-overlay: rgb(255 255 255 / 14%);
+  --glass-overlay-hover: rgb(255 255 255 / 24%);
+  --glass-border: rgb(255 255 255 / 26%);
+  --glass-border-hover: rgb(255 255 255 / 50%);
   position: relative;
   isolation: isolate;
   overflow: hidden;
-  background-color: #050816;
+  background: linear-gradient(135deg, #1e3a8a, #6d28d9 52%, #0ea5e9);
   border-top: 1px solid var(--glass-border);
-  color: #e2e8f0;
-  text-shadow: 0 1px 2px rgb(0 0 0 / 45%);
-  transition: border-color 200ms ease;
+  color: #fff;
+  text-shadow: 0 1px 2px rgb(2 6 23 / 38%);
+  transition: border-color 250ms ease;
 }
 
 .jav-card-info-cutted > :not(.glass-aurora),
@@ -1632,77 +1646,41 @@ html.jb-cover-blur [data-jb-cover] {
   inset: 0;
   z-index: 1;
   background-color: var(--glass-overlay);
-  -webkit-backdrop-filter: blur(6px);
-  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(16px);
+  backdrop-filter: blur(16px);
   pointer-events: none;
-  transition: background-color 200ms ease;
+  transition: background-color 250ms ease;
 }
 
 .glass-aurora {
   position: absolute;
-  inset: -25%;
+  inset: 0;
   z-index: 0;
-  filter: blur(28px) saturate(155%) brightness(1.18);
-  opacity: 1;
+  overflow: hidden;
   pointer-events: none;
 }
 
 .glass-aurora i {
   position: absolute;
   border-radius: 50%;
-  mix-blend-mode: screen;
-  animation: jb-glass-aurora-float 16s ease-in-out infinite alternate;
+  filter: blur(8px);
+  opacity: 0.85;
 }
 
 .glass-aurora i:nth-child(1) {
-  width: 56%;
-  height: 56%;
-  left: 6%;
-  top: 6%;
-  background: radial-gradient(circle, rgb(59 130 246 / 80%), transparent 65%);
-  animation-duration: 14s;
+  width: 78%;
+  height: 78%;
+  left: -18%;
+  top: -18%;
+  background: radial-gradient(circle, #f472b6, transparent 70%);
 }
 
 .glass-aurora i:nth-child(2) {
-  width: 52%;
-  height: 52%;
-  right: 4%;
-  top: 14%;
-  background: radial-gradient(circle, rgb(139 92 246 / 75%), transparent 65%);
-  animation-duration: 18s;
-  animation-delay: -4s;
-}
-
-.glass-aurora i:nth-child(3) {
-  width: 48%;
-  height: 48%;
-  left: 26%;
-  bottom: 2%;
-  background: radial-gradient(circle, rgb(34 211 238 / 65%), transparent 65%);
-  animation-duration: 12s;
-  animation-delay: -7s;
-}
-
-.glass-aurora i:nth-child(4) {
-  width: 34%;
-  height: 34%;
-  right: 22%;
-  bottom: 8%;
-  background: radial-gradient(circle, rgb(236 72 153 / 55%), transparent 65%);
-  animation-duration: 17s;
-  animation-delay: -2s;
-}
-
-@keyframes jb-glass-aurora-float {
-  0% {
-    transform: translate3d(0, 0, 0) scale(1);
-  }
-  50% {
-    transform: translate3d(7%, -6%, 0) scale(1.18);
-  }
-  100% {
-    transform: translate3d(-6%, 7%, 0) scale(0.92);
-  }
+  width: 90%;
+  height: 90%;
+  right: -22%;
+  bottom: -22%;
+  background: radial-gradient(circle, #22d3ee, transparent 70%);
 }
 
 .jav-card:hover .jav-card-info-cutted,
@@ -1713,28 +1691,28 @@ html.jb-cover-blur [data-jb-cover] {
   border-top-color: var(--glass-border-hover);
 }
 
-/* 极光底是固定深色，文字一并切换到浅色，保证对比度。 */
+/* 统一渐变底上用白色文字，保持与参考稿一致的高对比度。 */
 .jav-card-info-cutted :is(.text-gray-950, .text-gray-900, .text-gray-800, .text-gray-700),
 .idol-card-info-glass :is(.text-gray-950, .text-gray-900, .text-gray-800, .text-gray-700) {
-  color: #f8fafc !important;
+  color: #fff !important;
 }
 
 .jav-card-info-cutted :is(.text-gray-600, .text-gray-500),
 .idol-card-info-glass :is(.text-gray-600, .text-gray-500) {
-  color: #cbd5e1 !important;
+  color: rgb(255 255 255 / 82%) !important;
 }
 
 .jav-card-info-cutted .text-gray-400,
 .idol-card-info-glass .text-gray-400 {
-  color: #94a3b8 !important;
+  color: rgb(255 255 255 / 68%) !important;
 }
 
-/* 不支持 backdrop-filter 的浏览器：玻璃层底色加深，保证文字对比度。 */
+/* 不支持 backdrop-filter 的浏览器：玻璃层改用更实的深色底保证可读。 */
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
   .jav-card-info-cutted,
   .idol-card-info-glass {
-    --glass-overlay: rgb(5 8 22 / 68%);
-    --glass-overlay-hover: rgb(5 8 22 / 54%);
+    --glass-overlay: rgb(2 6 23 / 42%);
+    --glass-overlay-hover: rgb(2 6 23 / 32%);
   }
 
   .jav-card-info-cutted::after,

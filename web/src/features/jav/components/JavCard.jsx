@@ -718,8 +718,6 @@ export default function JavCard(props) {
             <span className="glass-aurora" aria-hidden="true">
               <i />
               <i />
-              <i />
-              <i />
             </span>
           ) : null}
           <div

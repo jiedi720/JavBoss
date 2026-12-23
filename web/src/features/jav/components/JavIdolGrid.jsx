@@ -560,8 +560,6 @@ export function IdolCard({
         <span className="glass-aurora" aria-hidden="true">
           <i />
           <i />
-          <i />
-          <i />
         </span>
         <div className="flex min-w-0 items-baseline gap-1.5 leading-tight">
           <span
