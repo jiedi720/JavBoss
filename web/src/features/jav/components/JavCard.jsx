@@ -270,7 +270,10 @@ export default function JavCard(props) {
     <>
       <div
         className={`jav-card card-glow relative flex flex-col overflow-hidden rounded-lg border bg-white shadow-sm transition hover:shadow-lg dark:bg-ui-surface ${frameKind === 'cloud' ? 'jav-card-frame-cloud' : ''} ${frameKind === 'cutted' ? 'jav-card-cutted-glass' : ''} ${checked ? 'border-sky-400 ring-2 ring-sky-200 dark:border-sky-400 dark:ring-sky-800' : ''}`}
-        style={portrait ? { containerType: 'inline-size' } : undefined}
+        style={{
+          ...(portrait ? { containerType: 'inline-size' } : {}),
+          ...(frameKind === 'cutted' && cover ? { '--glass-cover': `url("${cover}")` } : {}),
+        }}
       >
         <div
           className={`card-hover-scope group relative shrink-0 overflow-hidden bg-white dark:bg-ui-surface ${favoriteRatingEditing ? 'jav-card-rating-editing' : ''}`}

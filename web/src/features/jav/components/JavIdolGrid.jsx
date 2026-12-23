@@ -423,7 +423,10 @@ export function IdolCard({
       className={`card-glow card-hover-scope idol-card-glass group flex cursor-pointer flex-col overflow-hidden rounded-lg border bg-white shadow-sm transition hover:shadow-lg dark:bg-ui-surface ${
         retired ? 'border-2' : ''
       }`}
-      style={retired ? { borderColor: '#d51c44' } : undefined}
+      style={{
+        ...(retired ? { borderColor: '#d51c44' } : {}),
+        ...(cover ? { '--glass-cover': `url("${cover}")` } : {}),
+      }}
       draggable={false}
       onClick={handleClick}
       onKeyDown={(e) => {
