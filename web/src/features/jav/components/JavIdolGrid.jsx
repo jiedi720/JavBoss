@@ -301,9 +301,6 @@ export function IdolCard({
     ? `https://javdb.com/search?f=actor&q=${encodeURIComponent(javDBSearchName)}`
     : ''
   const { primaryName, secondaryName } = getIdolDisplayNames(item, preferChineseName)
-  const japaneseName = String(item?.name || '').trim()
-  const primaryIsJapanese = Boolean(japaneseName) && primaryName === japaneseName
-  const secondaryIsJapanese = Boolean(japaneseName) && secondaryName === japaneseName
   const blockedActresses = useActressBlacklist()
   const blacklisted = [item?.name, item?.chinese_name, ...aliases].some((name) =>
     isBlacklistedActress(blockedActresses, name)
@@ -568,16 +565,14 @@ export function IdolCard({
           <span
             className={`min-w-0 max-w-[70%] truncate text-sm font-semibold text-gray-950 dark:text-ui-text ${
               blacklisted ? 'line-through decoration-red-500/80 decoration-[1.5px]' : ''
-            } ${primaryIsJapanese ? 'gradient-flow-text' : ''}`}
+            }`}
             title={blacklisted ? zh(`${primaryName}（已拉黑）`, `${primaryName} (blacklisted)`) : primaryName}
           >
             {primaryName}
           </span>
           {secondaryName ? (
             <span
-              className={`min-w-0 flex-1 truncate text-[11px] font-normal text-gray-500 dark:text-ui-faint ${
-                secondaryIsJapanese ? 'gradient-flow-text' : ''
-              }`}
+              className="min-w-0 flex-1 truncate text-[11px] font-normal text-gray-500 dark:text-ui-faint"
               title={secondaryName}
             >
               {secondaryName}

@@ -729,11 +729,7 @@ export default function JavCard(props) {
               <>
                 <span className="inline-flex items-center gap-1 align-baseline">
                   {codeText ? (
-                    <span
-                      className={`font-semibold text-gray-800 [text-box:trim-both_cap_alphabetic] dark:text-ui-text ${
-                        frameKind === 'cutted' ? 'gradient-flow-text' : ''
-                      }`}
-                    >
+                    <span className="font-semibold text-gray-800 [text-box:trim-both_cap_alphabetic] dark:text-ui-text">
                       {codeText}
                     </span>
                   ) : null}
