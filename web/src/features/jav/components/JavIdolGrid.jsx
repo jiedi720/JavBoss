@@ -423,10 +423,7 @@ export function IdolCard({
       className={`card-glow card-hover-scope idol-card-glass group flex cursor-pointer flex-col overflow-hidden rounded-lg border bg-white shadow-sm transition hover:shadow-lg dark:bg-ui-surface ${
         retired ? 'border-2' : ''
       }`}
-      style={{
-        ...(retired ? { borderColor: '#d51c44' } : {}),
-        ...(cover ? { '--glass-cover': `url("${cover}")` } : {}),
-      }}
+      style={retired ? { borderColor: '#d51c44' } : undefined}
       draggable={false}
       onClick={handleClick}
       onKeyDown={(e) => {
@@ -560,6 +557,12 @@ export function IdolCard({
         </button>
       </div>
       <div className="idol-card-info-glass flex flex-1 select-text flex-col gap-2 p-3">
+        <span className="glass-aurora" aria-hidden="true">
+          <i />
+          <i />
+          <i />
+          <i />
+        </span>
         <div className="flex min-w-0 items-baseline gap-1.5 leading-tight">
           <span
             className={`min-w-0 max-w-[70%] truncate text-sm font-semibold text-gray-950 dark:text-ui-text ${
