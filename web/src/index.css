@@ -1600,7 +1600,7 @@ html.jb-cover-blur [data-jb-cover] {
   outline-offset: -1px;
 }
 
-/* Cutted JAV / 收藏女优整张卡片：30% 深蓝紫青渐变流动底 + Liquid Glass 液态玻璃。
+/* Cutted JAV / 收藏女优整张卡片：30% 翡翠青/深青/青蓝渐变流动底 + Liquid Glass 液态玻璃。
    封面保持清晰，信息栏透明透出整张卡片的玻璃底；边缘亮环与镜面高光覆盖整张卡片。 */
 .jav-card-cutted-glass,
 .idol-card-glass {
@@ -1611,13 +1611,13 @@ html.jb-cover-blur [data-jb-cover] {
   --glass-bg-alpha: 30%;
   position: relative;
   isolation: isolate;
-  background-color: rgb(7 11 24 / 30%);
+  background-color: rgb(4 18 20 / 30%);
   background-image: linear-gradient(
     90deg,
-    rgb(29 78 216 / var(--glass-bg-alpha)),
-    rgb(109 40 217 / var(--glass-bg-alpha)),
-    rgb(2 132 199 / var(--glass-bg-alpha)),
-    rgb(29 78 216 / var(--glass-bg-alpha))
+    rgb(4 120 87 / var(--glass-bg-alpha)),
+    rgb(15 118 110 / var(--glass-bg-alpha)),
+    rgb(14 116 144 / var(--glass-bg-alpha)),
+    rgb(4 120 87 / var(--glass-bg-alpha))
   );
   background-size: 300% 100%;
   animation: jb-info-bg-flow 6s linear infinite;
@@ -1747,7 +1747,7 @@ html.jb-cover-blur [data-jb-cover] {
   height: 78%;
   left: -18%;
   top: -18%;
-  background: radial-gradient(circle, #f472b6, transparent 70%);
+  background: radial-gradient(circle, #34d399, transparent 70%);
 }
 
 .glass-aurora i:nth-child(2) {
@@ -1755,7 +1755,7 @@ html.jb-cover-blur [data-jb-cover] {
   height: 90%;
   right: -22%;
   bottom: -22%;
-  background: radial-gradient(circle, #22d3ee, transparent 70%);
+  background: radial-gradient(circle, #2dd4bf, transparent 70%);
 }
 
 /* 信息栏透明，统一白字保持对比度。 */
