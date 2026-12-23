@@ -34,7 +34,15 @@ export default function DirectoryScanStatus({ onManage }) {
     }
   }, [])
   const directories = liveDirectories || storeDirectories || []
-  const active = directories.filter(isDirectoryScanning)
+  // 自动扫描仅在确实扫入新视频（或停止中）时提示；手动扫描照常提示。
+  const active = directories.filter((dir) => {
+    if (!isDirectoryScanning(dir)) return false
+    if (dir.work_status === 'stopping') return true
+    if (dir.automatic_scan === true) {
+      return Number(dir.new_video_count) > 0
+    }
+    return true
+  })
   return (
     <>
       {active.length > 0 && (

@@ -31,6 +31,8 @@ func listDirectories(c *gin.Context) {
 		WorkStatus       string `json:"work_status"`
 		ScannedFileCount int64  `json:"scanned_file_count"` // Current scan only; zero when idle.
 		ScanElapsedMS    int64  `json:"scan_elapsed_ms"`    // Includes file scanning and JAV linking; zero when idle.
+		NewVideoCount    int64  `json:"new_video_count"`    // New video locations added during this scan.
+		AutomaticScan    bool   `json:"automatic_scan"`     // True when triggered by the auto-scan scheduler.
 	}
 	response := make([]directoryResponse, len(dirs))
 	for i := range dirs {
@@ -47,6 +49,8 @@ func listDirectories(c *gin.Context) {
 		if progress != nil {
 			response[i].ScannedFileCount = progress.ScannedFileCount
 			response[i].ScanElapsedMS = progress.ElapsedMS
+			response[i].NewVideoCount = progress.NewVideoCount
+			response[i].AutomaticScan = progress.Automatic
 		}
 	}
 	c.JSON(http.StatusOK, response)

@@ -22,6 +22,7 @@ type directoryScanSession struct {
 	cancel       context.CancelFunc
 	done         chan struct{}
 	reserve      bool
+	automatic    bool
 	startedAt    time.Time
 	progress     *directoryScanProgress
 	stopping     bool
@@ -34,10 +35,13 @@ type DirectoryScanProgress struct {
 	ScannedFileCount  int64
 	ScannedVideoCount int64
 	ScrapedVideoCount int64
+	NewVideoCount     int64
+	Automatic         bool
 }
 
 type directoryScanProgress struct {
-	mu sync.Mutex
+	mu        sync.Mutex
+	automatic bool
 	DirectoryScanProgress
 }
 
@@ -50,6 +54,15 @@ func (p *directoryScanProgress) recordFile() {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	p.ScannedFileCount++
+}
+
+func (p *directoryScanProgress) recordNewVideo() {
+	if p == nil {
+		return
+	}
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	p.NewVideoCount++
 }
 
 func (p *directoryScanProgress) record(scraped bool) {
@@ -103,6 +116,7 @@ func (m *Manager) DirectoryWorkSnapshot(id int64) (string, *DirectoryScanProgres
 	if session := m.dirScanActive[id]; session != nil && !session.reserve {
 		session.progress.mu.Lock()
 		progress := session.progress.DirectoryScanProgress
+		progress.Automatic = session.automatic
 		session.progress.mu.Unlock()
 		progress.ElapsedMS = time.Since(session.startedAt).Milliseconds()
 		if session.stopping {
@@ -147,11 +161,12 @@ func (m *Manager) acquireScanSession(ctx context.Context, id int64, automatic bo
 	}
 
 	scanCtx, cancel := context.WithCancel(ctx)
-	progress := &directoryScanProgress{}
+	progress := &directoryScanProgress{automatic: automatic}
 	scanCtx = context.WithValue(scanCtx, directoryScanProgressKey{}, progress)
 	session := &directoryScanSession{
 		cancel:    cancel,
 		done:      make(chan struct{}),
+		automatic: automatic,
 		startedAt: time.Now(),
 		progress:  progress,
 	}

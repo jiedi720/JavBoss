@@ -311,8 +311,13 @@ func reconcileVideoFile(ctx context.Context, directory models.Directory, state *
 		existingVideo := &existingLoc.Video
 		if existingVideo.ID != 0 && existingVideo.Size == info.Size() && existingLoc.ModifiedAt.Equal(modTime) {
 			delete(state.pendingFiles, relativePath)
-			if err := state.javLinks.Enqueue(existingLoc); err != nil {
-				return err
+			progress, _ := ctx.Value(directoryScanProgressKey{}).(*directoryScanProgress)
+			// 自动定时扫描跳过未变动的已有文件，不再重复排进刮削队列；
+			// 手动扫描仍保留完整重新核对/补刮能力。
+			if progress == nil || !progress.automatic {
+				if err := state.javLinks.Enqueue(existingLoc); err != nil {
+					return err
+				}
 			}
 			if directory.CloudScanMode {
 				screenshot.EnqueueCloudThumbnail(existingVideo, existingLoc)
@@ -418,12 +423,17 @@ func upsertLocationForEntry(ctx context.Context, video *models.Video, entry *Fil
 		}
 		video.MediaInfo = entry.MediaInfo
 	}
+	_, existedBefore := state.pendingFiles[entry.RelativePath]
 	loc, err := db.Default().UpsertVideoLocation(ctx, video.ID, entry.DirectoryID, entry.RelativePath, entry.ModifiedAt)
 	if err != nil {
 		return err
 	}
 	if loc != nil {
 		delete(state.pendingFiles, loc.RelativePath)
+		if !existedBefore {
+			progress, _ := ctx.Value(directoryScanProgressKey{}).(*directoryScanProgress)
+			progress.recordNewVideo()
+		}
 		if err := state.javLinks.Enqueue(loc); err != nil {
 			return err
 		}
