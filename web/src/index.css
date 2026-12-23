@@ -1619,8 +1619,8 @@ html.jb-cover-blur [data-jb-cover] {
   position: relative;
   isolation: isolate;
   overflow: hidden;
-  background-color: #fdf8ef;
-  background-image: linear-gradient(135deg, #fffaf2 0%, #fdf3e3 50%, #fcefd9 100%);
+  background-color: #fcf0dc;
+  background-image: linear-gradient(135deg, #fff5e4 0%, #fcebd2 50%, #fbe2c0 100%);
   border-top: 1px solid rgb(255 255 255 / 35%);
   color: #292524;
   text-shadow: 0 1px 0 rgb(255 255 255 / 45%);
@@ -1716,9 +1716,9 @@ html.jb-cover-blur [data-jb-cover] {
   left: calc(50% - 115px);
   top: calc(50% - 70px);
   background-image:
-    radial-gradient(ellipse 56% 54% at 34% 44%, rgb(245 158 11 / 58%) 0%, rgb(245 158 11 / 28%) 44%, rgb(245 158 11 / 0%) 76%),
-    radial-gradient(ellipse 52% 58% at 68% 58%, rgb(251 191 36 / 44%) 0%, rgb(251 191 36 / 20%) 46%, rgb(251 191 36 / 0%) 76%);
-  animation: jb-info-liquid-a 8.5s ease-in-out -2.5s infinite;
+    radial-gradient(ellipse 56% 54% at 34% 44%, rgb(245 158 11 / 68%) 0%, rgb(245 158 11 / 34%) 44%, rgb(245 158 11 / 0%) 76%),
+    radial-gradient(ellipse 52% 58% at 68% 58%, rgb(251 191 36 / 50%) 0%, rgb(251 191 36 / 25%) 46%, rgb(251 191 36 / 0%) 76%);
+  animation: jb-info-liquid-a 16s ease-in-out -2.5s infinite;
 }
 
 .glass-aurora i:nth-child(2) {
@@ -1727,9 +1727,9 @@ html.jb-cover-blur [data-jb-cover] {
   left: calc(50% - 85px);
   top: calc(50% - 100px);
   background-image:
-    radial-gradient(ellipse 58% 52% at 60% 36%, rgb(251 146 60 / 52%) 0%, rgb(251 146 60 / 24%) 44%, rgb(251 146 60 / 0%) 76%),
-    radial-gradient(ellipse 54% 50% at 36% 70%, rgb(253 230 138 / 48%) 0%, rgb(253 230 138 / 22%) 46%, rgb(253 230 138 / 0%) 76%);
-  animation: jb-info-liquid-b 10.5s ease-in-out -5s infinite;
+    radial-gradient(ellipse 58% 52% at 60% 36%, rgb(251 146 60 / 62%) 0%, rgb(251 146 60 / 30%) 44%, rgb(251 146 60 / 0%) 76%),
+    radial-gradient(ellipse 54% 50% at 36% 70%, rgb(253 230 138 / 52%) 0%, rgb(253 230 138 / 27%) 46%, rgb(253 230 138 / 0%) 76%);
+  animation: jb-info-liquid-b 20s ease-in-out -5s infinite;
 }
 
 .glass-aurora i:nth-child(3) {
@@ -1738,9 +1738,9 @@ html.jb-cover-blur [data-jb-cover] {
   left: calc(50% - 105px);
   top: calc(50% - 80px);
   background-image:
-    radial-gradient(ellipse 58% 54% at 40% 56%, rgb(250 204 21 / 48%) 0%, rgb(250 204 21 / 22%) 45%, rgb(250 204 21 / 0%) 76%),
-    radial-gradient(ellipse 50% 58% at 72% 38%, rgb(245 158 11 / 44%) 0%, rgb(245 158 11 / 20%) 45%, rgb(245 158 11 / 0%) 74%);
-  animation: jb-info-liquid-c 12.5s ease-in-out -8s infinite;
+    radial-gradient(ellipse 58% 54% at 40% 56%, rgb(250 204 21 / 56%) 0%, rgb(250 204 21 / 27%) 45%, rgb(250 204 21 / 0%) 76%),
+    radial-gradient(ellipse 50% 58% at 72% 38%, rgb(245 158 11 / 52%) 0%, rgb(245 158 11 / 24%) 45%, rgb(245 158 11 / 0%) 74%);
+  animation: jb-info-liquid-c 24s ease-in-out -8s infinite;
 }
 
 /* 信息栏玻璃光泽层：只做轻薄通透渐变，不用 backdrop-filter，不糊光也不影响封面。 */
