@@ -10,6 +10,7 @@ import useJavItemActions from '@/features/jav/hooks/useJavItemActions'
 import { JavCoverImage, IdolTagList, JavTagList } from '@/features/jav/components/JavCardTags'
 import { useStore } from '@/store'
 import { zh } from '@/utils/i18n'
+import { handleGlassPointerLeave, handleGlassPointerMove } from '@/utils/glassPointer'
 import { formatBytes } from '@/utils/display'
 import { saveUrlLocally } from '@/features/jav/localDownload'
 import { Rating, Popper, IconButton, Menu, MenuItem } from '@mui/material'
@@ -713,12 +714,18 @@ export default function JavCard(props) {
         </div>
         <div
           className={`flex flex-1 flex-col gap-2 py-3 ${portrait ? 'px-2' : 'px-3'} ${frameKind === 'cutted' ? 'jav-card-info-cutted' : ''}`}
+          onMouseMove={frameKind === 'cutted' ? handleGlassPointerMove : undefined}
+          onMouseLeave={frameKind === 'cutted' ? handleGlassPointerLeave : undefined}
         >
           {frameKind === 'cutted' ? (
-            <span className="glass-aurora" aria-hidden="true">
-              <i />
-              <i />
-            </span>
+            <>
+              <span className="glass-aurora" aria-hidden="true">
+                <i />
+                <i />
+              </span>
+              <span className="glass-ring" aria-hidden="true" />
+              <span className="glass-spec" aria-hidden="true" />
+            </>
           ) : null}
           <div
             className={`leading-tight ${portrait ? 'text-[13px]' : 'text-sm'}`}

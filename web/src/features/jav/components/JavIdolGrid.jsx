@@ -28,6 +28,7 @@ import { openJavDBWithAssist } from '@/utils/javdb'
 import { zh } from '@/utils/i18n'
 import { getErrorMessage } from '@/utils/errors'
 import { isBlacklistedActress, useActressBlacklist } from '@/features/jav/actressBlacklist'
+import { handleGlassPointerLeave, handleGlassPointerMove } from '@/utils/glassPointer'
 
 export { getIdolDisplayName, getIdolDisplayNames } from '@/utils/javIdol'
 
@@ -556,11 +557,17 @@ export function IdolCard({
           <EditRoundedIcon sx={{ fontSize: 16 }} />
         </button>
       </div>
-      <div className="idol-card-info-glass flex flex-1 select-text flex-col gap-2 p-3">
+      <div
+        className="idol-card-info-glass flex flex-1 select-text flex-col gap-2 p-3"
+        onMouseMove={handleGlassPointerMove}
+        onMouseLeave={handleGlassPointerLeave}
+      >
         <span className="glass-aurora" aria-hidden="true">
           <i />
           <i />
         </span>
+        <span className="glass-ring" aria-hidden="true" />
+        <span className="glass-spec" aria-hidden="true" />
         <div className="flex min-w-0 items-baseline gap-1.5 leading-tight">
           <span
             className={`min-w-0 max-w-[70%] truncate text-sm font-semibold text-gray-950 dark:text-ui-text ${
