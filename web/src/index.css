@@ -1605,8 +1605,8 @@ html.jb-cover-blur [data-jb-cover] {
    毛玻璃层半透明、细边框、柔和阴影，直接铺满整条信息栏，不套子卡片。 */
 .jav-card-info-cutted,
 .idol-card-info-glass {
-  --glass-overlay: rgb(5 8 22 / 34%);
-  --glass-overlay-hover: rgb(5 8 22 / 24%);
+  --glass-overlay: rgb(5 8 22 / 24%);
+  --glass-overlay-hover: rgb(5 8 22 / 16%);
   --glass-border: rgb(255 255 255 / 8%);
   --glass-border-hover: rgb(255 255 255 / 22%);
   position: relative;
@@ -1615,6 +1615,7 @@ html.jb-cover-blur [data-jb-cover] {
   background-color: #050816;
   border-top: 1px solid var(--glass-border);
   color: #e2e8f0;
+  text-shadow: 0 1px 2px rgb(0 0 0 / 45%);
   transition: border-color 200ms ease;
 }
 
@@ -1631,8 +1632,8 @@ html.jb-cover-blur [data-jb-cover] {
   inset: 0;
   z-index: 1;
   background-color: var(--glass-overlay);
-  -webkit-backdrop-filter: blur(16px);
-  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
   pointer-events: none;
   transition: background-color 200ms ease;
 }
@@ -1641,8 +1642,8 @@ html.jb-cover-blur [data-jb-cover] {
   position: absolute;
   inset: -25%;
   z-index: 0;
-  filter: blur(24px) saturate(165%) brightness(1.1);
-  opacity: 0.96;
+  filter: blur(28px) saturate(155%) brightness(1.18);
+  opacity: 1;
   pointer-events: none;
 }
 
