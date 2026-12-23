@@ -1615,7 +1615,6 @@ html.jb-cover-blur [data-jb-cover] {
   box-shadow: 0 18px 44px rgb(2 6 23 / 32%);
   color: #fff;
   transition:
-    transform 250ms ease,
     box-shadow 250ms ease,
     border-color 250ms ease;
 }
@@ -1629,7 +1628,6 @@ html.jb-cover-blur [data-jb-cover] {
 .idol-card-glass:hover {
   --glass-tint: var(--glass-tint-hover);
   --glass-edge: var(--glass-edge-hover);
-  transform: translateY(-2px);
 }
 
 /* 信息栏自身透明，直接露出整张卡片的液态玻璃底；浅暖香槟底配深暖炭字。 */
