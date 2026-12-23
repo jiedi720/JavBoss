@@ -1942,6 +1942,45 @@ html.jb-cover-blur [data-jb-cover] {
   }
 }
 
+/* 左侧女优栏：收藏夹内女优用头像角金星 + 金色名字高亮胶囊区分，不压缩名字宽度。 */
+.jav-idol-sidebar-fav-star-badge {
+  position: absolute;
+  right: -3px;
+  bottom: -2px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 14px;
+  height: 14px;
+  border-radius: 9999px;
+  background: #f59e0b;
+  color: #ffffff;
+  box-shadow: 0 0 0 1.5px rgb(255 255 255 / 95%), 0 1px 2px rgb(0 0 0 / 20%);
+  pointer-events: none;
+}
+
+.jav-idol-sidebar-fav-name {
+  margin: -1px -3px;
+  padding: 1px 3px;
+  border-radius: 5px;
+  background: linear-gradient(90deg, rgb(251 191 36 / 34%), rgb(251 191 36 / 14%));
+  box-shadow: inset 0 -1px 0 rgb(245 158 11 / 35%);
+  color: #b45309;
+  font-weight: 600;
+}
+
+.dark .jav-idol-sidebar-fav-star-badge {
+  background: #f59e0b;
+  color: #1f2937;
+  box-shadow: 0 0 0 1.5px rgb(32 30 29 / 95%), 0 1px 2px rgb(0 0 0 / 35%);
+}
+
+.dark .jav-idol-sidebar-fav-name {
+  background: linear-gradient(90deg, rgb(245 158 11 / 26%), rgb(245 158 11 / 10%));
+  box-shadow: inset 0 -1px 0 rgb(251 191 36 / 35%);
+  color: #fcd34d;
+}
+
 .card-glow {
   transition: box-shadow 200ms ease;
 }

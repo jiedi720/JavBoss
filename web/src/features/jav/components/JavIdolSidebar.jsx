@@ -16,6 +16,8 @@ import FolderSpecialRoundedIcon from '@mui/icons-material/FolderSpecialRounded'
 import FolderSpecialOutlinedIcon from '@mui/icons-material/FolderSpecialOutlined'
 import PeopleAltOutlinedIcon from '@mui/icons-material/PeopleAltOutlined'
 import SearchRoundedIcon from '@mui/icons-material/SearchRounded'
+import StarRoundedIcon from '@mui/icons-material/StarRounded'
+import { apiFetch } from '@/api/client'
 import { fetchJavIdolSidebar } from '@/features/jav/api'
 import useIdolSidebarPreference from '@/features/jav/hooks/useIdolSidebarPreference'
 import useVirtualIdolList from '@/features/jav/hooks/useVirtualIdolList'
@@ -64,6 +66,7 @@ function IdolSidebarAvatar({ id, name }) {
 const IdolSidebarItem = memo(function IdolSidebarItem({
   item,
   active,
+  isInFavoriteGroup = false,
   buildJavUrl,
   onSelect,
   preferChineseName,
@@ -87,8 +90,28 @@ const IdolSidebarItem = memo(function IdolSidebarItem({
           : 'text-gray-700 hover:bg-gray-100 dark:text-ui-secondary dark:hover:bg-ui-hover'
       }`}
     >
-      <IdolSidebarAvatar id={item.id} name={name} />
-      <span className="min-w-0 truncate">{name}</span>
+      {isInFavoriteGroup ? (
+        <span className="relative shrink-0" title={`${name} · ${zh('收藏夹内女优', 'In idol favorites')}`}>
+          <IdolSidebarAvatar id={item.id} name={name} />
+          <span
+            aria-hidden="true"
+            className="jav-idol-sidebar-fav-star-badge"
+          >
+            <StarRoundedIcon sx={{ fontSize: 10 }} />
+          </span>
+        </span>
+      ) : (
+        <IdolSidebarAvatar id={item.id} name={name} />
+      )}
+      <span
+        className={
+          isInFavoriteGroup
+            ? 'jav-idol-sidebar-fav-name min-w-0 truncate'
+            : 'min-w-0 truncate'
+        }
+      >
+        {name}
+      </span>
       <span
         className="jav-idol-sidebar-count whitespace-nowrap text-[11px] font-normal tabular-nums text-gray-500 dark:text-ui-faint"
         title={zh(`${workCount} 部作品`, `${workCount} works`)}
@@ -131,6 +154,41 @@ const IdolList = memo(function IdolList({
   const [error, setError] = useState('')
   const [retry, setRetry] = useState(0)
   const revision = useLibraryRevision((state) => state.revision)
+  // 收藏夹内女优 ID 集合：汇总所有女优收藏夹的成员（与 favorite_count > 0 口径一致）。
+  const [favIdolIds, setFavIdolIds] = useState(() => new Set())
+  useEffect(() => {
+    const controller = new AbortController()
+    ;(async () => {
+      try {
+        const res = await apiFetch('/jav/idol-favorite-groups', { signal: controller.signal })
+        if (!res.ok) return
+        const data = await res.json()
+        const groupList = Array.isArray(data) ? data : data.items || []
+        const memberLists = await Promise.all(
+          groupList.map(async (group) => {
+            try {
+              const itemRes = await apiFetch(
+                `/jav/idol-favorite-groups/${encodeURIComponent(group.id)}/items`,
+                { signal: controller.signal }
+              )
+              if (!itemRes.ok) return []
+              const itemData = await itemRes.json()
+              const list = Array.isArray(itemData) ? itemData : itemData.items || []
+              return list
+                .map((entry) => Number(entry.id ?? entry.item_id))
+                .filter((id) => Number.isFinite(id))
+            } catch {
+              return []
+            }
+          })
+        )
+        if (!controller.signal.aborted) setFavIdolIds(new Set(memberLists.flat()))
+      } catch {
+        // 请求取消或网络异常时保留上次结果。
+      }
+    })()
+    return () => controller.abort()
+  }, [revision])
   const { scrollRef, virtualizer, ...listEvents } = useVirtualIdolList(
     items,
     search ? null : selectedIds[0],
@@ -184,6 +242,7 @@ const IdolList = memo(function IdolList({
               <IdolSidebarItem
                 item={item}
                 active={selectedIds.includes(Number(item.id))}
+                isInFavoriteGroup={favIdolIds.has(Number(item.id))}
                 buildJavUrl={buildJavUrl}
                 onSelect={onSelect}
                 preferChineseName={preferChineseName}
