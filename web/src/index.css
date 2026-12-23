@@ -1600,9 +1600,9 @@ html.jb-cover-blur [data-jb-cover] {
   outline-offset: -1px;
 }
 
-/* Cutted JAV 卡片 / 女优卡片信息栏：与参考稿一致的毛玻璃。
-   统一背景：linear-gradient(135deg,#1e3a8a,#6d28d9 52%,#0ea5e9) + 左上粉/右下青两个模糊光斑；
-   信息栏玻璃层 rgba(255,255,255,.14) + blur(16px) + 1px 白边 + 白字，悬停变亮。 */
+/* Cutted JAV / 收藏女优卡片：信息栏背景渐变流动。
+   背景为 300% 宽的蓝→紫→青→蓝渐变（25% 不透明度，比之前更透），6s 线性循环；
+   去掉卡片边框，让信息栏底色铺满卡片边缘，不再露出白色间隙。 */
 .jav-card-cutted-glass,
 .idol-card-glass {
   box-shadow: 0 12px 32px rgb(2 6 23 / 24%);
@@ -1610,6 +1610,11 @@ html.jb-cover-blur [data-jb-cover] {
     transform 250ms ease,
     box-shadow 250ms ease,
     border-color 250ms ease;
+}
+
+.jav-card-cutted-glass,
+.idol-card-glass:not(.border-2) {
+  border-width: 0;
 }
 
 .jav-card-cutted-glass:hover,
@@ -1623,14 +1628,32 @@ html.jb-cover-blur [data-jb-cover] {
   --glass-overlay-hover: rgb(255 255 255 / 24%);
   --glass-border: rgb(255 255 255 / 26%);
   --glass-border-hover: rgb(255 255 255 / 50%);
+  --glass-bg-alpha: 25%;
   position: relative;
   isolation: isolate;
   overflow: hidden;
-  background: linear-gradient(135deg, rgb(30 58 138 / 50%), rgb(109 40 217 / 50%) 52%, rgb(14 165 233 / 50%));
+  background-image: linear-gradient(
+    90deg,
+    rgb(59 130 246 / var(--glass-bg-alpha)),
+    rgb(139 92 246 / var(--glass-bg-alpha)),
+    rgb(34 211 238 / var(--glass-bg-alpha)),
+    rgb(59 130 246 / var(--glass-bg-alpha))
+  );
+  background-size: 300% 100%;
+  animation: jb-info-bg-flow 6s linear infinite;
   border-top: 1px solid var(--glass-border);
   color: #fff;
-  text-shadow: 0 1px 2px rgb(2 6 23 / 38%);
+  text-shadow: 0 1px 3px rgb(2 6 23 / 60%);
   transition: border-color 250ms ease;
+}
+
+@keyframes jb-info-bg-flow {
+  from {
+    background-position: 0% 50%;
+  }
+  to {
+    background-position: 300% 50%;
+  }
 }
 
 .jav-card-info-cutted > :not(.glass-aurora),
@@ -1707,68 +1730,10 @@ html.jb-cover-blur [data-jb-cover] {
   color: rgb(255 255 255 / 68%) !important;
 }
 
-/* 渐变流动描边：Cutted JAV / 收藏女优卡片边框。
-   300% 宽轮播渐变通过 padding-box 遮罩只留 1px 边线，6s 线性循环；
-   悬停提高饱和度。 */
-.jav-card-cutted-glass,
-.idol-card-glass {
-  position: relative;
-}
-
-.jav-card-cutted-glass::before,
-.idol-card-glass::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  z-index: 3;
-  padding: 2px;
-  border-radius: inherit;
-  background: linear-gradient(90deg, #3b82f6, #8b5cf6, #22d3ee, #3b82f6);
-  background-size: 300% 100%;
-  -webkit-mask:
-    linear-gradient(#fff 0 0) content-box,
-    linear-gradient(#fff 0 0);
-  -webkit-mask-composite: xor;
-  mask:
-    linear-gradient(#fff 0 0) content-box,
-    linear-gradient(#fff 0 0);
-  mask-composite: exclude;
-  pointer-events: none;
-  animation: jb-gradient-border-flow 6s linear infinite;
-  transition: filter 250ms ease;
-}
-
-@keyframes jb-gradient-border-flow {
-  from {
-    background-position: 0% 50%;
-  }
-  to {
-    background-position: 300% 50%;
-  }
-}
-
-.jav-card-cutted-glass:hover::before,
-.idol-card-glass:hover::before {
-  filter: saturate(1.35);
-}
-
 @media (prefers-reduced-motion: reduce) {
-  .jav-card-cutted-glass::before,
-  .idol-card-glass::before {
+  .jav-card-info-cutted,
+  .idol-card-info-glass {
     animation: none;
-  }
-}
-
-/* 不支持 mask 的浏览器：回退为静态渐变边框色。 */
-@supports not ((mask-composite: exclude) or (-webkit-mask-composite: xor)) {
-  .jav-card-cutted-glass,
-  .idol-card-glass {
-    border-color: #8b5cf6;
-  }
-
-  .jav-card-cutted-glass::before,
-  .idol-card-glass::before {
-    display: none;
   }
 }
 
