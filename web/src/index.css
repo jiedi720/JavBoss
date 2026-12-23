@@ -1707,6 +1707,60 @@ html.jb-cover-blur [data-jb-cover] {
   color: rgb(255 255 255 / 68%) !important;
 }
 
+/* 渐变流动文字：Cutted 番号 / 女优日文名。
+   background-clip:text + 300% 背景位移动画，6s 循环；悬停提高饱和度。 */
+.jav-card-info-cutted .gradient-flow-text,
+.idol-card-info-glass .gradient-flow-text {
+  background-image: linear-gradient(90deg, #3b82f6, #8b5cf6, #22d3ee, #3b82f6);
+  background-size: 300% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent !important;
+  -webkit-text-fill-color: transparent !important;
+  text-shadow: none !important;
+  font-weight: 800;
+  filter:
+    drop-shadow(0 1px 2px rgb(2 6 23 / 80%))
+    drop-shadow(0 0 2px rgb(2 6 23 / 55%));
+  animation: jb-gradient-text-flow 6s linear infinite;
+}
+
+@keyframes jb-gradient-text-flow {
+  from {
+    background-position: 0% 50%;
+  }
+  to {
+    background-position: 300% 50%;
+  }
+}
+
+.jav-card:hover .jav-card-info-cutted .gradient-flow-text,
+.idol-card-glass:hover .idol-card-info-glass .gradient-flow-text {
+  filter:
+    saturate(1.35)
+    drop-shadow(0 1px 2px rgb(2 6 23 / 80%))
+    drop-shadow(0 0 2px rgb(2 6 23 / 55%));
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .jav-card-info-cutted .gradient-flow-text,
+  .idol-card-info-glass .gradient-flow-text {
+    animation: none;
+  }
+}
+
+/* 不支持 background-clip:text 时回退为纯色文字。 */
+@supports not ((-webkit-background-clip: text) or (background-clip: text)) {
+  .jav-card-info-cutted .gradient-flow-text,
+  .idol-card-info-glass .gradient-flow-text {
+    background: none;
+    animation: none;
+    filter: none;
+    color: #93c5fd !important;
+    -webkit-text-fill-color: currentColor !important;
+  }
+}
+
 /* 不支持 backdrop-filter 的浏览器：玻璃层改用更实的深色底保证可读。 */
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
   .jav-card-info-cutted,
