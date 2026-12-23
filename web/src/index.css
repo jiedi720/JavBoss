@@ -1600,111 +1600,32 @@ html.jb-cover-blur [data-jb-cover] {
   outline-offset: -1px;
 }
 
-/* Cutted JAV / 收藏女优（favorite_count > 0）整张连续液态玻璃。
-   一整块玻璃盖板横跨封面与信息栏（去除信息栏顶部分隔线、信息栏透明），
-   流动光色仍只在信息栏内，且顶部带柔化渐隐，不会在交界处形成色块切边。 */
+/* 液态玻璃只保留在信息栏（Cutted JAV 卡片与已收藏女优卡片）。
+   封面与外框完全恢复普通卡片：无玻璃模糊、无玻璃光带、无玻璃外框，体积标签原位。 */
 .jav-card-cutted-glass,
 .idol-card-glass {
-  --glass-tint:
-    linear-gradient(118deg, rgb(255 255 255 / 12%) 0%, rgb(255 255 255 / 38%) 14%, rgb(255 255 255 / 8%) 28%, rgb(255 255 255 / 0%) 42%, rgb(255 255 255 / 0%) 70%, rgb(255 255 255 / 20%) 84%, rgb(255 255 255 / 5%) 100%);
-  --glass-tint-hover:
-    linear-gradient(118deg, rgb(255 255 255 / 16%) 0%, rgb(255 255 255 / 44%) 14%, rgb(255 255 255 / 12%) 28%, rgb(255 255 255 / 0%) 42%, rgb(255 255 255 / 0%) 70%, rgb(255 255 255 / 26%) 84%, rgb(255 255 255 / 8%) 100%);
-  --glass-edge: rgb(255 255 255 / 22%);
-  --glass-edge-hover: rgb(255 255 255 / 36%);
-  position: relative;
-  isolation: isolate;
-  background-color: rgb(253 248 239 / 68%);
-  background-image: linear-gradient(135deg, rgb(255 250 242 / 72%), rgb(253 240 218 / 62%));
-  -webkit-backdrop-filter: blur(12px) saturate(150%);
-  backdrop-filter: blur(12px) saturate(150%);
-  box-shadow:
-    0 0 0 1px rgb(255 255 255 / 38%),
-    0 16px 34px rgb(60 40 15 / 18%);
-  transition:
-    box-shadow 250ms ease,
-    border-color 250ms ease;
+  --glass-tint: linear-gradient(135deg, rgb(255 255 255 / 9%), rgb(255 248 235 / 2%) 50%, rgb(255 255 255 / 5%));
+  --glass-tint-hover: linear-gradient(135deg, rgb(255 255 255 / 13%), rgb(255 248 235 / 4%) 50%, rgb(255 255 255 / 8%));
+  --glass-edge: rgb(255 255 255 / 24%);
 }
 
-.jav-card-cutted-glass:not(.border-2),
-.idol-card-glass:not(.border-2) {
-  border-width: 0;
-}
-
-/* Cutted 玻璃卡片的体积标签往里收，避开外圈玻璃边框。 */
-.jav-card-cutted-glass .jav-volume-badge {
-  bottom: 8px;
-  right: 8px;
-  border-radius: 6px;
-}
-
-/* hover 不位移弹跳，只提亮整块玻璃板的光泽与外沿。 */
 .jav-card-cutted-glass:hover,
 .idol-card-glass:hover {
   --glass-tint: var(--glass-tint-hover);
-  --glass-edge: var(--glass-edge-hover);
-  box-shadow:
-    0 0 0 1px rgb(255 255 255 / 55%),
-    0 18px 38px rgb(60 40 15 / 22%);
 }
 
-/* 信息栏不再铺独立底色和顶边线，与封面共用同一块玻璃盖板；整体层级高于玻璃层，文字始终清晰。 */
 .jav-card-info-cutted,
 .idol-card-info-glass {
   position: relative;
-  z-index: 5;
   isolation: isolate;
   overflow: hidden;
-  background: transparent;
-  border-top: 0;
+  background-color: #fdf8ef;
+  background-image: linear-gradient(135deg, #fffaf2 0%, #fdf3e3 50%, #fcefd9 100%);
+  border-top: 1px solid rgb(255 255 255 / 35%);
   color: #292524;
   text-shadow: 0 1px 0 rgb(255 255 255 / 45%);
 }
 
-/* 封面内容保持自然定位（不写死 z-index），封面小徽标自身的正 z-index 仍高于玻璃层；信息栏单独提到 z=5。 */
-.jav-card-cutted-glass > :not(.jav-card-info-cutted),
-.idol-card-glass > :not(.idol-card-info-glass) {
-  position: relative;
-}
-
-/* 整块玻璃盖板：同时覆盖封面和信息栏，轻模糊 + 高饱和 + 低白度渐变反射，保留封面辨识度。 */
-.jav-card-cutted-glass::before,
-.idol-card-glass::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  z-index: 3;
-  border-radius: inherit;
-  background-image: var(--glass-tint);
-  -webkit-backdrop-filter: blur(1px) saturate(145%);
-  backdrop-filter: blur(1px) saturate(145%);
-  pointer-events: none;
-}
-
-/* 整卡四周边缘的连续玻璃厚度高光（只画 1px 边线，内部透明，不往封面上打光）。 */
-.jav-card-cutted-glass::after,
-.idol-card-glass::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  z-index: 8;
-  border-radius: inherit;
-  background-image:
-    linear-gradient(90deg, rgb(255 255 255 / 75%), rgb(255 255 255 / 38%) 50%, rgb(255 255 255 / 48%)),
-    linear-gradient(180deg, rgb(255 255 255 / 60%), rgb(255 255 255 / 24%) 60%, rgb(255 255 255 / 20%)),
-    linear-gradient(90deg, rgb(190 140 80 / 18%), rgb(255 255 255 / 38%) 50%, rgb(190 140 80 / 22%)),
-    linear-gradient(180deg, rgb(255 255 255 / 36%), rgb(255 255 255 / 14%) 60%, rgb(150 100 40 / 24%));
-  background-size: 100% 2px, 2px 100%, 100% 2px, 2px 100%;
-  background-position: top left, top right, bottom left, top left;
-  background-repeat: no-repeat;
-  box-shadow:
-    inset 0 0 0 1px var(--glass-edge),
-    inset 2px 2px 6px -2px rgb(255 255 255 / 55%),
-    inset -2px -2px 6px -3px rgb(150 100 40 / 18%),
-    0 0 0 1px rgb(255 255 255 / 22%);
-  pointer-events: none;
-}
-
-/* 信息栏内的流动光轨迹（顶部柔化渐隐，避免在封面与信息栏交界切出亮边）。 */
 @keyframes jb-info-liquid-a {
   0% {
     transform: translate3d(-48px, -18px, 0) scale(1, 1) rotate(-8deg) skewX(-4deg);
@@ -1774,14 +1695,13 @@ html.jb-cover-blur [data-jb-cover] {
   }
 }
 
+/* 信息栏内部层级：0 流动光 → 1 薄玻璃光泽 → 2 反射 → 3 鼠标高光 → 4 内高光 → 5 文字。 */
 .glass-aurora {
   position: absolute;
-  inset: 0 -10% -10%;
+  inset: -10%;
   z-index: 0;
   overflow: hidden;
   pointer-events: none;
-  -webkit-mask-image: linear-gradient(to bottom, transparent 0%, #000 26%, #000 100%);
-  mask-image: linear-gradient(to bottom, transparent 0%, #000 26%, #000 100%);
 }
 
 .glass-aurora i {
@@ -1794,7 +1714,7 @@ html.jb-cover-blur [data-jb-cover] {
   width: 230px;
   height: 140px;
   left: calc(50% - 115px);
-  top: calc(50% - 60px);
+  top: calc(50% - 70px);
   background-image:
     radial-gradient(ellipse 56% 54% at 34% 44%, rgb(245 158 11 / 58%) 0%, rgb(245 158 11 / 28%) 44%, rgb(245 158 11 / 0%) 76%),
     radial-gradient(ellipse 52% 58% at 68% 58%, rgb(251 191 36 / 44%) 0%, rgb(251 191 36 / 20%) 46%, rgb(251 191 36 / 0%) 76%);
@@ -1805,7 +1725,7 @@ html.jb-cover-blur [data-jb-cover] {
   width: 170px;
   height: 200px;
   left: calc(50% - 85px);
-  top: calc(50% - 90px);
+  top: calc(50% - 100px);
   background-image:
     radial-gradient(ellipse 58% 52% at 60% 36%, rgb(251 146 60 / 52%) 0%, rgb(251 146 60 / 24%) 44%, rgb(251 146 60 / 0%) 76%),
     radial-gradient(ellipse 54% 50% at 36% 70%, rgb(253 230 138 / 48%) 0%, rgb(253 230 138 / 22%) 46%, rgb(253 230 138 / 0%) 76%);
@@ -1816,25 +1736,35 @@ html.jb-cover-blur [data-jb-cover] {
   width: 210px;
   height: 160px;
   left: calc(50% - 105px);
-  top: calc(50% - 70px);
+  top: calc(50% - 80px);
   background-image:
     radial-gradient(ellipse 58% 54% at 40% 56%, rgb(250 204 21 / 48%) 0%, rgb(250 204 21 / 22%) 45%, rgb(250 204 21 / 0%) 76%),
     radial-gradient(ellipse 50% 58% at 72% 38%, rgb(245 158 11 / 44%) 0%, rgb(245 158 11 / 20%) 45%, rgb(245 158 11 / 0%) 74%);
   animation: jb-info-liquid-c 12.5s ease-in-out -8s infinite;
 }
 
-/* 信息栏局部柔光反射：顶部渐隐、低白度，不打断整块玻璃的连续性。 */
-.glass-ring {
+/* 信息栏玻璃光泽层：只做轻薄通透渐变，不用 backdrop-filter，不糊光也不影响封面。 */
+.jav-card-info-cutted::before,
+.idol-card-info-glass::before {
+  content: '';
   position: absolute;
   inset: 0;
   z-index: 1;
   border-radius: inherit;
+  background-image: var(--glass-tint);
+  pointer-events: none;
+}
+
+.glass-ring {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  border-radius: inherit;
   pointer-events: none;
   background-image:
-    radial-gradient(ellipse 70% 50% at 10% 6%, rgb(255 255 255 / 14%) 0%, rgb(255 255 255 / 0%) 70%),
-    linear-gradient(152deg, rgb(255 255 255 / 8%), rgb(255 255 255 / 0%) 30%, rgb(255 255 255 / 0%) 78%, rgb(255 255 255 / 6%));
-  -webkit-mask-image: linear-gradient(to bottom, transparent 0%, #000 34%, #000 100%);
-  mask-image: linear-gradient(to bottom, transparent 0%, #000 34%, #000 100%);
+    radial-gradient(ellipse 70% 50% at 10% 6%, rgb(255 255 255 / 16%) 0%, rgb(255 255 255 / 0%) 70%),
+    linear-gradient(118deg, rgb(255 255 255 / 0%) 6%, rgb(255 255 255 / 8%) 18%, rgb(255 255 255 / 2%) 30%, rgb(255 255 255 / 0%) 44%),
+    linear-gradient(152deg, rgb(255 255 255 / 8%), rgb(255 255 255 / 0%) 26%, rgb(255 255 255 / 0%) 78%, rgb(255 255 255 / 6%));
   opacity: 0.85;
   transition: opacity 250ms ease;
 }
@@ -1844,28 +1774,39 @@ html.jb-cover-blur [data-jb-cover] {
   opacity: 1;
 }
 
-/* 鼠标跟随高光：只在信息栏内显示，位于文字下方。 */
 .glass-spec {
   position: absolute;
   width: 180px;
   height: 180px;
   left: 50%;
   top: 50%;
-  z-index: 2;
+  z-index: 3;
   border-radius: 50%;
   pointer-events: none;
   transform: translate(-50%, -50%);
   background: radial-gradient(
     circle,
-    rgb(255 255 255 / 48%) 0%,
-    rgb(255 246 228 / 18%) 34%,
+    rgb(255 255 255 / 45%) 0%,
+    rgb(255 246 228 / 16%) 34%,
     rgb(255 246 228 / 0%) 68%
   );
   opacity: 0;
   transition: opacity 250ms ease;
 }
 
-/* 信息栏文字与标签在最上层（z=5 > 整卡玻璃盖板 z=2）。 */
+.jav-card-info-cutted::after,
+.idol-card-info-glass::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  border-radius: inherit;
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 40%),
+    inset 0 -1px 0 var(--glass-edge);
+  pointer-events: none;
+}
+
 .jav-card-info-cutted > :not(.glass-aurora):not(.glass-ring):not(.glass-spec),
 .idol-card-info-glass > :not(.glass-aurora):not(.glass-ring):not(.glass-spec) {
   position: relative;
@@ -1905,42 +1846,19 @@ html.jb-cover-blur [data-jb-cover] {
   text-shadow: 0 0 4px rgb(255 250 242 / 95%), 0 1px 2px rgb(255 250 242 / 80%) !important;
 }
 
-/* 深色主题：同一整块低亮摩卡玻璃覆盖全卡，信息栏透明无分界线。 */
+/* 深色主题：信息栏深暖摩卡玻璃，封面与外框保持普通深色卡片。 */
 .dark .jav-card-cutted-glass,
 .dark .idol-card-glass {
-  --glass-tint:
-    linear-gradient(118deg, rgb(255 240 218 / 5%) 0%, rgb(255 240 218 / 18%) 14%, rgb(255 240 218 / 4%) 28%, rgb(255 240 218 / 0%) 42%, rgb(255 240 218 / 0%) 70%, rgb(255 240 218 / 9%) 84%, rgb(255 240 218 / 2%) 100%);
-  --glass-tint-hover:
-    linear-gradient(125deg, rgb(255 240 218 / 14%) 0%, rgb(255 240 218 / 0%) 32%, rgb(255 240 218 / 0%) 70%, rgb(255 240 218 / 6%) 100%),
-    linear-gradient(140deg, rgb(255 240 218 / 10%), rgb(255 214 170 / 4%) 50%, rgb(255 255 255 / 6%));
-  --glass-edge: rgb(255 236 210 / 18%);
-  --glass-edge-hover: rgb(255 236 210 / 28%);
-  background-color: rgb(58 44 34 / 82%);
-  background-image: linear-gradient(135deg, rgb(70 54 43 / 80%), rgb(58 44 34 / 74%), rgb(72 52 40 / 78%));
-  -webkit-backdrop-filter: blur(12px) saturate(130%);
-  backdrop-filter: blur(12px) saturate(130%);
-  box-shadow:
-    0 0 0 1px rgb(255 236 210 / 18%),
-    0 16px 38px rgb(0 0 0 / 44%);
-}
-
-.dark .jav-card-cutted-glass:hover,
-.dark .idol-card-glass:hover {
-  box-shadow:
-    0 0 0 1px rgb(255 236 210 / 28%),
-    0 18px 42px rgb(0 0 0 / 48%);
-}
-
-.dark .jav-card-cutted-glass::before,
-.dark .idol-card-glass::before {
-  -webkit-backdrop-filter: blur(1px) saturate(120%);
-  backdrop-filter: blur(1px) saturate(120%);
+  --glass-tint: linear-gradient(135deg, rgb(255 240 218 / 5%), rgb(255 214 170 / 1%) 50%, rgb(255 255 255 / 3%));
+  --glass-tint-hover: linear-gradient(135deg, rgb(255 240 218 / 9%), rgb(255 214 170 / 3%) 50%, rgb(255 255 255 / 5%));
+  --glass-edge: rgb(255 236 210 / 20%);
 }
 
 .dark .jav-card-info-cutted,
 .dark .idol-card-info-glass {
-  background: transparent;
-  border-top: 0;
+  background-color: #3a2c22;
+  background-image: linear-gradient(135deg, #46362b 0%, #3a2c22 55%, #483428 100%);
+  border-top-color: rgb(255 236 210 / 12%);
   color: #f5efe6;
   text-shadow: 0 1px 2px rgb(0 0 0 / 50%);
 }
@@ -1965,17 +1883,24 @@ html.jb-cover-blur [data-jb-cover] {
 
 .dark .glass-ring {
   background-image:
-    radial-gradient(ellipse 70% 50% at 10% 6%, rgb(255 240 218 / 8%) 0%, rgb(255 240 218 / 0%) 70%),
-    linear-gradient(152deg, rgb(255 240 218 / 4%), rgb(255 240 218 / 0%) 30%, rgb(255 240 218 / 0%) 78%, rgb(255 240 218 / 3%));
+    radial-gradient(ellipse 70% 50% at 10% 6%, rgb(255 240 218 / 9%) 0%, rgb(255 240 218 / 0%) 70%),
+    linear-gradient(152deg, rgb(255 240 218 / 5%), rgb(255 240 218 / 0%) 26%, rgb(255 240 218 / 0%) 78%, rgb(255 240 218 / 3%));
 }
 
 .dark .glass-spec {
   background: radial-gradient(
     circle,
-    rgb(255 232 200 / 22%) 0%,
-    rgb(255 220 180 / 9%) 34%,
+    rgb(255 232 200 / 20%) 0%,
+    rgb(255 220 180 / 8%) 34%,
     rgb(255 220 180 / 0%) 68%
   );
+}
+
+.dark .jav-card-info-cutted::after,
+.dark .idol-card-info-glass::after {
+  box-shadow:
+    inset 0 1px 0 rgb(255 240 218 / 14%),
+    inset 0 -1px 0 var(--glass-edge);
 }
 
 .dark .jav-card-info-cutted :is(.text-gray-950, .text-gray-900, .text-gray-800, .text-gray-700, .dark\:text-ui-text, .dark\:text-gray-200, .dark\:text-gray-100),
@@ -2014,29 +1939,6 @@ html.jb-cover-blur [data-jb-cover] {
 @media (prefers-reduced-motion: reduce) {
   .glass-aurora i {
     animation: none;
-  }
-}
-
-/* 不支持 backdrop-filter 的降级：整卡玻璃底色加深一点，信息栏仍无独立分界线。 */
-@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-  .jav-card-cutted-glass,
-  .idol-card-glass {
-    background-color: rgb(253 248 239 / 94%);
-    -webkit-backdrop-filter: none;
-    backdrop-filter: none;
-  }
-
-  .jav-card-cutted-glass::before,
-  .idol-card-glass::before {
-    -webkit-backdrop-filter: none;
-    backdrop-filter: none;
-  }
-
-  .dark .jav-card-cutted-glass,
-  .dark .idol-card-glass {
-    background-color: #3a2c22;
-    -webkit-backdrop-filter: none;
-    backdrop-filter: none;
   }
 }
 

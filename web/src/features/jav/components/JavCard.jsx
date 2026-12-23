@@ -742,7 +742,7 @@ export default function JavCard(props) {
           ) : null}
           {totalVideoBytes > 0 ? (
             <span
-              className="jav-volume-badge absolute bottom-0 right-0 z-10 rounded-tl bg-black/75 px-1.5 py-0.5 text-[11px] font-medium text-white"
+              className="absolute bottom-0 right-0 z-10 rounded-tl bg-black/75 px-1.5 py-0.5 text-[11px] font-medium text-white"
               title={zh('视频总体积', 'Total video size')}
             >
               {formatBytes(totalVideoBytes)}
