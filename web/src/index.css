@@ -1600,8 +1600,8 @@ html.jb-cover-blur [data-jb-cover] {
   outline-offset: -1px;
 }
 
-/* Cutted JAV / 收藏女优整张卡片：香槟暖沙金色系 + Liquid Glass 液态玻璃。
-   紫色在暖色香槟底上属于互补色关系，紫字不打架；信息栏文字改用深暖炭色，深浅主题下对比度都稳定。 */
+/* Cutted JAV / 收藏女优整张卡片：Liquid Glass 液态玻璃。
+   浅色主题为暖香槟，暗色主题为低亮度的深暖摩卡/古铜底，避免夜晚浅色面板刺眼。 */
 .jav-card-cutted-glass,
 .idol-card-glass {
   --glass-tint: linear-gradient(140deg, rgb(255 255 255 / 16%), rgb(255 255 255 / 5%));
@@ -1840,6 +1840,92 @@ html.jb-cover-blur [data-jb-cover] {
   text-shadow: 0 0 4px rgb(255 250 242 / 95%), 0 1px 2px rgb(255 250 242 / 80%) !important;
 }
 
+/* 深色主题：低亮度深暖摩卡/琥珀古铜玻璃，降低高光与光斑亮度，文字切回暖白。 */
+.dark .jav-card-cutted-glass,
+.dark .idol-card-glass {
+  --glass-tint: linear-gradient(140deg, rgb(255 248 238 / 8%), rgb(255 248 238 / 3%));
+  --glass-tint-hover: linear-gradient(140deg, rgb(255 248 238 / 12%), rgb(255 248 238 / 5%));
+  --glass-edge: rgb(255 236 210 / 18%);
+  --glass-edge-hover: rgb(255 236 210 / 32%);
+  background-color: #1b1512;
+  background-image: linear-gradient(135deg, #241b16 0%, #1d1612 55%, #261c14 100%);
+  box-shadow: 0 16px 38px rgb(0 0 0 / 48%);
+}
+
+.dark .jav-card-cutted-glass::after,
+.dark .idol-card-glass::after {
+  box-shadow:
+    inset 0 0 0 1px var(--glass-edge),
+    inset 0 1px 0 rgb(255 248 238 / 20%),
+    inset 0 -1px 1px rgb(0 0 0 / 25%);
+}
+
+.dark .glass-ring {
+  background: linear-gradient(
+    125deg,
+    rgb(255 248 238 / 12%),
+    rgb(255 248 238 / 0%) 28%,
+    rgb(255 248 238 / 0%) 72%,
+    rgb(255 248 238 / 7%)
+  );
+}
+
+.dark .glass-spec {
+  background: radial-gradient(circle, rgb(255 240 215 / 20%), rgb(255 240 215 / 0%) 65%);
+}
+
+.dark .glass-aurora i:nth-child(1) {
+  background: radial-gradient(circle, rgb(217 119 6 / 42%) 0%, rgb(217 119 6 / 20%) 38%, rgb(217 119 6 / 0%) 70%);
+}
+
+.dark .glass-aurora i:nth-child(2) {
+  background: radial-gradient(circle, rgb(194 65 12 / 38%) 0%, rgb(194 65 12 / 18%) 38%, rgb(194 65 12 / 0%) 70%);
+}
+
+.dark .glass-aurora i:nth-child(3) {
+  background: radial-gradient(circle, rgb(202 138 4 / 32%) 0%, rgb(202 138 4 / 16%) 38%, rgb(202 138 4 / 0%) 70%);
+}
+
+.dark .jav-card-info-cutted,
+.dark .idol-card-info-glass {
+  border-top-color: rgb(255 236 210 / 12%);
+  color: #efe8dc;
+  text-shadow: 0 1px 2px rgb(0 0 0 / 50%);
+}
+
+.dark .jav-card-info-cutted :is(.text-gray-950, .text-gray-900, .text-gray-800, .text-gray-700, .dark\:text-ui-text, .dark\:text-gray-200, .dark\:text-gray-100),
+.dark .idol-card-info-glass :is(.text-gray-950, .text-gray-900, .text-gray-800, .text-gray-700, .dark\:text-ui-text, .dark\:text-gray-200, .dark\:text-gray-100) {
+  color: #efe8dc !important;
+}
+
+.dark .jav-card-info-cutted :is(.text-gray-600, .text-gray-500, .dark\:text-ui-secondary, .dark\:text-gray-300),
+.dark .idol-card-info-glass :is(.text-gray-600, .text-gray-500, .dark\:text-ui-secondary, .dark\:text-gray-300) {
+  color: #cfc6b8 !important;
+}
+
+.dark .jav-card-info-cutted :is(.text-gray-400, .dark\:text-ui-faint, .dark\:text-gray-400),
+.dark .idol-card-info-glass :is(.text-gray-400, .dark\:text-ui-faint, .dark\:text-gray-400) {
+  color: #a39788 !important;
+}
+
+.dark .jav-card-info-cutted :is(.text-teal-600, .dark\:text-teal-300) {
+  color: #8fd3c4 !important;
+}
+
+.dark .jav-card-info-cutted :is(.text-orange-700, .dark\:text-orange-300) {
+  color: #f0b48a !important;
+}
+
+.dark .jav-card-info-cutted .text-fuchsia-600 {
+  color: #e9b4f8 !important;
+  text-shadow: 0 1px 3px rgb(0 0 0 / 70%) !important;
+}
+
+.dark .jav-card-info-cutted :is(.text-purple-600, .dark\:text-purple-400) {
+  color: #d8b4fe !important;
+  text-shadow: 0 1px 3px rgb(0 0 0 / 65%) !important;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .glass-aurora,
   .glass-aurora i {
@@ -1854,6 +1940,11 @@ html.jb-cover-blur [data-jb-cover] {
     background-image: linear-gradient(140deg, rgb(253 248 239 / 88%), rgb(253 240 214 / 82%));
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
+  }
+
+  .dark .jav-card-cutted-glass::before,
+  .dark .idol-card-glass::before {
+    background-image: linear-gradient(140deg, rgb(36 27 22 / 94%), rgb(29 22 18 / 92%));
   }
 }
 
