@@ -1,6 +1,6 @@
 export function handleGlassPointerMove(event) {
   const el = event.currentTarget
-  const spec = el.querySelector('.glass-spec')
+  const spec = el.querySelector(':scope > .glass-spec')
   if (!spec) return
   const rect = el.getBoundingClientRect()
   spec.style.left = `${event.clientX - rect.left}px`

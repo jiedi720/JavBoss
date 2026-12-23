@@ -426,6 +426,8 @@ export function IdolCard({
       }`}
       style={retired ? { borderColor: '#d51c44' } : undefined}
       draggable={false}
+      onMouseMove={handleGlassPointerMove}
+      onMouseLeave={handleGlassPointerLeave}
       onClick={handleClick}
       onKeyDown={(e) => {
         if (e.key === ' ') {
@@ -434,6 +436,12 @@ export function IdolCard({
         }
       }}
     >
+      <span className="glass-aurora" aria-hidden="true">
+        <i />
+        <i />
+      </span>
+      <span className="glass-ring" aria-hidden="true" />
+      <span className="glass-spec" aria-hidden="true" />
       <div
         className="relative w-full overflow-hidden bg-gray-100 dark:bg-ui-muted"
         style={{ paddingTop: `${coverAspectPercent}%` }} // 固定纵横比，图片多出的部分裁掉，避免黑边
@@ -557,17 +565,7 @@ export function IdolCard({
           <EditRoundedIcon sx={{ fontSize: 16 }} />
         </button>
       </div>
-      <div
-        className="idol-card-info-glass flex flex-1 select-text flex-col gap-2 p-3"
-        onMouseMove={handleGlassPointerMove}
-        onMouseLeave={handleGlassPointerLeave}
-      >
-        <span className="glass-aurora" aria-hidden="true">
-          <i />
-          <i />
-        </span>
-        <span className="glass-ring" aria-hidden="true" />
-        <span className="glass-spec" aria-hidden="true" />
+      <div className="idol-card-info-glass flex flex-1 select-text flex-col gap-2 p-3">
         <div className="flex min-w-0 items-baseline gap-1.5 leading-tight">
           <span
             className={`min-w-0 max-w-[70%] truncate text-sm font-semibold text-gray-950 dark:text-ui-text ${
