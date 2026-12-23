@@ -1841,13 +1841,13 @@ html.jb-cover-blur [data-jb-cover] {
 /* 深色主题：低亮度深暖摩卡/琥珀古铜玻璃，降低高光与光斑亮度，文字切回暖白。 */
 .dark .jav-card-cutted-glass,
 .dark .idol-card-glass {
-  --glass-tint: linear-gradient(140deg, rgb(255 248 238 / 8%), rgb(255 248 238 / 3%));
-  --glass-tint-hover: linear-gradient(140deg, rgb(255 248 238 / 12%), rgb(255 248 238 / 5%));
-  --glass-edge: rgb(255 236 210 / 18%);
-  --glass-edge-hover: rgb(255 236 210 / 32%);
-  background-color: #1b1512;
-  background-image: linear-gradient(135deg, #241b16 0%, #1d1612 55%, #261c14 100%);
-  box-shadow: 0 16px 38px rgb(0 0 0 / 48%);
+  --glass-tint: linear-gradient(140deg, rgb(255 248 238 / 10%), rgb(255 248 238 / 4%));
+  --glass-tint-hover: linear-gradient(140deg, rgb(255 248 238 / 14%), rgb(255 248 238 / 6%));
+  --glass-edge: rgb(255 236 210 / 22%);
+  --glass-edge-hover: rgb(255 236 210 / 36%);
+  background-color: #3a2c22;
+  background-image: linear-gradient(135deg, #46362b 0%, #3a2c22 55%, #483428 100%);
+  box-shadow: 0 16px 38px rgb(0 0 0 / 42%);
 }
 
 .dark .jav-card-cutted-glass::after,
@@ -1869,31 +1869,31 @@ html.jb-cover-blur [data-jb-cover] {
 }
 
 .dark .glass-spec {
-  background: radial-gradient(circle, rgb(255 240 215 / 20%), rgb(255 240 215 / 0%) 65%);
+  background: radial-gradient(circle, rgb(255 240 215 / 24%), rgb(255 240 215 / 0%) 65%);
 }
 
 .dark .glass-aurora i:nth-child(1) {
-  background: radial-gradient(circle, rgb(217 119 6 / 42%) 0%, rgb(217 119 6 / 20%) 38%, rgb(217 119 6 / 0%) 70%);
+  background: radial-gradient(circle, rgb(217 119 6 / 38%) 0%, rgb(217 119 6 / 20%) 38%, rgb(217 119 6 / 0%) 70%);
 }
 
 .dark .glass-aurora i:nth-child(2) {
-  background: radial-gradient(circle, rgb(194 65 12 / 38%) 0%, rgb(194 65 12 / 18%) 38%, rgb(194 65 12 / 0%) 70%);
+  background: radial-gradient(circle, rgb(194 65 12 / 34%) 0%, rgb(194 65 12 / 18%) 38%, rgb(194 65 12 / 0%) 70%);
 }
 
 .dark .glass-aurora i:nth-child(3) {
-  background: radial-gradient(circle, rgb(202 138 4 / 32%) 0%, rgb(202 138 4 / 16%) 38%, rgb(202 138 4 / 0%) 70%);
+  background: radial-gradient(circle, rgb(202 138 4 / 30%) 0%, rgb(202 138 4 / 16%) 38%, rgb(202 138 4 / 0%) 70%);
 }
 
 .dark .jav-card-info-cutted,
 .dark .idol-card-info-glass {
-  border-top-color: rgb(255 236 210 / 12%);
-  color: #efe8dc;
+  border-top-color: rgb(255 236 210 / 14%);
+  color: #f5efe6;
   text-shadow: 0 1px 2px rgb(0 0 0 / 50%);
 }
 
 .dark .jav-card-info-cutted :is(.text-gray-950, .text-gray-900, .text-gray-800, .text-gray-700, .dark\:text-ui-text, .dark\:text-gray-200, .dark\:text-gray-100),
 .dark .idol-card-info-glass :is(.text-gray-950, .text-gray-900, .text-gray-800, .text-gray-700, .dark\:text-ui-text, .dark\:text-gray-200, .dark\:text-gray-100) {
-  color: #efe8dc !important;
+  color: #f5efe6 !important;
 }
 
 .dark .jav-card-info-cutted :is(.text-gray-600, .text-gray-500, .dark\:text-ui-secondary, .dark\:text-gray-300),
