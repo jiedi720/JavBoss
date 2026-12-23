@@ -420,7 +420,7 @@ export function IdolCard({
   return (
     <a
       href={href || '#'}
-      className={`card-glow card-hover-scope group flex cursor-pointer flex-col overflow-hidden rounded-lg border bg-white shadow-sm transition hover:shadow-lg dark:bg-ui-surface ${
+      className={`card-glow card-hover-scope idol-card-glass group flex cursor-pointer flex-col overflow-hidden rounded-lg border bg-white shadow-sm transition hover:shadow-lg dark:bg-ui-surface ${
         retired ? 'border-2' : ''
       }`}
       style={retired ? { borderColor: '#d51c44' } : undefined}
@@ -556,7 +556,7 @@ export function IdolCard({
           <EditRoundedIcon sx={{ fontSize: 16 }} />
         </button>
       </div>
-      <div className="flex flex-1 select-text flex-col gap-2 p-3">
+      <div className="idol-card-info-glass flex flex-1 select-text flex-col gap-2 p-3">
         <div className="flex min-w-0 items-baseline gap-1.5 leading-tight">
           <span
             className={`min-w-0 max-w-[70%] truncate text-sm font-semibold text-gray-950 dark:text-ui-text ${
