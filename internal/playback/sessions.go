@@ -25,14 +25,21 @@ type session struct {
 }
 
 type Sessions struct {
-	mu    sync.Mutex
-	items map[string]*session
-	now   func() time.Time
-	add   func(context.Context, int64, int64, int64) error
+	mu         sync.Mutex
+	items      map[string]*session
+	now        func() time.Time
+	add        func(context.Context, int64, int64, int64) error
+	trackSegFn func(context.Context, string, int64, int64, int64, time.Time) error
 }
 
 func NewSessions(add func(context.Context, int64, int64, int64) error) *Sessions {
 	return &Sessions{items: make(map[string]*session), now: time.Now, add: add}
+}
+
+// SetSegmentTracker attaches an optional per-heartbeat segment recorder. Errors
+// from the tracker are ignored so playback bookkeeping never fails playback.
+func (s *Sessions) SetSegmentTracker(fn func(context.Context, string, int64, int64, int64, time.Time) error) {
+	s.trackSegFn = fn
 }
 
 func (s *Sessions) Create(videoID, javID int64) (string, error) {
@@ -81,6 +88,9 @@ func (s *Sessions) Report(ctx context.Context, id string, videoID, cumulativeMS 
 			return err
 		}
 		item.credited = cumulativeMS
+		if s.trackSegFn != nil {
+			_ = s.trackSegFn(ctx, id, item.videoID, item.javID, delta, now)
+		}
 	}
 	item.touched = now
 	return nil

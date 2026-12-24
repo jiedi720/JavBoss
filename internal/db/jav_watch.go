@@ -27,6 +27,9 @@ type JavWatchEntry struct {
 	// FavoriteRating drives the blacklist strike-through on the code: only a
 	// one-star title gets its code crossed out, never an unrated one.
 	FavoriteRating float64 `json:"favorite_rating"`
+	// Segments lists the exact time ranges watched on this day (empty when
+	// watching happened before segment recording was enabled).
+	Segments []JavWatchSegmentSummary `json:"segments"`
 }
 
 // JavWatchRankingActor links a credited actress name to her idol id, so the
@@ -192,6 +195,20 @@ func (store *Store) JavWatchDayDetail(ctx context.Context, date string) ([]JavWa
 	ids := make([]int64, 0, len(rows))
 	for _, row := range rows {
 		ids = append(ids, row.JavID)
+	}
+	segmentsByJav, segErr := store.JavWatchSegmentsForDay(ctx, date, ids)
+	if segErr == nil {
+		for i := range rows {
+			segments := segmentsByJav[rows[i].JavID]
+			if segments == nil {
+				segments = []JavWatchSegmentSummary{}
+			}
+			rows[i].Segments = segments
+		}
+	} else {
+		for i := range rows {
+			rows[i].Segments = []JavWatchSegmentSummary{}
+		}
 	}
 	var cast []struct {
 		JavID int64  `gorm:"column:jav_id"`

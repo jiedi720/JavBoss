@@ -11,7 +11,7 @@ import (
 )
 
 // 无码影片并发查询 Avsox 和 JavBus，按固定位置保存结果，避免返回顺序影响选择。
-// 有码影片先查 JavDatabase，未取得英文厂商名时再查 R18Dev。
+// 有码影片仅查询 JavDatabase（dev 片商数据源，R18Dev 在本环境返回 403 不再兜底）。
 func (batch *Batch) fillStudio(ctx context.Context, item db.JavEnrichmentItem, lookup movieLookup) (map[string]any, error) {
 	var names [2]string
 	var errs [2]error
@@ -34,9 +34,6 @@ func (batch *Batch) fillStudio(ctx context.Context, item db.JavEnrichmentItem, l
 		wg.Wait()
 	} else {
 		lookupStudio(0, scrape.ProviderJavDatabase)
-		if ctx.Err() == nil && !db.IsEnglishStudioName(names[0]) {
-			lookupStudio(1, scrape.ProviderR18Dev)
-		}
 	}
 	if ctx.Err() != nil {
 		return nil, ctx.Err()

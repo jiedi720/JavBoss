@@ -59,7 +59,7 @@ func TestStopDirectoryScanAPI(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	if err := directory.StartManualDirectoryScan(*dir); err != nil {
+	if err := directory.StartManualDirectoryScan(*dir, false); err != nil {
 		t.Fatal(err)
 	}
 	var scanCtx context.Context

@@ -69,6 +69,24 @@ func getJavWatchDay(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"date": date, "items": rows})
 }
 
+// getJavWatchSessions lists recent exact start/end segments of one title (?jav_id=1&limit=20).
+func getJavWatchSessions(c *gin.Context) {
+	javID, err := strconv.ParseInt(strings.TrimSpace(c.Query("jav_id")), 10, 64)
+	if err != nil || javID <= 0 {
+		respondLocalizedError(c, http.StatusBadRequest, "作品 ID 无效", "Invalid JAV id")
+		return
+	}
+	limit, _ := strconv.Atoi(strings.TrimSpace(c.DefaultQuery("limit", "20")))
+	rows, err := dbpkg.Default().RecentJavWatchSegments(c.Request.Context(), javID, limit)
+	if err != nil {
+		logging.Error("watch sessions jav_id=%d: %v", javID, err)
+		respondLocalizedError(c, http.StatusInternalServerError, "读取播放时间段失败", "Failed to load watch sessions")
+		return
+	}
+	c.Header("Cache-Control", "no-store")
+	c.JSON(http.StatusOK, gin.H{"jav_id": javID, "items": rows})
+}
+
 // getJavWatchRanking returns the titles watched longest in the recent window.
 func getJavWatchRanking(c *gin.Context) {
 	limit, err := strconv.Atoi(strings.TrimSpace(c.DefaultQuery("limit", "20")))

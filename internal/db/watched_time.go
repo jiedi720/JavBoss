@@ -60,6 +60,10 @@ func (store *Store) ResetWatchedTime(ctx context.Context, videoID, javID int64) 
 				Delete(&models.JavWatchLog{}).Error; err != nil {
 				return fmt.Errorf("reset jav watch log: %w", err)
 			}
+			if err := tx.Where("jav_id = ?", javID).
+				Delete(&models.JavWatchSession{}).Error; err != nil {
+				return fmt.Errorf("reset jav watch sessions: %w", err)
+			}
 		}
 		var err error
 		snapshot, err = readWatchedTimes(tx, []int64{videoID}, []int64{javID})

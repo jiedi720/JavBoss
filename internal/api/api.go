@@ -195,6 +195,7 @@ func RegisterRoutes(router gin.IRoutes) {
 	router.GET("/jav/stats/watch-trend", getJavWatchTrend)
 	router.GET("/jav/stats/watch-calendar", getJavWatchCalendar)
 	router.GET("/jav/stats/watch-day", getJavWatchDay)
+	router.GET("/jav/watch-sessions", getJavWatchSessions)
 	router.GET("/jav/stats/watch-ranking", getJavWatchRanking)
 	router.GET("/jav/stats/idol-watch-ranking", getJavIdolWatchRanking)
 	router.POST("/jav/items/:id/rescrape/apply", applyRescrapeJav)

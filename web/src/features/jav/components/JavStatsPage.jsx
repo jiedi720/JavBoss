@@ -55,6 +55,56 @@ function formatDuration(seconds) {
   return rest > 0 ? `${hours}h ${rest}m` : `${hours}h`
 }
 
+function formatClockHHMM(iso) {
+  const text = String(iso || '')
+  return text.length >= 16 ? text.slice(11, 16) : text
+}
+
+function formatSegmentDurationZh(seconds) {
+  const total = Math.max(1, Math.round(Number(seconds) || 0))
+  if (total < 60) return zh(`${total} 秒`, `${total}s`)
+  const m = Math.floor(total / 60)
+  const s = total % 60
+  if (m < 60) return s > 0 ? zh(`${m} 分 ${s} 秒`, `${m}m ${s}s`) : zh(`${m} 分钟`, `${m}m`)
+  const h = Math.floor(m / 60)
+  const rm = m % 60
+  return rm > 0 ? zh(`${h} 小时 ${rm} 分`, `${h}h ${rm}m`) : zh(`${h} 小时`, `${h}h`)
+}
+
+function formatWatchSegmentLabel(seg) {
+  const start = formatClockHHMM(seg?.start_at)
+  const end = formatClockHHMM(seg?.end_at)
+  const crossDay = String(seg?.start_at || '').slice(0, 10) !== String(seg?.end_at || '').slice(0, 10)
+  const endLabel = crossDay ? zh(`次日 ${end}`, `next day ${end}`) : end
+  return {
+    short: `${start}–${crossDay ? zh('次日', '') : ''}${end} · ${formatSegmentDurationZh(seg?.duration_seconds)}`,
+    full: zh(
+      `${start} 开始看 → ${endLabel} 结束（共看了 ${formatSegmentDurationZh(seg?.duration_seconds)}）`,
+      `Started ${start}, ended ${endLabel} (${formatSegmentDurationZh(seg?.duration_seconds)})`
+    ),
+  }
+}
+
+function WatchSegmentChips({ segments }) {
+  if (!Array.isArray(segments) || segments.length === 0) return null
+  return (
+    <div className="flex flex-wrap gap-1 px-1 pb-1.5 pt-0.5" data-testid="watch-segment-chips">
+      {segments.map((seg, idx) => {
+        const info = formatWatchSegmentLabel(seg)
+        return (
+          <span
+            key={`${seg?.start_at || idx}-${idx}`}
+            title={info.full}
+            className="rounded bg-emerald-50 px-1.5 py-0.5 text-[10px] leading-4 tabular-nums text-emerald-700 ring-1 ring-emerald-200/70 dark:bg-emerald-500/10 dark:text-emerald-300 dark:ring-emerald-400/20"
+          >
+            {info.short}
+          </span>
+        )
+      })}
+    </div>
+  )
+}
+
 function levelFor(seconds, maxSeconds) {
   if (!seconds) return 0
   if (!maxSeconds) return 1
@@ -835,7 +885,7 @@ export default function JavStatsPage({ query = '', onOpenStudio, onOpenSeries, o
               >
   <div
     ref={pinnedDayRef}
-    className="w-[220px] rounded-lg border border-zinc-200 bg-white p-2 shadow-lg dark:border-ui-border dark:bg-ui-surface"
+    className="w-[300px] rounded-lg border border-zinc-200 bg-white p-2 shadow-lg dark:border-ui-border dark:bg-ui-surface"
     onMouseEnter={() => {
       if (dayHoverTimerRef.current != null) {
         window.clearTimeout(dayHoverTimerRef.current)
@@ -874,9 +924,9 @@ export default function JavStatsPage({ query = '', onOpenStudio, onOpenSeries, o
         {zh('这天没有观看记录', 'Nothing watched that day')}
       </p>
     ) : (
-      <ul className="max-h-[168px] divide-y divide-zinc-100 overflow-y-auto dark:divide-ui-border">
+      <ul className="max-h-[300px] divide-y divide-zinc-100 overflow-y-auto dark:divide-ui-border">
         {dayItems.map((item) => (
-          <li key={item.jav_id}>
+          <li key={item.jav_id} className="py-0.5">
             <button
               type="button"
               onClick={() => openStatsJavDetail(item.jav_id)}
@@ -899,6 +949,7 @@ export default function JavStatsPage({ query = '', onOpenStudio, onOpenSeries, o
                 {formatDuration(item.seconds)}
               </span>
             </button>
+            <WatchSegmentChips segments={item.segments} />
           </li>
         ))}
       </ul>
@@ -915,7 +966,7 @@ export default function JavStatsPage({ query = '', onOpenStudio, onOpenSeries, o
               >
   <div
     ref={pinnedDayRef}
-    className="w-[220px] rounded-lg border border-zinc-200 bg-white p-2 shadow-lg dark:border-ui-border dark:bg-ui-surface"
+    className="w-[300px] rounded-lg border border-zinc-200 bg-white p-2 shadow-lg dark:border-ui-border dark:bg-ui-surface"
     onMouseEnter={() => {
       if (dayHoverTimerRef.current != null) {
         window.clearTimeout(dayHoverTimerRef.current)
@@ -954,9 +1005,9 @@ export default function JavStatsPage({ query = '', onOpenStudio, onOpenSeries, o
         {zh('这天没有观看记录', 'Nothing watched that day')}
       </p>
     ) : (
-      <ul className="max-h-[168px] divide-y divide-zinc-100 overflow-y-auto dark:divide-ui-border">
+      <ul className="max-h-[300px] divide-y divide-zinc-100 overflow-y-auto dark:divide-ui-border">
         {dayItems.map((item) => (
-          <li key={item.jav_id}>
+          <li key={item.jav_id} className="py-0.5">
             <button
               type="button"
               onClick={() => openStatsJavDetail(item.jav_id)}
@@ -979,6 +1030,7 @@ export default function JavStatsPage({ query = '', onOpenStudio, onOpenSeries, o
                 {formatDuration(item.seconds)}
               </span>
             </button>
+            <WatchSegmentChips segments={item.segments} />
           </li>
         ))}
       </ul>
@@ -1631,9 +1683,9 @@ function YearHeatmapDialog({ open, year, days, loading, today, onClose, onPickDa
               {zh('这天没有观看记录', 'Nothing watched that day')}
             </p>
           ) : (
-            <ul className="max-h-[132px] divide-y divide-zinc-100 overflow-y-auto dark:divide-ui-border">
+            <ul className="max-h-[300px] divide-y divide-zinc-100 overflow-y-auto dark:divide-ui-border">
               {dayList.map((row) => (
-                <li key={row.jav_id}>
+                <li key={row.jav_id} className="py-0.5">
                   <button
                     type="button"
                     onClick={() => {
@@ -1649,6 +1701,7 @@ function YearHeatmapDialog({ open, year, days, loading, today, onClose, onPickDa
                       {formatDuration(row.seconds)}
                     </span>
                   </button>
+                  <WatchSegmentChips segments={row.segments} />
                 </li>
               ))}
             </ul>
