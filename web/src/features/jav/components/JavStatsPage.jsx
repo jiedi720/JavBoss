@@ -1461,19 +1461,19 @@ export default function JavStatsPage({ query = '', onOpenStudio, onOpenSeries, o
 
 const HEAT_LEVEL_CLASS = [
   'bg-zinc-200 ring-1 ring-inset ring-zinc-300/70 dark:bg-zinc-700 dark:ring-zinc-500/60',
-  'bg-[#b45ce0]/15 dark:bg-[#b45ce0]/40',
-  'bg-[#b45ce0]/30 dark:bg-[#b45ce0]/60',
-  'bg-[#b45ce0]/50 dark:bg-[#b45ce0]/75',
-  'bg-[#b45ce0]/75 dark:bg-[#b45ce0]/90',
+  'bg-[#b45ce0]/40 dark:bg-[#b45ce0]/55',
+  'bg-[#b45ce0]/55 dark:bg-[#b45ce0]/70',
+  'bg-[#b45ce0]/70 dark:bg-[#b45ce0]/80',
+  'bg-[#b45ce0]/85 dark:bg-[#b45ce0]/90',
   'bg-[#b45ce0] dark:bg-[#b45ce0]',
 ]
 
 function heatLevel(seconds) {
   if (!seconds) return 0
-  if (seconds < 600) return 1
-  if (seconds < 1800) return 2
-  if (seconds < 3600) return 3
-  if (seconds < 7200) return 4
+  if (seconds < 300) return 1
+  if (seconds < 900) return 2
+  if (seconds < 1800) return 3
+  if (seconds < 3600) return 4
   return 5
 }
 
