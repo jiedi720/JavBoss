@@ -6,7 +6,7 @@ import {
   addTagToVideos,
   removeTagFromVideos,
 } from '@/features/tags/api'
-import { fetchJavTags } from '@/features/jav/api'
+import { fetchJavTags, createJavTag as createJavTagApi } from '@/features/jav/api'
 import { getErrorMessage } from '@/utils/errors'
 import { selectedVideoContentIds } from '@/state/model'
 
@@ -87,6 +87,11 @@ export function createTagSlice({ get, set }) {
     createTag: async (name) => {
       const tag = await createTag(name)
       set({ tags: [...get().tags, tag] })
+      return tag
+    },
+    createJavTag: async (name) => {
+      const tag = await createJavTagApi(name)
+      await get().loadJavTags({ force: true })
       return tag
     },
     deleteTag: async (id) => {
