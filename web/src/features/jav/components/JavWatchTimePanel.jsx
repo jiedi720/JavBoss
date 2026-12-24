@@ -102,16 +102,11 @@ export default function JavWatchTimePanel() {
         </div>
       ) : (
         <>
-          <div className="flex shrink-0 items-baseline justify-between gap-3">
-            <div className="flex items-baseline gap-1.5">
-              <b className="text-2xl font-semibold leading-7 tabular-nums text-zinc-900 dark:text-ui-text">
-                {figureText}
-              </b>
-              <span className="text-xs text-zinc-600 dark:text-ui-secondary">{noteText}</span>
-            </div>
-            <span className="text-[11px] text-zinc-400 dark:text-ui-faint">
-              {zh('按每部作品最近观看时间', 'By last watch time per title')}
-            </span>
+          <div className="flex shrink-0 items-baseline gap-1.5">
+            <b className="text-2xl font-semibold leading-7 tabular-nums text-zinc-900 dark:text-ui-text">
+              {figureText}
+            </b>
+            <span className="text-xs text-zinc-600 dark:text-ui-secondary">{noteText}</span>
           </div>
 
           <div className="mt-1 flex min-h-0 flex-1 items-center justify-center">
@@ -136,7 +131,7 @@ export default function JavWatchTimePanel() {
                           ? 'fill-zinc-900 font-semibold dark:fill-zinc-100'
                           : 'fill-zinc-500 font-normal dark:fill-zinc-400'
                       }
-                      style={{ fontSize: 10 }}
+                      style={{ fontSize: 12 }}
                     >
                       {label}
                     </text>
@@ -156,7 +151,7 @@ export default function JavWatchTimePanel() {
                           ? 'fill-zinc-900 font-semibold dark:fill-zinc-100'
                           : 'fill-zinc-500 font-normal dark:fill-zinc-400'
                       }
-                      style={{ fontSize: 9 }}
+                      style={{ fontSize: 11 }}
                     >
                       {hour}
                     </text>

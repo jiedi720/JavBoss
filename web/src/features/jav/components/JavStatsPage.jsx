@@ -118,10 +118,10 @@ function levelFor(seconds, maxSeconds) {
 
 const HEAT_CLASS = [
   'bg-zinc-100 text-zinc-400 dark:bg-ui-muted dark:text-ui-faint',
-  'bg-emerald-500/25 text-emerald-900 dark:bg-emerald-500/30 dark:text-emerald-100',
-  'bg-emerald-500/30 text-emerald-900 dark:bg-emerald-500/35 dark:text-emerald-100',
-  'bg-emerald-500/55 text-white dark:bg-emerald-500/60 dark:text-white',
-  'bg-emerald-500 text-white dark:bg-emerald-500 dark:text-white',
+  'bg-purple-500/20 text-purple-900 dark:bg-purple-500/25 dark:text-purple-100',
+  'bg-purple-500/40 text-purple-950 dark:bg-purple-500/45 dark:text-purple-50',
+  'bg-purple-500/70 text-white dark:bg-purple-500/70 dark:text-white',
+  'bg-[#b45ce0] text-white dark:bg-[#b45ce0] dark:text-white',
 ]
 
 function TrendChart({ days, range = 30, onHoverDay, onLeaveDay }) {
@@ -172,7 +172,7 @@ function TrendChart({ days, range = 30, onHoverDay, onLeaveDay }) {
               <div
                 className={`w-full rounded-t transition ${
                   day.seconds > 0
-                    ? 'bg-emerald-500 group-hover:bg-emerald-400'
+                    ? 'bg-[#b45ce0] group-hover:bg-[#c57af0]'
                     : 'bg-zinc-200 dark:bg-ui-border'
                 }`}
                 style={{ height: `${Math.round(ratio * 100)}%` }}
@@ -733,32 +733,12 @@ export default function JavStatsPage({ query = '', onOpenStudio, onOpenSeries, o
           </section>
 
           <section className="flex min-h-[20rem] min-w-0 flex-col rounded-lg border border-zinc-200 bg-white p-4 dark:border-ui-border dark:bg-ui-surface 2xl:min-h-0 2xl:flex-1">
-            <div className="mb-3 flex shrink-0 items-center justify-between gap-3">
-              <div className="flex items-center gap-2">
-                <h2 className="text-sm font-semibold text-zinc-900 dark:text-ui-text">
-                  {calCardTab === 'watchtime' ? zh('播放时间', 'Play times') : zh('观看日历', 'Watch calendar')}
-                </h2>
-                <div className="inline-flex rounded-md bg-zinc-100 p-0.5 text-[11px] dark:bg-ui-muted" role="group" aria-label="Calendar card switch">
-                  <button
-                    type="button"
-                    aria-pressed={calCardTab === 'calendar'}
-                    onClick={() => setCalCardTab('calendar')}
-                    className={`rounded px-2 py-0.5 transition ${calCardTab === 'calendar' ? 'bg-white font-medium text-zinc-900 shadow-sm dark:bg-ui-surface dark:text-ui-text' : 'text-zinc-500 hover:text-zinc-700 dark:text-ui-faint'}`}
-                  >
-                    {zh('日历', 'Calendar')}
-                  </button>
-                  <button
-                    type="button"
-                    aria-pressed={calCardTab === 'watchtime'}
-                    onClick={() => setCalCardTab('watchtime')}
-                    data-testid="switch-watch-time-card"
-                    className={`rounded px-2 py-0.5 transition ${calCardTab === 'watchtime' ? 'bg-white font-medium text-orange-600 shadow-sm dark:bg-ui-surface dark:text-orange-300' : 'text-zinc-500 hover:text-zinc-700 dark:text-ui-faint'}`}
-                  >
-                    {zh('播放时间', 'Play times')}
-                  </button>
-                </div>
-              </div>
-              {calCardTab === 'calendar' ? (
+            <div className="mb-3 flex h-7 shrink-0 items-center justify-between gap-3">
+              <h2 className="text-sm font-semibold text-zinc-900 dark:text-ui-text">
+                {calCardTab === 'watchtime' ? zh('播放时间', 'Play times') : zh('观看日历', 'Watch calendar')}
+              </h2>
+              <div className="ml-auto flex items-center gap-2">
+                {calCardTab === 'calendar' ? (
               <div className="relative flex items-center gap-1">
                 <button
                   type="button"
@@ -857,10 +837,28 @@ export default function JavStatsPage({ query = '', onOpenStudio, onOpenSeries, o
                   </div>
                 ) : null}
               </div>
-            ) : (
-              <span className="inline-flex h-6 items-center text-[11px] text-zinc-400 dark:text-ui-faint">{zh('每 30 秒自动更新', 'Auto refresh every 30s')}</span>
-            )}
-          </div>
+                ) : null}
+                <div className="inline-flex rounded-md bg-zinc-100 p-0.5 text-[11px] dark:bg-ui-muted" role="group" aria-label="Calendar card switch">
+                  <button
+                    type="button"
+                    aria-pressed={calCardTab === 'calendar'}
+                    onClick={() => setCalCardTab('calendar')}
+                    className={`rounded px-2 py-0.5 transition ${calCardTab === 'calendar' ? 'bg-white font-medium text-zinc-900 shadow-sm dark:bg-ui-surface dark:text-ui-text' : 'text-zinc-500 hover:text-zinc-700 dark:text-ui-faint'}`}
+                  >
+                    {zh('日历', 'Calendar')}
+                  </button>
+                  <button
+                    type="button"
+                    aria-pressed={calCardTab === 'watchtime'}
+                    onClick={() => setCalCardTab('watchtime')}
+                    data-testid="switch-watch-time-card"
+                    className={`rounded px-2 py-0.5 transition ${calCardTab === 'watchtime' ? 'bg-white font-medium text-orange-600 shadow-sm dark:bg-ui-surface dark:text-orange-300' : 'text-zinc-500 hover:text-zinc-700 dark:text-ui-faint'}`}
+                  >
+                    {zh('播放时间', 'Play times')}
+                  </button>
+                </div>
+              </div>
+            </div>
 
           {calCardTab === 'watchtime' ? (
             <div className="relative min-h-0 flex-1 overflow-hidden">
@@ -1440,11 +1438,11 @@ export default function JavStatsPage({ query = '', onOpenStudio, onOpenSeries, o
 
 const HEAT_LEVEL_CLASS = [
   'bg-zinc-200 ring-1 ring-inset ring-zinc-300/70 dark:bg-zinc-600/70 dark:ring-zinc-500/60',
-  'bg-emerald-200 dark:bg-emerald-900',
-  'bg-emerald-300 dark:bg-emerald-700',
-  'bg-emerald-400 dark:bg-emerald-600',
-  'bg-emerald-500 dark:bg-emerald-500',
-  'bg-emerald-600 dark:bg-emerald-400',
+  'bg-purple-200 dark:bg-purple-950',
+  'bg-purple-300 dark:bg-purple-800',
+  'bg-purple-400 dark:bg-purple-700',
+  'bg-[#b45ce0] dark:bg-[#b45ce0]',
+  'bg-purple-600 dark:bg-purple-400',
 ]
 
 function heatLevel(seconds) {
@@ -1601,7 +1599,7 @@ function YearHeatmapDialog({ open, year, days, loading, today, onClose, onPickDa
                       ? `${formatSpan(cell.seconds)} · ${cell.titles} 部`
                       : zh('未活跃', 'No activity')
                   }`}
-                  className={`h-[13px] w-[13px] rounded-[3px] transition hover:ring-1 hover:ring-emerald-400 ${
+                  className={`h-[13px] w-[13px] rounded-[3px] transition hover:ring-1 hover:ring-purple-400 ${
                     HEAT_LEVEL_CLASS[heatLevel(cell.seconds)]
                   }`}
                 />
@@ -1661,7 +1659,7 @@ function YearHeatmapDialog({ open, year, days, loading, today, onClose, onPickDa
                     <span
                       className={`text-[22px] font-bold leading-none tabular-nums ${
                         group.accent
-                          ? 'text-emerald-600 dark:text-emerald-400'
+                          ? 'text-purple-600 dark:text-purple-400'
                           : 'text-zinc-900 dark:text-ui-text'
                       }`}
                     >
