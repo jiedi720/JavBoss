@@ -71,7 +71,10 @@ function TagPicker({ queryKey, scopeKey, showSimplified, onApply, onClose }) {
   }, [query, scopeKey, retry, selectedIds])
 
   const visibleTags = useMemo(
-    () => tags.map((tag) => ({ ...tag, name: getJavTagDisplayName(tag, showSimplified) })),
+    () =>
+      tags
+        .filter((tag) => Number(tag.count) > 0)
+        .map((tag) => ({ ...tag, name: getJavTagDisplayName(tag, showSimplified) })),
     [tags, showSimplified]
   )
 
@@ -122,39 +125,40 @@ function TagPicker({ queryKey, scopeKey, showSimplified, onApply, onClose }) {
               </Button>
             </div>
           ) : null}
-          {tags.length > 0 ? (
+          {visibleTags.length > 0 ? (
             <div className="space-y-5">
-              {categoryGroups.map((group) => (
-                <fieldset key={group.category} className="min-w-0">
-                  <legend className="mb-2 text-sm font-semibold text-slate-800 dark:text-ui-text">
-                    {group.category
-                      ? zh(
-                          group.category,
-                          JAV_TAG_CATEGORY_ENGLISH_LABELS[group.category] || group.category
+              {categoryGroups
+                .filter((group) => group.tags.length > 0)
+                .map((group) => (
+                  <fieldset key={group.category} className="min-w-0">
+                    <legend className="mb-2 text-sm font-semibold text-slate-800 dark:text-ui-text">
+                      {group.category
+                        ? zh(
+                            group.category,
+                            JAV_TAG_CATEGORY_ENGLISH_LABELS[group.category] || group.category
+                          )
+                        : zh('默认分类', 'Default')}
+                    </legend>
+                    <TagBar
+                      tags={group.tags}
+                      multiSelect
+                      selectedIds={selectedIds}
+                      variant="neumorphic"
+                      isTagDisabled={(tag) =>
+                        pinnedTagIds.includes(tag.id) ||
+                        (!selectedIds.includes(tag.id) && (updating || Boolean(error)))
+                      }
+                      tagClassName={(tag) =>
+                        isUserJavTag(tag) ? 'skeuo-tag--user' : 'skeuo-tag--scraped'
+                      }
+                      onSelect={(id) =>
+                        setSelectedIds((ids) =>
+                          ids.includes(id) ? ids.filter((value) => value !== id) : [...ids, id]
                         )
-                      : zh('默认分类', 'Default')}
-                  </legend>
-                  <TagBar
-                    tags={group.tags}
-                    multiSelect
-                    selectedIds={selectedIds}
-                    variant="neumorphic"
-                    isTagDisabled={(tag) =>
-                      pinnedTagIds.includes(tag.id) ||
-                      (!selectedIds.includes(tag.id) &&
-                        (updating || Boolean(error) || Number(tag.count) <= 0))
-                    }
-                    tagClassName={(tag) =>
-                      isUserJavTag(tag) ? 'skeuo-tag--user' : 'skeuo-tag--scraped'
-                    }
-                    onSelect={(id) =>
-                      setSelectedIds((ids) =>
-                        ids.includes(id) ? ids.filter((value) => value !== id) : [...ids, id]
-                      )
-                    }
-                  />
-                </fieldset>
-              ))}
+                      }
+                    />
+                  </fieldset>
+                ))}
             </div>
           ) : !error ? (
             <p role="status" className="p-3 text-gray-500">
