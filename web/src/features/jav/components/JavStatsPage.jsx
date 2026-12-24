@@ -16,6 +16,7 @@ import {
 } from '@/features/jav/components/JavIdolGrid'
 import JavIdolCoverEditor from '@/features/jav/components/JavIdolCoverEditor'
 import JavHoverCard from '@/features/jav/components/JavHoverCard'
+import PeachPlaybackPanel from '@/features/jav/components/PeachPlaybackPanel'
 import { isBlacklistedActress, isBlacklistedWork, loadActressBlacklist } from '@/features/jav/actressBlacklist'
 import { useStore } from '@/store'
 import { zh } from '@/utils/i18n'
@@ -222,6 +223,7 @@ export default function JavStatsPage({ query = '', onOpenStudio, onOpenSeries, o
   const pinnedDayRef = useRef(null)
   const [selectedDate, setSelectedDate] = useState('')
   const [dayItems, setDayItems] = useState(null)
+  const [calCardTab, setCalCardTab] = useState('calendar')
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
   const [ranking, setRanking] = useState([])
@@ -269,6 +271,12 @@ export default function JavStatsPage({ query = '', onOpenStudio, onOpenSeries, o
 
   // Calendar day hover tooltip (separate from the idol hover state above).
   const [dayHoverAnchorEl, setDayHoverAnchorEl] = useState(null)
+  useEffect(() => {
+    if (calCardTab !== 'calendar') {
+      setPinnedDayKey('')
+      setDayHoverAnchorEl(null)
+    }
+  }, [calCardTab])
   // Pointer position for the trend bars: the day card is remounted on every
   // move so Popper recomputes from the new anchor instead of staying put.
   const [dayHoverPos, setDayHoverPos] = useState(null)
@@ -726,9 +734,31 @@ export default function JavStatsPage({ query = '', onOpenStudio, onOpenSeries, o
 
           <section className="flex min-h-[20rem] min-w-0 flex-col rounded-lg border border-zinc-200 bg-white p-4 dark:border-ui-border dark:bg-ui-surface 2xl:min-h-0 2xl:flex-1">
             <div className="mb-3 flex shrink-0 items-center justify-between gap-3">
-              <h2 className="text-sm font-semibold text-zinc-900 dark:text-ui-text">
-                {zh('观看日历', 'Watch calendar')}
-              </h2>
+              <div className="flex items-center gap-2">
+                <h2 className="text-sm font-semibold text-zinc-900 dark:text-ui-text">
+                  {calCardTab === 'peach' ? zh('Peach 播放时间', 'Peach playback time') : zh('观看日历', 'Watch calendar')}
+                </h2>
+                <div className="inline-flex rounded-md bg-zinc-100 p-0.5 text-[11px] dark:bg-ui-muted" role="group" aria-label="Calendar card switch">
+                  <button
+                    type="button"
+                    aria-pressed={calCardTab === 'calendar'}
+                    onClick={() => setCalCardTab('calendar')}
+                    className={`rounded px-2 py-0.5 transition ${calCardTab === 'calendar' ? 'bg-white font-medium text-zinc-900 shadow-sm dark:bg-ui-surface dark:text-ui-text' : 'text-zinc-500 hover:text-zinc-700 dark:text-ui-faint'}`}
+                  >
+                    {zh('日历', 'Calendar')}
+                  </button>
+                  <button
+                    type="button"
+                    aria-pressed={calCardTab === 'peach'}
+                    onClick={() => setCalCardTab('peach')}
+                    data-testid="switch-peach-card"
+                    className={`rounded px-2 py-0.5 transition ${calCardTab === 'peach' ? 'bg-white font-medium text-orange-600 shadow-sm dark:bg-ui-surface dark:text-orange-300' : 'text-zinc-500 hover:text-zinc-700 dark:text-ui-faint'}`}
+                  >
+                    Peach
+                  </button>
+                </div>
+              </div>
+              {calCardTab === 'calendar' ? (
               <div className="relative flex items-center gap-1">
                 <button
                   type="button"
@@ -827,8 +857,19 @@ export default function JavStatsPage({ query = '', onOpenStudio, onOpenSeries, o
                   </div>
                 ) : null}
               </div>
-            </div>
+            ) : (
+              <span className="inline-flex h-6 items-center text-[11px] text-zinc-400 dark:text-ui-faint">{zh('每 30 秒自动更新', 'Auto refresh every 30s')}</span>
+            )}
+          </div>
 
+          {calCardTab === 'peach' ? (
+            <div className="relative min-h-0 flex-1 overflow-hidden">
+              <div className="absolute inset-0">
+                <PeachPlaybackPanel />
+              </div>
+            </div>
+          ) : (
+          <>
             <div className="grid shrink-0 grid-cols-7 gap-1 text-center text-[11px] text-zinc-400 dark:text-ui-faint">
               {WEEKDAYS.map((label) => (
                 <div key={label} className="py-1">
@@ -1038,6 +1079,8 @@ export default function JavStatsPage({ query = '', onOpenStudio, onOpenSeries, o
   </div>
               </Popper>
             )}
+          </>
+          )}
           </section>
         </div>
 
