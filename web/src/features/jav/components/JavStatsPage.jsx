@@ -1222,7 +1222,7 @@ export default function JavStatsPage({ query = '', onOpenStudio, onOpenSeries, o
               {zh('累计观看时长排行', 'All-time watch ranking')}
             </h2>
             <span className="text-[11px] text-zinc-400 dark:text-ui-faint">
-              {zh(`共 ${visibleRanking.length} 部`, `${visibleRanking.length} titles`)}
+              {visibleRanking.length >= 100 ? zh(`前 ${visibleRanking.length} 部`, `Top ${visibleRanking.length}`) : zh(`共 ${visibleRanking.length} 部`, `${visibleRanking.length} titles`)}
             </span>
           </div>
           {visibleRanking.length === 0 ? (
@@ -1323,7 +1323,7 @@ export default function JavStatsPage({ query = '', onOpenStudio, onOpenSeries, o
               {zh('女优观看时长排行', 'Actress watch ranking')}
             </h2>
             <span className="text-[11px] text-zinc-400 dark:text-ui-faint">
-              {zh(`共 ${visibleIdolRanking.length} 位`, `${visibleIdolRanking.length} actresses`)}
+              {visibleIdolRanking.length >= 100 ? zh(`前 ${visibleIdolRanking.length} 位`, `Top ${visibleIdolRanking.length}`) : zh(`共 ${visibleIdolRanking.length} 位`, `${visibleIdolRanking.length} actresses`)}
             </span>
           </div>
           {visibleIdolRanking.length === 0 ? (
@@ -1395,7 +1395,7 @@ export default function JavStatsPage({ query = '', onOpenStudio, onOpenSeries, o
               {zh('高潮次数排行', 'Orgasm count ranking')}
             </h2>
             <span className="text-[11px] text-zinc-400 dark:text-ui-faint">
-              {zh(`共 ${visibleOrgasmRanking.length} 部`, `${visibleOrgasmRanking.length} titles`)}
+              {visibleOrgasmRanking.length >= 100 ? zh(`前 ${visibleOrgasmRanking.length} 部`, `Top ${visibleOrgasmRanking.length}`) : zh(`共 ${visibleOrgasmRanking.length} 部`, `${visibleOrgasmRanking.length} titles`)}
             </span>
           </div>
           {visibleOrgasmRanking.length === 0 ? (
