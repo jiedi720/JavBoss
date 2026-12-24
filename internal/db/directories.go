@@ -50,11 +50,56 @@ func (store *Store) ListDirectories(ctx context.Context) ([]models.Directory, er
 		Joins(`LEFT JOIN video
 			ON video.id = video_location.video_id`).
 		Group("directory.id").
-		Order("directory.id").
+		Order("directory.sort_order ASC, directory.id ASC").
 		Find(&dirs).Error; err != nil {
 		return nil, fmt.Errorf("list directories: %w", err)
 	}
 	return dirs, nil
+}
+
+// ReorderDirectories 按传入的目录 ID 顺序保存未删除目录的排列顺序；
+// 未包含在请求中的其他未删除目录保持原有相对顺序排在后面。
+func (store *Store) ReorderDirectories(ctx context.Context, ids []int64) error {
+	seen := make(map[int64]struct{}, len(ids))
+	for _, id := range ids {
+		if id <= 0 {
+			return errors.New("directory id must be positive")
+		}
+		if _, exists := seen[id]; exists {
+			return errors.New("directory ids must be unique")
+		}
+		seen[id] = struct{}{}
+	}
+	return store.conn.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		var active []models.Directory
+		if err := tx.Where("COALESCE(is_delete, 0) = 0").Order("sort_order ASC, id ASC").Find(&active).Error; err != nil {
+			return fmt.Errorf("list active directories for reorder: %w", err)
+		}
+		activeSet := make(map[int64]struct{}, len(active))
+		for _, dir := range active {
+			activeSet[dir.ID] = struct{}{}
+		}
+		ordered := make([]int64, 0, len(active))
+		placed := make(map[int64]struct{}, len(active))
+		for _, id := range ids {
+			if _, ok := activeSet[id]; !ok {
+				return fmt.Errorf("directory %d is not active", id)
+			}
+			ordered = append(ordered, id)
+			placed[id] = struct{}{}
+		}
+		for _, dir := range active {
+			if _, ok := placed[dir.ID]; !ok {
+				ordered = append(ordered, dir.ID)
+			}
+		}
+		for i, id := range ordered {
+			if err := tx.Model(&models.Directory{}).Where("id = ?", id).Update("sort_order", i+1).Error; err != nil {
+				return fmt.Errorf("update directory sort order: %w", err)
+			}
+		}
+		return nil
+	})
 }
 
 // ListActiveDirectories returns directories that are not marked as deleted.
@@ -62,7 +107,7 @@ func (store *Store) ListActiveDirectories(ctx context.Context) ([]models.Directo
 	var dirs []models.Directory
 	if err := store.conn.WithContext(ctx).
 		Where("COALESCE(is_delete, 0) = 0").
-		Order("id").
+		Order("sort_order ASC, id ASC").
 		Find(&dirs).Error; err != nil {
 		return nil, fmt.Errorf("list active directories: %w", err)
 	}
@@ -116,9 +161,14 @@ func (store *Store) CreateDirectory(ctx context.Context, path string, cloudScanM
 		return nil, fmt.Errorf("directory %q already exists", normalized)
 	}
 
+	var maxSortOrder int64
+	if err := store.conn.WithContext(ctx).Model(&models.Directory{}).Select("COALESCE(MAX(sort_order), 0)").Scan(&maxSortOrder).Error; err != nil {
+		return nil, fmt.Errorf("lookup max directory sort order: %w", err)
+	}
 	dir := models.Directory{
 		Path:          normalized,
 		CloudScanMode: cloudScanMode,
+		SortOrder:     maxSortOrder + 1,
 	}
 	if err := store.conn.WithContext(ctx).Create(&dir).Error; err != nil {
 		return nil, fmt.Errorf("create directory: %w", err)

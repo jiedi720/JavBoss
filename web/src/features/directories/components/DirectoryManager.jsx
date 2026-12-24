@@ -1,5 +1,7 @@
 import Tooltip from '@/shared/ui/Tooltip'
 import { useEffect, useState } from 'react'
+import ArrowDownwardRoundedIcon from '@mui/icons-material/ArrowDownwardRounded'
+import ArrowUpwardRoundedIcon from '@mui/icons-material/ArrowUpwardRounded'
 import BuildRoundedIcon from '@mui/icons-material/BuildRounded'
 import CloseRoundedIcon from '@mui/icons-material/CloseRounded'
 import DeleteOutlineRoundedIcon from '@mui/icons-material/DeleteOutlineRounded'
@@ -16,6 +18,7 @@ import DirectoryScrapeTasksModal from '@/features/directories/components/Directo
 import DirectoryCleanupPanel from '@/features/directories/components/DirectoryCleanupPanel'
 import DirectoryDuplicatesPanel from '@/features/directories/components/DirectoryDuplicatesPanel'
 import { fetchTools } from '@/features/settings/api'
+import { reorderDirectories } from '@/features/directories/api'
 import AppModal from '@/shared/ui/AppModal'
 import { useStore } from '@/store'
 import { apiHostPath, displayHostPath, hostPathsEnabled } from '@/utils/hostPath'
@@ -294,6 +297,7 @@ export default function DirectoryManager({
   const [rowErrorMsg, setRowErrorMsg] = useState('')
   const [savingId, setSavingId] = useState(null)
   const [savingEnabledId, setSavingEnabledId] = useState(null)
+  const [reordering, setReordering] = useState(false)
   const [deletingId, setDeletingId] = useState(null)
   const [processingId, setProcessingId] = useState(null)
   const [scanningId, setScanningId] = useState(null)
@@ -615,6 +619,28 @@ export default function DirectoryManager({
     }
   }
 
+  const handleMoveDirectory = async (d, delta, index) => {
+    if (reordering) return
+    const ids = directories.map((item) => item.id)
+    const from = typeof index === 'number' ? index : ids.indexOf(d.id)
+    const to = from + delta
+    if (from < 0 || to < 0 || from >= ids.length || to >= ids.length) return
+    const nextIds = ids.filter((_, i) => i !== from)
+    nextIds.splice(to, 0, d.id)
+    setReordering(true)
+    setRowErrorId(null)
+    setRowErrorMsg('')
+    try {
+      await reorderDirectories(nextIds)
+      await onRefresh?.()
+    } catch (err) {
+      setRowErrorId(d.id)
+      setRowErrorMsg(getErrorMessage(err))
+    } finally {
+      setReordering(false)
+    }
+  }
+
   const currentToolDirectory = directories.find((directory) => directory.id === toolDirectory?.id)
   const toolDirectoryWorking =
     processingId === toolDirectory?.id ||
@@ -629,7 +655,7 @@ export default function DirectoryManager({
     <div className="space-y-3">
       {directories.length > 0 && (
         <div className="divide-y rounded border">
-          {directories.map((d) => {
+          {directories.map((d, index) => {
             const isEditing = editId === d.id
             const status = stoppingId === d.id ? 'stopping' : directoryWorkStatus(d)
             const scanActive = status === 'scanning' || status === 'stopping'
@@ -846,6 +872,22 @@ export default function DirectoryManager({
                   <div className="mt-2 flex w-full flex-nowrap items-center justify-end gap-2 overflow-x-auto whitespace-nowrap pb-1 md:w-auto md:overflow-visible [&>button]:shrink-0 [&>span]:shrink-0">
                     {!isEditing ? (
                       <>
+                        <DirectoryRowIconButton
+                          label={zh('上移目录', 'Move directory up')}
+                          onClick={() => handleMoveDirectory(d, -1, index)}
+                          disabled={reordering || index === 0 || d.is_delete}
+                        >
+                          <ArrowUpwardRoundedIcon fontSize="small" />
+                        </DirectoryRowIconButton>
+                        <DirectoryRowIconButton
+                          label={zh('下移目录', 'Move directory down')}
+                          onClick={() => handleMoveDirectory(d, 1, index)}
+                          disabled={
+                            reordering || index === directories.length - 1 || d.is_delete
+                          }
+                        >
+                          <ArrowDownwardRoundedIcon fontSize="small" />
+                        </DirectoryRowIconButton>
                         {scanActive ? (
                           <DirectoryRowIconButton
                             label={

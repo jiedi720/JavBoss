@@ -56,6 +56,27 @@ func listDirectories(c *gin.Context) {
 	c.JSON(http.StatusOK, response)
 }
 
+func reorderDirectoryList(c *gin.Context) {
+	var req struct {
+		DirectoryIDs []int64 `json:"directory_ids"`
+	}
+	if err := c.ShouldBindJSON(&req); err != nil || len(req.DirectoryIDs) == 0 {
+		respondLocalizedError(c, http.StatusBadRequest, "调整目录顺序请求无效", "Invalid directory reorder request")
+		return
+	}
+	if err := dbpkg.Default().ReorderDirectories(c.Request.Context(), req.DirectoryIDs); err != nil {
+		logging.Error("reorder directories error: %v", err)
+		respondLocalizedError(c, http.StatusBadRequest, "调整目录顺序失败", "Failed to reorder directories")
+		return
+	}
+	dirs, err := dbpkg.Default().ListDirectories(c.Request.Context())
+	if err != nil {
+		respondLocalizedError(c, http.StatusInternalServerError, "加载目录列表失败", "Failed to load directories")
+		return
+	}
+	c.JSON(http.StatusOK, dirs)
+}
+
 func createDirectory(c *gin.Context) {
 	var req struct {
 		Path                    string `json:"path"`

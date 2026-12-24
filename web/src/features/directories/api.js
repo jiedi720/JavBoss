@@ -44,6 +44,18 @@ export async function browseDirectories(path = '', { showHidden = false, signal 
   return res.json()
 }
 
+export async function reorderDirectories(directoryIds) {
+  const res = await apiFetch('/directories/order', {
+    method: 'PUT',
+    headers: jsonHeaders,
+    body: JSON.stringify({ directory_ids: directoryIds }),
+  })
+  if (!res.ok) {
+    throw await apiError(res)
+  }
+  return res.json()
+}
+
 export async function updateDirectory(id, payload) {
   const res = await apiFetch(`/directories/${id}`, {
     method: 'PATCH',

@@ -74,6 +74,7 @@ func RegisterRoutes(router gin.IRoutes) {
 
 	router.GET("/directories", listDirectories)
 	router.POST("/directories", createDirectory)
+	router.PUT("/directories/order", reorderDirectoryList)
 	router.GET("/directories/browse", browseDirectories)
 	router.POST("/directories/:id/process", processDirectory)
 	router.POST("/directories/:id/scan", scanDirectory)
