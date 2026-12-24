@@ -127,8 +127,7 @@ const HEAT_CLASS = [
 ]
 
 function TrendChart({ days, range = 30, onHoverDay, onLeaveDay }) {
-  // The tooltip follows the pointer instead of sitting on the bar, so it never
-  // covers the neighbouring days.
+  const [hoveredIndex, setHoveredIndex] = useState(null)
   // The API only returns days that have watch time; the chart needs the whole
   // window so quiet days show as empty bars instead of collapsing the line.
   const series = useMemo(() => {
@@ -155,20 +154,42 @@ function TrendChart({ days, range = 30, onHoverDay, onLeaveDay }) {
     }
     return out
   }, [days, range])
+  useEffect(() => {
+    setHoveredIndex(null)
+  }, [range])
   const max = Math.max(1, ...series.map((day) => day.seconds))
   const label = (date) => String(date).slice(5, 10)
   const ticks = series.length > 2 ? [0, Math.floor((series.length - 1) / 2), series.length - 1] : []
+  const activeHover =
+    hoveredIndex !== null && hoveredIndex >= 0 && hoveredIndex < series.length ? hoveredIndex : null
+  // Reveal the hovered day's date on the x-axis even when it is not a regular
+  // tick (same as Play times revealing odd hour labels). Hide nearby regular
+  // ticks while hovering so labels never collide.
+  const overlapGap = series.length > 30 ? 3 : series.length > 10 ? 2 : 1
+  const visibleTicks = ticks.filter(
+    (index) => activeHover === null || index === activeHover || Math.abs(index - activeHover) > overlapGap
+  )
+  const showAxisIndices = new Set(
+    activeHover !== null ? [...visibleTicks, activeHover] : visibleTicks
+  )
+  const sortedAxisIndices = Array.from(showAxisIndices).sort((a, b) => a - b)
   return (
-    <div className="flex h-36 flex-col">
-      <div className="flex min-h-0 flex-1 items-end gap-[2px]">
-        {series.map((day) => {
+    <div className="flex h-36 flex-col" data-trend-chart="true">
+      <div
+        className="flex min-h-0 flex-1 items-end gap-[2px]"
+        onMouseLeave={() => setHoveredIndex(null)}
+      >
+        {series.map((day, index) => {
           const ratio = day.seconds > 0 ? Math.max(0.04, day.seconds / max) : 0.015
           return (
             <div
               key={day.date}
               className="group relative flex h-full min-w-0 flex-1 items-end"
               data-trend-day={day.date}
-              onMouseEnter={(event) => onHoverDay?.(day.date, event.clientX, event.clientY)}
+              onMouseEnter={(event) => {
+                setHoveredIndex(index)
+                onHoverDay?.(day.date, event.clientX, event.clientY)
+              }}
               onMouseLeave={() => onLeaveDay?.()}
             >
               <div
@@ -183,12 +204,33 @@ function TrendChart({ days, range = 30, onHoverDay, onLeaveDay }) {
           )
         })}
       </div>
-      <div className="mt-1 flex justify-between text-[10px] text-zinc-400 dark:text-ui-faint">
-        {ticks.length ? (
-          ticks.map((index) => <span key={index}>{label(series[index].date)}</span>)
-        ) : series.length ? (
-          <span>{label(series[0].date)}</span>
-        ) : null}
+      <div
+        className="relative mt-1 h-4 shrink-0 text-[10px] leading-4 text-zinc-400 dark:text-ui-faint"
+        data-trend-axis="true"
+      >
+        {sortedAxisIndices.map((index) => {
+          const isActive = activeHover === index
+          const positionPct = ((index + 0.5) / series.length) * 100
+          // Pin first & last labels flush to the ends like the original axis so edge dates don't clip.
+          const transform =
+            index === 0
+              ? 'translateX(-8%)'
+              : index === series.length - 1
+                ? 'translateX(-92%)'
+                : 'translateX(-50%)'
+          return (
+            <span
+              key={index}
+              data-trend-axis-label={series[index].date}
+              className={`absolute top-0 whitespace-nowrap ${
+                isActive ? 'font-semibold text-zinc-900 dark:text-zinc-100' : ''
+              }`}
+              style={{ left: `${positionPct}%`, transform }}
+            >
+              {label(series[index].date)}
+            </span>
+          )
+        })}
       </div>
     </div>
   )
