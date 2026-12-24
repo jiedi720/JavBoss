@@ -34,6 +34,7 @@ function TagPicker({ queryKey, scopeKey, showSimplified, onApply, onClose }) {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [retry, setRetry] = useState(0)
+  const [favError, setFavError] = useState('')
   // 只在打开弹窗或外部筛选条件变化时加载一次数量；弹窗内勾选只切换选中状态，
   // 不再按已选标签重算并隐藏兄弟标签，避免点一个标签就像进了二级筛选。
   const updating = !error && loading
@@ -156,6 +157,26 @@ function TagPicker({ queryKey, scopeKey, showSimplified, onApply, onClose }) {
                           ids.includes(id) ? ids.filter((value) => value !== id) : [...ids, id]
                         )
                       }
+                      onToggleFavorite={(tag) => {
+                        const next = !tag.is_favorite
+                        setFavError('')
+                        setTags((current) =>
+                          current.map((item) =>
+                            item.id === tag.id ? { ...item, is_favorite: next } : item
+                          )
+                        )
+                        useStore
+                          .getState()
+                          .setJavTagFavorite(tag.id, next)
+                          .catch((err) => {
+                            setTags((current) =>
+                              current.map((item) =>
+                                item.id === tag.id ? { ...item, is_favorite: !next } : item
+                              )
+                            )
+                            setFavError(getErrorMessage(err))
+                          })
+                      }}
                     />
                   </fieldset>
                 ))}
@@ -166,6 +187,11 @@ function TagPicker({ queryKey, scopeKey, showSimplified, onApply, onClose }) {
             </p>
           ) : null}
         </div>
+        {favError ? (
+          <p role="alert" className="px-3 pt-2 text-xs text-red-600 dark:text-red-400">
+            {favError}
+          </p>
+        ) : null}
         <div className="flex items-center justify-between gap-2 border-t border-gray-200 p-3 dark:border-ui-border">
           <Button type="button" size="small" onClick={() => setSelectedIds(pinnedTagIds)}>
             {zh('清空选择', 'Clear selection')}

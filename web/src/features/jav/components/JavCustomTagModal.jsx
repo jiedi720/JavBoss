@@ -11,6 +11,7 @@ import {
 import { zh } from '@/utils/i18n'
 import { getErrorMessage } from '@/utils/errors'
 import AppModal from '@/shared/ui/AppModal'
+import StarRoundedIcon from '@mui/icons-material/StarRounded'
 
 export function JavCustomTagModal({ open, item, onClose, onSaved }) {
   const tagOptions = useStore((state) => state.javTagOptions || [])
@@ -31,10 +32,12 @@ export function JavCustomTagModal({ open, item, onClose, onSaved }) {
     () => mergeOptionsById(userTagOptions, [...currentUserTags, ...createdTags]),
     [createdTags, currentUserTags, userTagOptions]
   )
-  const visibleTagOptions = useMemo(
-    () => filterOptionsByName(mergedTagOptions, search),
-    [mergedTagOptions, search]
-  )
+  const visibleTagOptions = useMemo(() => {
+    const filtered = filterOptionsByName(mergedTagOptions, search)
+    return [...filtered].sort(
+      (a, b) => Number(Boolean(b?.is_favorite)) - Number(Boolean(a?.is_favorite))
+    )
+  }, [mergedTagOptions, search])
   const selectedTags = useMemo(
     () => optionsByIds(mergedTagOptions, selectedTagIds),
     [mergedTagOptions, selectedTagIds]
@@ -214,6 +217,13 @@ export function JavCustomTagModal({ open, item, onClose, onSaved }) {
                     ✓
                   </span>
                   <span className="min-w-0 flex-1 truncate">{tag.name}</span>
+                  {tag?.is_favorite ? (
+                    <StarRoundedIcon
+                      sx={{ fontSize: 14 }}
+                      className="shrink-0 text-amber-500 dark:text-amber-400"
+                      aria-label={zh('已收藏标签', 'Favorite tag')}
+                    />
+                  ) : null}
                   <span className="shrink-0 text-xs tabular-nums text-gray-400 dark:text-ui-faint">
                     {Math.max(0, Number(tag?.count) || 0)}
                   </span>

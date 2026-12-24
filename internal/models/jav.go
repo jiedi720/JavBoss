@@ -177,6 +177,8 @@ type JavTag struct {
 	SortOrder int `json:"sort_order" gorm:"not null;default:0"`
 	// Color is an optional per-tag colour (hex, e.g. #22c55e) used by custom tags.
 	Color string `json:"color,omitempty" gorm:"not null;default:''"`
+	// IsFavorite marks user-favorited tags (shown first in custom tag editing).
+	IsFavorite bool `json:"is_favorite" gorm:"not null;default:0"`
 }
 
 type JavTagCategory struct {

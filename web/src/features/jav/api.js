@@ -565,6 +565,16 @@ export async function fetchJavTags() {
   return res.json()
 }
 
+export async function setJavTagFavorite(tagId, isFavorite) {
+  const res = await apiFetch(`/jav/tags/${tagId}/favorite`, {
+    method: 'PATCH',
+    headers: jsonHeaders,
+    body: JSON.stringify({ is_favorite: Boolean(isFavorite) }),
+  })
+  if (!res.ok) throw await apiError(res)
+  return res.json()
+}
+
 export async function fetchJavTagCategories() {
   const res = await apiFetch('/jav/tag-categories')
   if (!res.ok) {

@@ -209,6 +209,7 @@ func RegisterRoutes(router gin.IRoutes) {
 	router.POST("/jav/tags/organize", organizeJavTags)
 	router.POST("/jav/tags/category", assignJavTagsCategory)
 	router.PATCH("/jav/tags/:id", renameJavTag)
+	router.PATCH("/jav/tags/:id/favorite", setJavTagFavorite)
 	router.DELETE("/jav/tags/:id", deleteJavTag)
 	router.POST("/jav/tags/batch_delete", deleteJavTagsBatch)
 	router.POST("/jav/tags/add", addJavTagsToItems)

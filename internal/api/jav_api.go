@@ -683,6 +683,32 @@ func listJavTags(c *gin.Context) {
 	c.JSON(http.StatusOK, tags)
 }
 
+func setJavTagFavorite(c *gin.Context) {
+	tagID, err := strconv.ParseInt(strings.TrimSpace(c.Param("id")), 10, 64)
+	if err != nil || tagID <= 0 {
+		respondLocalizedError(c, http.StatusBadRequest, "标签 ID 无效", "Invalid tag ID")
+		return
+	}
+	var req struct {
+		IsFavorite bool `json:"is_favorite"`
+	}
+	if err := c.ShouldBindJSON(&req); err != nil {
+		respondLocalizedError(c, http.StatusBadRequest, "收藏参数无效", "Invalid favorite payload")
+		return
+	}
+	if err := dbpkg.Default().SetJavTagFavorite(c.Request.Context(), tagID, req.IsFavorite); err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			respondLocalizedError(c, http.StatusNotFound, "标签不存在", "Tag not found")
+			return
+		}
+		logging.Error("set jav tag favorite error: id=%d err=%v", tagID, err)
+		respondLocalizedError(c, http.StatusInternalServerError, "更新标签收藏失败", "Failed to update tag favorite")
+		return
+	}
+	c.Header("Cache-Control", "no-store")
+	c.JSON(http.StatusOK, gin.H{"id": tagID, "is_favorite": req.IsFavorite})
+}
+
 func organizeJavTags(c *gin.Context) {
 	ctx, cancel := context.WithTimeout(c.Request.Context(), 45*time.Second)
 	defer cancel()

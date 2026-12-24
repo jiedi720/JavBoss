@@ -31,6 +31,7 @@ type JavTagCount struct {
 	Provider       int    `json:"provider"`
 	IsUser         bool   `json:"is_user"`
 	Count          int64  `json:"count"`
+	IsFavorite     bool   `json:"is_favorite"`
 	SortOrder      int    `json:"sort_order"`
 	Color          string `json:"color,omitempty"`
 	// Aliases carries every merged-away spelling of the tag in both the original
@@ -826,7 +827,7 @@ func (store *Store) listJavTagsForProviders(ctx context.Context, directoryIDs []
 	tagMapJoin := "LEFT JOIN jav_tag_map jtm ON jtm.jav_tag_id = jt.id AND jtm.provider IN ?"
 	query := store.conn.WithContext(ctx).
 		Table("jav_tag jt").
-		Select("jt.id, jt.name, jt.category_id, jtc.name AS category, jt.sort_order, COALESCE(jt.color, '') AS color, COALESCE(jt.is_user, 0) AS is_user, ? AS provider, COUNT(DISTINCT CASE WHEN "+activeLocationSQL+" THEN jtm.jav_id END) AS count", outputProvider).
+		Select("jt.id, jt.name, jt.category_id, jtc.name AS category, jt.sort_order, COALESCE(jt.color, '') AS color, COALESCE(jt.is_user, 0) AS is_user, COALESCE(jt.is_favorite, 0) AS is_favorite, ? AS provider, COUNT(DISTINCT CASE WHEN "+activeLocationSQL+" THEN jtm.jav_id END) AS count", outputProvider).
 		Joins(tagMapJoin, providers).
 		Joins("LEFT JOIN jav_tag_category jtc ON jtc.id = jt.category_id").
 		Joins("LEFT JOIN video_location vl ON vl.jav_id = jtm.jav_id").
@@ -836,7 +837,7 @@ func (store *Store) listJavTagsForProviders(ctx context.Context, directoryIDs []
 		query = query.Where("jtm.jav_tag_id IS NOT NULL OR NOT EXISTS (SELECT 1 FROM jav_tag_map jtm_any WHERE jtm_any.jav_tag_id = jt.id)")
 	}
 	if err := query.
-		Group("jt.id, jt.name, jt.category_id, jtc.name, jt.sort_order, jt.color, jt.is_user").
+		Group("jt.id, jt.name, jt.category_id, jtc.name, jt.sort_order, jt.color, jt.is_user, jt.is_favorite").
 		Order("jt.name").
 		Scan(&tags).Error; err != nil {
 		return nil, fmt.Errorf("list jav tags: %w", err)
@@ -882,7 +883,7 @@ func (store *Store) listJavTagsScopedForProviders(ctx context.Context, providers
 	isUser := outputProvider == int(metadata.ProviderUser)
 	query := store.conn.WithContext(ctx).
 		Table("jav_tag jt").
-		Select("jt.id, jt.name, jt.category_id, jtc.name AS category, jt.sort_order, COALESCE(jt.color, '') AS color, COALESCE(jt.is_user, 0) AS is_user, ? AS provider, COUNT(DISTINCT matched.id) AS count", outputProvider).
+		Select("jt.id, jt.name, jt.category_id, jtc.name AS category, jt.sort_order, COALESCE(jt.color, '') AS color, COALESCE(jt.is_user, 0) AS is_user, COALESCE(jt.is_favorite, 0) AS is_favorite, ? AS provider, COUNT(DISTINCT matched.id) AS count", outputProvider).
 		Joins("LEFT JOIN jav_tag_map jtm ON jtm.jav_tag_id = jt.id AND jtm.provider IN ?", providers).
 		Joins("LEFT JOIN jav_tag_category jtc ON jtc.id = jt.category_id").
 		Joins("LEFT JOIN (?) matched ON matched.id = jtm.jav_id", matched).
@@ -891,7 +892,7 @@ func (store *Store) listJavTagsScopedForProviders(ctx context.Context, providers
 		query = query.Where("jtm.jav_tag_id IS NOT NULL OR NOT EXISTS (SELECT 1 FROM jav_tag_map jtm_any WHERE jtm_any.jav_tag_id = jt.id)")
 	}
 	if err := query.
-		Group("jt.id, jt.name, jt.category_id, jtc.name, jt.sort_order, jt.color, jt.is_user").
+		Group("jt.id, jt.name, jt.category_id, jtc.name, jt.sort_order, jt.color, jt.is_user, jt.is_favorite").
 		Order("jt.name").
 		Scan(&tags).Error; err != nil {
 		return nil, fmt.Errorf("list jav tags scoped: %w", err)
