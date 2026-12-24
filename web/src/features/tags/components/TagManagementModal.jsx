@@ -777,7 +777,7 @@ export default function TagManagementModal({
                 </div>
               </Tooltip>
               {editMode && (
-                <span className="inline-flex shrink-0 items-center">
+                <span className="inline-flex shrink-0 items-center pr-0 transition-all duration-200 ease-out group-hover/tag:pr-1">
                   {canRename && onSetTagColor && (
                     <button
                       type="button"
