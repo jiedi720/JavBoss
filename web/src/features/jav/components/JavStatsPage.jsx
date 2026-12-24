@@ -551,7 +551,8 @@ export default function JavStatsPage({ query = '', onOpenStudio, onOpenSeries, o
     hoverDayRef.current = null
     setDayHoverAnchorEl(null)
     setDayHoverPos(null)
-  }, [])
+    if (!pinnedDayKey) setSelectedDate('')
+  }, [pinnedDayKey])
 
   const scheduleDayHoverClose = useCallback(() => {
     // A pinned (clicked) day never closes on pointer leave.
@@ -562,6 +563,14 @@ export default function JavStatsPage({ query = '', onOpenStudio, onOpenSeries, o
       dayHoverTimerRef.current = null
     }, 260)
   }, [clearDayHover, pinnedDayKey])
+
+  const handleTrendLeave = useCallback(() => {
+    if (!pinnedDayKey) {
+      setSelectedDate('')
+      setDayItems(null)
+    }
+    scheduleDayHoverClose()
+  }, [pinnedDayKey, scheduleDayHoverClose])
   // A clicked day stays open until dismissed; hovering only previews.
   useEffect(() => {
     if (!pinnedDayKey) return undefined
@@ -762,7 +771,7 @@ export default function JavStatsPage({ query = '', onOpenStudio, onOpenSeries, o
                   days={trendDays}
                   range={trendRange}
                   onHoverDay={handleTrendHover}
-                  onLeaveDay={scheduleDayHoverClose}
+                  onLeaveDay={handleTrendLeave}
                 />
             )}
           </section>
@@ -1311,6 +1320,78 @@ export default function JavStatsPage({ query = '', onOpenStudio, onOpenSeries, o
         <section className="flex min-h-[18rem] min-w-0 flex-col rounded-lg border border-zinc-200 bg-white p-4 dark:border-ui-border dark:bg-ui-surface 2xl:min-h-0">
           <div className="mb-2 flex shrink-0 items-baseline justify-between">
             <h2 className="text-sm font-semibold text-zinc-900 dark:text-ui-text">
+              {zh('女优观看时长排行', 'Actress watch ranking')}
+            </h2>
+            <span className="text-[11px] text-zinc-400 dark:text-ui-faint">
+              {zh(`共 ${visibleIdolRanking.length} 位`, `${visibleIdolRanking.length} actresses`)}
+            </span>
+          </div>
+          {visibleIdolRanking.length === 0 ? (
+            <p className="py-6 text-center text-[12px] text-zinc-400 dark:text-ui-faint">
+              {zh('还没有观看时长记录', 'No watch time yet')}
+            </p>
+          ) : (
+            <ol className="max-h-[26rem] min-h-0 flex-1 2xl:max-h-none space-y-1 overflow-y-auto overflow-x-hidden pr-8">
+              {visibleIdolRanking.map((item, index) => {
+                const top = visibleIdolRanking[0]?.seconds || 1
+                const width = Math.max(4, Math.round(((item.seconds || 0) / top) * 100))
+                const favGroups = favIdolGroupsById[Number(item.idol_id)] || []
+                const isFavIdol = favGroups.length > 0
+                const blacklisted = isBlacklistedActress(blockedActresses, item.name)
+                const rowTitle = [
+                  isFavIdol ? zh(`收藏女优 · 收藏夹：${favGroups.join('、')}`, `Favorite actress · ${favGroups.join(', ')}`) : '',
+                  blacklisted ? zh('已拉黑', 'Blacklisted') : '',
+                ].filter(Boolean).join(' · ') || undefined
+                return (
+                  <li key={item.idol_id} className="relative overflow-hidden rounded">
+                    <div
+                      aria-hidden="true"
+                      className={`pointer-events-none absolute inset-y-0 left-0 rounded ${
+                        isFavIdol ? 'bg-amber-400/30 dark:bg-amber-400/25' : 'bg-emerald-500/12'
+                      }`}
+                      style={{ width: `${width}%` }}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => openIdolDetail?.({ id: item.idol_id })}
+                      onMouseEnter={(event) => handleIdolHoverStart(item, event)}
+                      onMouseLeave={scheduleHoverClose}
+                      className="relative z-10 flex w-full items-center gap-1.5 rounded px-1 py-1 text-left transition hover:bg-zinc-50/60 dark:hover:bg-ui-hover/60"
+                    >
+                      <span className="w-5 shrink-0 text-center text-[11px] font-medium text-zinc-400 dark:text-ui-faint">
+                        {index + 1}
+                      </span>
+                      <div className="relative w-[128px] min-w-[56px] shrink pr-1">
+                        <div
+                          data-fav-idol={isFavIdol ? 'true' : undefined}
+                          className={`relative py-0.5 pl-1 text-[12px] ${
+                            isFavIdol
+                              ? 'font-semibold text-[#b45309] dark:text-[#fcd34d]'
+                              : 'font-medium text-zinc-800 dark:text-ui-text'
+                          } ${blacklisted ? 'line-through decoration-red-500/80 decoration-[1.5px]' : ''}`}
+                          title={rowTitle}
+                        >
+                          <span className="truncate">{item.name || '—'}</span>
+                        </div>
+                      </div>
+                      <span className="w-[52px] shrink-0 whitespace-nowrap text-[11px] text-zinc-400 dark:text-ui-faint">
+                        {zh(`${item.titles || 0} 部`, `${item.titles || 0} titles`)}
+                      </span>
+                      <span className="min-w-0 flex-1" />
+                      <span className="shrink-0 whitespace-nowrap pl-2 text-right text-[11px] text-zinc-500 dark:text-ui-faint">
+                        {formatDuration(item.seconds)}
+                      </span>
+                    </button>
+                  </li>
+                )
+              })}
+            </ol>
+          )}
+        </section>
+
+        <section className="flex min-h-[18rem] min-w-0 flex-col rounded-lg border border-zinc-200 bg-white p-4 dark:border-ui-border dark:bg-ui-surface 2xl:min-h-0">
+          <div className="mb-2 flex shrink-0 items-baseline justify-between">
+            <h2 className="text-sm font-semibold text-zinc-900 dark:text-ui-text">
               {zh('高潮次数排行', 'Orgasm count ranking')}
             </h2>
             <span className="text-[11px] text-zinc-400 dark:text-ui-faint">
@@ -1392,81 +1473,6 @@ export default function JavStatsPage({ query = '', onOpenStudio, onOpenSeries, o
                             {zh(`${item.count || 0} 次`, `${item.count || 0} times`)}
                           </span>
                         </Tooltip>
-                      </span>
-                    </button>
-                  </li>
-                )
-              })}
-            </ol>
-          )}
-        </section>
-
-        <section className="flex min-h-[18rem] min-w-0 flex-col rounded-lg border border-zinc-200 bg-white p-4 dark:border-ui-border dark:bg-ui-surface 2xl:min-h-0">
-          <div className="mb-2 flex shrink-0 items-baseline justify-between">
-            <h2 className="text-sm font-semibold text-zinc-900 dark:text-ui-text">
-              {zh('女优观看时长排行', 'Actress watch ranking')}
-            </h2>
-            <span className="text-[11px] text-zinc-400 dark:text-ui-faint">
-              {zh(`共 ${visibleIdolRanking.length} 位`, `${visibleIdolRanking.length} actresses`)}
-            </span>
-          </div>
-          {visibleIdolRanking.length === 0 ? (
-            <p className="py-6 text-center text-[12px] text-zinc-400 dark:text-ui-faint">
-              {zh('还没有观看时长记录', 'No watch time yet')}
-            </p>
-          ) : (
-            <ol className="max-h-[26rem] min-h-0 flex-1 2xl:max-h-none space-y-1 overflow-y-auto overflow-x-hidden pr-8">
-              {visibleIdolRanking.map((item, index) => {
-                const top = visibleIdolRanking[0]?.seconds || 1
-                const width = Math.max(4, Math.round(((item.seconds || 0) / top) * 100))
-                const favGroups = favIdolGroupsById[Number(item.idol_id)] || []
-                const isFavIdol = favGroups.length > 0
-                const blacklisted = isBlacklistedActress(blockedActresses, item.name)
-                const rowTitle = [
-                  isFavIdol ? zh(`收藏女优 · 收藏夹：${favGroups.join('、')}`, `Favorite actress · ${favGroups.join(', ')}`) : '',
-                  blacklisted ? zh('已拉黑', 'Blacklisted') : '',
-                ].filter(Boolean).join(' · ') || undefined
-                return (
-                  <li key={item.idol_id}>
-                    <button
-                      type="button"
-                      onClick={() => openIdolDetail?.({ id: item.idol_id })}
-                      onMouseEnter={(event) => handleIdolHoverStart(item, event)}
-                      onMouseLeave={scheduleHoverClose}
-                      className="flex w-full items-center gap-1.5 rounded px-1 py-1 text-left transition hover:bg-zinc-50 dark:hover:bg-ui-hover"
-                    >
-                      <span className="w-5 shrink-0 text-center text-[11px] font-medium text-zinc-400 dark:text-ui-faint">
-                        {index + 1}
-                      </span>
-                      <div className="relative w-[128px] min-w-[56px] shrink pr-1">
-                        <div
-                          className={`absolute inset-y-0 left-0 rounded ${isFavIdol ? 'bg-amber-400/30 dark:bg-amber-400/25' : 'bg-emerald-500/12'}`}
-                          style={{ width: `${width}%` }}
-                        />
-                        <div
-                          data-fav-idol={isFavIdol ? 'true' : undefined}
-                          className={`relative py-0.5 pl-1 text-[12px] font-medium ${
-                            isFavIdol ? 'rounded text-amber-900 dark:text-amber-100' : 'text-zinc-800 dark:text-ui-text'
-                          } ${blacklisted ? 'line-through decoration-red-500/80 decoration-[1.5px]' : ''}`}
-                          title={rowTitle}
-                          style={
-                            isFavIdol
-                              ? {
-                                  background:
-                                    'linear-gradient(90deg, rgba(251, 191, 36, 0.38), rgba(251, 191, 36, 0.12))',
-                                }
-                              : undefined
-                          }
-                        >
-                          <span className="truncate">{item.name || '—'}</span>
-                        </div>
-                      </div>
-                      <span className="w-[52px] shrink-0 whitespace-nowrap text-[11px] text-zinc-400 dark:text-ui-faint">
-                        {zh(`${item.titles || 0} 部`, `${item.titles || 0} titles`)}
-                      </span>
-                      <span className="min-w-0 flex-1" />
-                      <span className="shrink-0 whitespace-nowrap pl-2 text-right text-[11px] text-zinc-500 dark:text-ui-faint">
-                        {formatDuration(item.seconds)}
                       </span>
                     </button>
                   </li>
