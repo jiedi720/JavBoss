@@ -26,19 +26,27 @@ type PeachPlayItem struct {
 
 // PeachPlayStats aggregates the play-time numbers recorded by the local Peach
 // container, using the exact same ledger sum as Peach's own consumption stats.
+type PeachActivityHour struct {
+	Weekday int `json:"weekday"`
+	Hour    int `json:"hour"`
+	Count   int `json:"count"`
+}
+
 type PeachPlayStats struct {
-	OK                 bool            `json:"ok"`
-	Error              string          `json:"error,omitempty"`
-	PeachHealthy       bool            `json:"peach_healthy"`
-	PlaySeconds        float64         `json:"play_seconds"`
-	LibraryPlaySeconds float64         `json:"library_play_seconds"`
-	OnlinePlaySeconds  float64         `json:"online_play_seconds"`
-	LibraryPlayedItems int64           `json:"library_played_items"`
-	PlayCountTotal     int64           `json:"play_count_total"`
-	LastPlayedAt       string          `json:"last_played_at,omitempty"`
-	LedgerUpdatedAt    string          `json:"ledger_updated_at"`
-	FetchedAt          string          `json:"fetched_at"`
-	Items              []PeachPlayItem `json:"items"`
+	OK                 bool                `json:"ok"`
+	Error              string              `json:"error,omitempty"`
+	PeachHealthy       bool                `json:"peach_healthy"`
+	PlaySeconds        float64             `json:"play_seconds"`
+	LibraryPlaySeconds float64             `json:"library_play_seconds"`
+	OnlinePlaySeconds  float64             `json:"online_play_seconds"`
+	LibraryPlayedItems int64               `json:"library_played_items"`
+	PlayCountTotal     int64               `json:"play_count_total"`
+	LastPlayedAt       string              `json:"last_played_at,omitempty"`
+	LedgerUpdatedAt    string              `json:"ledger_updated_at"`
+	FetchedAt          string              `json:"fetched_at"`
+	Items              []PeachPlayItem     `json:"items"`
+	ActivityHours      []PeachActivityHour `json:"activity_hours"`
+	ActivityTimezone   string              `json:"activity_timezone"`
 }
 
 var (
@@ -186,6 +194,46 @@ func readPeachLedger(ctx context.Context, path string) (*PeachPlayStats, error) 
 	if err := rows.Err(); err != nil {
 		return nil, err
 	}
+
+	// Replicate Peach's _play_activity: each work's LAST playback timestamp lands
+	// in one (weekday, hour) slot in Peach's local timezone (Peach container runs UTC).
+	var matrix [7][24]int
+	addStamp := func(ts float64) {
+		if ts <= 0 {
+			return
+		}
+		sec := int64(ts)
+		nsec := int64((ts - float64(sec)) * float64(time.Second))
+		tm := time.Unix(sec, nsec).In(time.UTC)
+		wd := (int(tm.Weekday()) + 6) % 7 // Python weekday(): Mon=0 .. Sun=6
+		matrix[wd][tm.Hour()]++
+	}
+	scanStamps := func(query string) {
+		rows, qerr := db.QueryContext(ctx, query)
+		if qerr != nil {
+			return
+		}
+		defer rows.Close()
+		for rows.Next() {
+			var ts sql.NullFloat64
+			if rows.Scan(&ts) == nil && ts.Valid {
+				addStamp(ts.Float64)
+			}
+		}
+	}
+	scanStamps(`SELECT CAST(last_played AS REAL) FROM asset WHERE last_played IS NOT NULL`)
+	if hasFollow > 0 {
+		scanStamps(`SELECT CAST(last_played AS REAL) FROM follow_playback WHERE last_played IS NOT NULL`)
+	}
+	out.ActivityHours = []PeachActivityHour{}
+	for w := 0; w < 7; w++ {
+		for h := 0; h < 24; h++ {
+			if matrix[w][h] > 0 {
+				out.ActivityHours = append(out.ActivityHours, PeachActivityHour{Weekday: w, Hour: h, Count: matrix[w][h]})
+			}
+		}
+	}
+	out.ActivityTimezone = "UTC+00:00"
 
 	// Ledger freshness: prefer -wal mtime when non-zero size, else main db mtime.
 	var newestMod time.Time

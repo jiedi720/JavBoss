@@ -736,7 +736,7 @@ export default function JavStatsPage({ query = '', onOpenStudio, onOpenSeries, o
             <div className="mb-3 flex shrink-0 items-center justify-between gap-3">
               <div className="flex items-center gap-2">
                 <h2 className="text-sm font-semibold text-zinc-900 dark:text-ui-text">
-                  {calCardTab === 'peach' ? zh('Peach 播放时间', 'Peach playback time') : zh('观看日历', 'Watch calendar')}
+                  {calCardTab === 'peach' ? 'Peach' : zh('观看日历', 'Watch calendar')}
                 </h2>
                 <div className="inline-flex rounded-md bg-zinc-100 p-0.5 text-[11px] dark:bg-ui-muted" role="group" aria-label="Calendar card switch">
                   <button

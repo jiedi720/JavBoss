@@ -1,35 +1,23 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import RefreshRoundedIcon from '@mui/icons-material/RefreshRounded'
 import { apiFetch } from '@/api/client'
 import { zh } from '@/utils/i18n'
 
-function formatPeachSeconds(seconds) {
-  const total = Math.max(0, Math.round(Number(seconds) || 0))
-  if (total < 60) return zh(`${total} 秒`, `${total}s`)
-  const m = Math.floor(total / 60)
-  const s = total % 60
-  if (m < 60) return s > 0 ? zh(`${m} 分 ${s} 秒`, `${m}m ${s}s`) : zh(`${m} 分`, `${m}m`)
-  const h = Math.floor(m / 60)
-  const rm = m % 60
-  return rm > 0 ? zh(`${h} 小时 ${rm} 分`, `${h}h ${rm}m`) : zh(`${h} 小时`, `${h}h`)
-}
-
-function formatMDHM(iso) {
-  const s = String(iso || '')
-  if (s.length < 16) return '—'
-  return s.slice(5, 16).replace('T', ' ')
-}
+// Exact geometry & formula from Peach's heat-card component:
+// size=14, step=17, left=30, top=18, rx=3, share=count/maxCount, total=sum(count).
+const WEEKS_ZH = ['周一', '周二', '周三', '周四', '周五', '周六', '周日']
+const WEEKS_EN = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
 
 function formatHM(iso) {
   const s = String(iso || '')
-  if (s.length < 19) return '—'
-  return s.slice(11, 19)
+  return s.length >= 19 ? s.slice(11, 19) : '—'
 }
 
 export default function PeachPlaybackPanel() {
   const [stats, setStats] = useState(null)
   const [loading, setLoading] = useState(true)
   const [refreshing, setRefreshing] = useState(false)
+  const [hovered, setHovered] = useState(null)
   const mountedRef = useRef(true)
 
   const load = useCallback(async (fresh = false) => {
@@ -61,52 +49,50 @@ export default function PeachPlaybackPanel() {
     }
   }, [load])
 
-  if (loading && !stats) {
-    return (
-      <div className="flex h-full items-center justify-center text-xs text-zinc-400 dark:text-ui-faint">
-        {zh('正在读取 Peach 播放时间…', 'Loading Peach playback time...')}
-      </div>
-    )
-  }
+  const grid = useMemo(() => {
+    const matrix = Array.from({ length: 7 }, () => Array(24).fill(0))
+    for (const item of stats?.activity_hours || []) {
+      const w = Number(item?.weekday)
+      const h = Number(item?.hour)
+      const c = Number(item?.count)
+      if (
+        Number.isInteger(w) && w >= 0 && w <= 6 &&
+        Number.isInteger(h) && h >= 0 && h <= 23 &&
+        Number.isFinite(c) && c >= 0
+      ) {
+        matrix[w][h] += c
+      }
+    }
+    const flat = matrix.flat()
+    const maxCount = Math.max(1, ...flat)
+    const total = flat.reduce((sum, v) => sum + v, 0)
+    return { matrix, maxCount, total }
+  }, [stats?.activity_hours])
 
-  if (!stats || !stats.ok) {
-    return (
-      <div className="flex h-full flex-col items-center justify-center gap-2 text-center">
-        <p className="max-w-[260px] break-all text-xs text-zinc-500 dark:text-ui-secondary">
-          {zh('暂时读不到 Peach 账本数据：', 'Could not read Peach ledger: ')}
-          {stats?.error || zh('未知错误', 'unknown error')}
-        </p>
-        <button
-          type="button"
-          onClick={() => void load(true)}
-          className="rounded border border-zinc-200 px-3 py-1 text-xs text-zinc-700 hover:bg-zinc-50 dark:border-ui-border dark:text-ui-text dark:hover:bg-ui-hover"
-        >
-          {zh('重试', 'Retry')}
-        </button>
-      </div>
-    )
-  }
+  const weekLabels = zh(WEEKS_ZH, WEEKS_EN)
+  const activeCell = hovered ? grid.matrix[hovered.w]?.[hovered.h] ?? 0 : null
+  const figureText = String(activeCell !== null ? activeCell : grid.total)
+  const noteText = hovered
+    ? `${weekLabels[hovered.w]} ${hovered.h}:00`
+    : zh(`个作品`, 'videos')
 
   return (
     <div className="flex h-full min-h-0 flex-col overflow-hidden" data-testid="peach-playback-panel">
-      {/* Status + refresh line */}
-      <div className="flex shrink-0 items-center justify-between gap-2 text-[11px] leading-5 text-zinc-500 dark:text-ui-faint">
+      <div className="mb-1.5 flex shrink-0 items-center justify-between gap-2 text-[10px] leading-4 text-zinc-500 dark:text-ui-faint">
         <div className="flex items-center gap-1.5">
           <span
-            className={`inline-block h-1.5 w-1.5 rounded-full ${stats.peach_healthy ? 'bg-emerald-500' : 'bg-amber-500'}`}
+            className={`inline-block h-1.5 w-1.5 rounded-full ${stats?.peach_healthy ? 'bg-emerald-500' : 'bg-amber-500'}`}
             aria-hidden="true"
           />
-          <span className={stats.peach_healthy ? 'text-emerald-700 dark:text-emerald-300' : 'text-amber-700 dark:text-amber-300'}>
-            {stats.peach_healthy ? zh('peach 运行中', 'peach running') : zh('peach HTTP 未响应', 'peach HTTP offline')}
-          </span>
+          <span>{stats?.peach_healthy ? zh('peach 运行中', 'peach running') : zh('peach HTTP 未响应', 'peach HTTP offline')}</span>
           <span className="text-zinc-300 dark:text-ui-faint">·</span>
-          <span title={zh('账本最近写入时间', 'Last ledger write time')}>{formatHM(stats.ledger_updated_at)}</span>
+          <span>{zh('账本更新', 'Updated')} {formatHM(stats?.ledger_updated_at)}</span>
         </div>
         <button
           type="button"
           onClick={() => void load(true)}
           disabled={refreshing}
-          aria-label={zh('刷新 Peach 播放时间', 'Refresh Peach play time')}
+          aria-label={zh('刷新 Peach 播放时间卡片', 'Refresh Peach play time card')}
           className="inline-flex items-center gap-0.5 rounded px-1 text-zinc-500 hover:bg-zinc-100 hover:text-zinc-700 disabled:opacity-50 dark:text-ui-faint dark:hover:bg-ui-hover dark:hover:text-ui-text"
         >
           <RefreshRoundedIcon sx={{ fontSize: 12 }} className={refreshing ? 'animate-spin' : ''} />
@@ -114,78 +100,111 @@ export default function PeachPlaybackPanel() {
         </button>
       </div>
 
-      {/* Compact total hero */}
-      <div className="mt-1 flex shrink-0 items-center justify-between gap-2 rounded-lg border border-orange-200/70 bg-orange-50/80 px-2.5 py-1.5 dark:border-orange-400/20 dark:bg-orange-500/10">
-        <div className="min-w-0">
-          <div className="text-[11px] font-medium text-orange-700 dark:text-orange-300">
-            {zh('peach 累计播放时间', 'Peach total playback time')}
+      {loading && !stats ? (
+        <div className="flex flex-1 items-center justify-center text-xs text-zinc-400 dark:text-ui-faint">
+          {zh('正在读取…', 'Loading...')}
+        </div>
+      ) : !stats || !stats.ok ? (
+        <div className="flex flex-1 flex-col items-center justify-center gap-2 text-center">
+          <p className="max-w-[260px] text-xs text-zinc-500 dark:text-ui-secondary">
+            {zh('读取 Peach 账本失败：', 'Failed to read Peach ledger: ')}
+            {stats?.error || ''}
+          </p>
+          <button
+            type="button"
+            onClick={() => void load(true)}
+            className="rounded border border-zinc-200 px-3 py-1 text-xs text-zinc-700 hover:bg-zinc-50 dark:border-ui-border dark:text-ui-text"
+          >
+            {zh('重试', 'Retry')}
+          </button>
+        </div>
+      ) : (
+        <section
+          className="flex min-h-0 flex-1 flex-col rounded-xl bg-[#f7f7f7] p-3 dark:bg-ui-muted/30"
+          data-testid="peach-playtimes-card"
+          onPointerLeave={() => setHovered(null)}
+        >
+          <header className="flex shrink-0 items-end justify-between gap-3">
+            <span className="flex min-w-0 flex-col gap-0.5">
+              <h3 className="text-xs font-semibold leading-4 text-zinc-900 dark:text-ui-text">
+                {zh('播放时间', 'Play times')}
+              </h3>
+              <b className="text-2xl font-medium leading-7 tabular-nums text-zinc-900 dark:text-ui-text">
+                {figureText}
+              </b>
+            </span>
+            <small className="pb-0.5 text-[11px] text-zinc-500 dark:text-ui-faint">{noteText}</small>
+          </header>
+
+          <div className="mt-1 flex min-h-0 flex-1 items-center justify-center">
+            <svg
+              role="img"
+              aria-label={zh('播放时间', 'Play times')}
+              viewBox="0 0 438 137"
+              className="h-full max-h-[124px] w-auto max-w-full"
+            >
+              {weekLabels.map((label, row) => (
+                <text
+                  key={`wk-${row}`}
+                  x="0"
+                  y={25 + row * 17}
+                  dominantBaseline="middle"
+                  className="fill-zinc-500 dark:fill-zinc-400"
+                  style={{ fontSize: 10 }}
+                >
+                  {label}
+                </text>
+              ))}
+              {Array.from({ length: 24 }, (_, hour) =>
+                hour % 2 === 1 ? null : (
+                  <text
+                    key={`hr-${hour}`}
+                    x={30 + hour * 17}
+                    y="8"
+                    dominantBaseline="middle"
+                    className="fill-zinc-500 dark:fill-zinc-400"
+                    style={{ fontSize: 9 }}
+                  >
+                    {hour}
+                  </text>
+                )
+              )}
+              {grid.matrix.map((rowArr, w) =>
+                rowArr.map((count, hour) => {
+                  const share = count / grid.maxCount
+                  const idx = w * 24 + hour
+                  return (
+                    <rect
+                      key={`c-${idx}`}
+                      x={30 + hour * 17}
+                      y={18 + w * 17}
+                      width={14}
+                      height={14}
+                      rx={3}
+                      fillOpacity={share > 0 ? share : 1}
+                      className={
+                        share > 0
+                          ? 'fill-[#b45ce0] dark:fill-[#c57af0]'
+                          : 'fill-zinc-200 dark:fill-zinc-700/50'
+                      }
+                      onPointerEnter={() => setHovered({ w, h: hour })}
+                      onFocus={() => setHovered({ w, h: hour })}
+                      onBlur={() => setHovered(null)}
+                    >
+                      <title>{`${weekLabels[w]} ${hour}:00 · ${zh(`${count} 个作品`, `${count} videos`)}`}</title>
+                    </rect>
+                  )
+                })
+              )}
+            </svg>
           </div>
-          {stats.last_played_at ? (
-            <div className="text-[10px] tabular-nums text-zinc-500 dark:text-ui-faint">
-              {zh(`最近播放 ${formatMDHM(stats.last_played_at)}`, `Last played ${formatMDHM(stats.last_played_at)}`)}
-            </div>
-          ) : null}
-        </div>
-        <div className="shrink-0 text-lg font-bold tabular-nums text-orange-700 dark:text-orange-300">
-          {formatPeachSeconds(stats.play_seconds)}
-        </div>
-      </div>
 
-      {/* 4 compact inline stats */}
-      <div className="mt-1.5 grid shrink-0 grid-cols-2 gap-1.5">
-        <div className="flex items-baseline justify-between rounded border border-zinc-100 bg-zinc-50/80 px-2 py-1 text-[10px] dark:border-ui-border dark:bg-ui-muted/40">
-          <span className="text-zinc-400 dark:text-ui-faint">{zh('本地播放', 'Local play')}</span>
-          <span className="font-semibold tabular-nums text-zinc-800 dark:text-ui-text">{formatPeachSeconds(stats.library_play_seconds)}</span>
-        </div>
-        <div className="flex items-baseline justify-between rounded border border-zinc-100 bg-zinc-50/80 px-2 py-1 text-[10px] dark:border-ui-border dark:bg-ui-muted/40">
-          <span className="text-zinc-400 dark:text-ui-faint">{zh('在线播放', 'Online play')}</span>
-          <span className="font-semibold tabular-nums text-zinc-800 dark:text-ui-text">{formatPeachSeconds(stats.online_play_seconds)}</span>
-        </div>
-        <div className="flex items-baseline justify-between rounded border border-zinc-100 bg-zinc-50/80 px-2 py-1 text-[10px] dark:border-ui-border dark:bg-ui-muted/40">
-          <span className="text-zinc-400 dark:text-ui-faint">{zh('播过作品', 'Played items')}</span>
-          <span className="font-semibold tabular-nums text-zinc-800 dark:text-ui-text">{stats.library_played_items || 0}{zh(' 部', '')}</span>
-        </div>
-        <div className="flex items-baseline justify-between rounded border border-zinc-100 bg-zinc-50/80 px-2 py-1 text-[10px] dark:border-ui-border dark:bg-ui-muted/40">
-          <span className="text-zinc-400 dark:text-ui-faint">{zh('播放次数', 'Play count')}</span>
-          <span className="font-semibold tabular-nums text-zinc-800 dark:text-ui-text">{stats.play_count_total || 0}{zh(' 次', '')}</span>
-        </div>
-      </div>
-
-      {/* Bounded, scrollable recent list */}
-      <div className="mt-1.5 flex min-h-0 flex-1 flex-col">
-        <div className="mb-0.5 shrink-0 text-[10px] font-medium text-zinc-500 dark:text-ui-faint">
-          {zh('最近播放作品', 'Recent playback')}
-        </div>
-        {!stats.items || stats.items.length === 0 ? (
-          <p className="py-2 text-center text-xs text-zinc-400 dark:text-ui-faint">{zh('还没有播放记录', 'No playback yet')}</p>
-        ) : (
-          <ul className="min-h-0 flex-1 divide-y divide-zinc-100 overflow-y-auto pr-1 dark:divide-ui-border" data-testid="peach-recent-list">
-            {stats.items.map((item) => {
-              const ratio = item.max_reached > 0 && item.max_reached <= 1
-                ? item.max_reached
-                : item.duration > 0 ? Math.min(1, (item.play_seconds || 0) / item.duration) : 0
-              return (
-                <li key={`${item.code || item.name}-${item.id}`} className="py-1">
-                  <div className="flex items-center justify-between gap-2 text-[11px] leading-4">
-                    <span className="truncate font-medium text-zinc-800 dark:text-ui-text" title={item.name || item.code}>
-                      {item.code || item.name || '—'}
-                    </span>
-                    <span className="shrink-0 tabular-nums text-orange-700 dark:text-orange-300">
-                      {formatPeachSeconds(item.play_seconds)}
-                    </span>
-                  </div>
-                  <div className="mt-0.5 flex items-center gap-1.5 text-[10px] leading-3 text-zinc-400 dark:text-ui-faint">
-                    <div className="h-1 w-10 shrink-0 overflow-hidden rounded-full bg-zinc-100 dark:bg-ui-muted">
-                      <div className="h-full rounded-full bg-orange-400/80" style={{ width: `${Math.round(ratio * 100)}%` }} />
-                    </div>
-                    <span className="tabular-nums">{zh(`上次播放 ${formatMDHM(item.last_played_at)}`, `Last played ${formatMDHM(item.last_played_at)}`)}</span>
-                  </div>
-                </li>
-              )
-            })}
-          </ul>
-        )}
-      </div>
+          <footer className="mt-1 flex shrink-0 items-center justify-between text-[10px] leading-4 text-zinc-500 dark:text-ui-faint">
+            <span>{zh('星期 × 小时', 'Day × hour')}</span>
+            <span>{stats.activity_timezone || 'UTC+00:00'}</span>
+          </footer>
+        </section>
+      )}
     </div>
   )
 }

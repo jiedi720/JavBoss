@@ -18,6 +18,9 @@ import MergeTypeOutlinedIcon from '@mui/icons-material/MergeTypeOutlined'
 import HistoryOutlinedIcon from '@mui/icons-material/HistoryOutlined'
 import SaveOutlinedIcon from '@mui/icons-material/SaveOutlined'
 import DeleteOutlineIcon from '@mui/icons-material/DeleteOutline'
+import StarRoundedIcon from '@mui/icons-material/StarRounded'
+import StarBorderRoundedIcon from '@mui/icons-material/StarBorderRounded'
+import { useStore } from '@/store'
 
 import AppModal from '@/shared/ui/AppModal'
 import SortableList from '@/shared/ui/SortableList'
@@ -137,6 +140,18 @@ export default function TagManagementModal({
   const [dragOverTagId, setDragOverTagId] = useState(null)
   const [dropCategoryName, setDropCategoryName] = useState(null)
   const [batchError, setBatchError] = useState('')
+  const javTagOptionsForFav = useStore((state) => state.javTagOptions)
+  const setJavTagFavoriteInStore = useStore((state) => state.setJavTagFavorite)
+  const [favBusyId, setFavBusyId] = useState(null)
+  const favoriteTagIds = useMemo(
+    () =>
+      new Set(
+        (Array.isArray(javTagOptionsForFav) ? javTagOptionsForFav : [])
+          .filter((item) => item?.is_favorite)
+          .map((item) => Number(item.id))
+      ),
+    [javTagOptionsForFav]
+  )
   const [deletingId, setDeletingId] = useState(null)
   const [organizing, setOrganizing] = useState(false)
   const [actionMessage, setActionMessage] = useState('')
@@ -640,7 +655,9 @@ export default function TagManagementModal({
                 tagColor ? 'skeuo-tag--custom-color' : ''
               } ${interactiveTagClass} ${editMode ? 'skeuo-tag--edit-mode' : ''} ${
                 editMode && selectedTagIds.includes(t.id) ? 'skeuo-tag--selected' : ''
-              } ${dragOverTagId === t.id ? 'ring-2 ring-ui-primary' : ''}`}
+              } ${dragOverTagId === t.id ? 'ring-2 ring-ui-primary' : ''} ${
+                favoriteTagIds.has(Number(t.id)) || t.is_favorite ? 'skeuo-tag--fav' : ''
+              }`}
               style={tagColor ? { '--tag-color': tagColor } : undefined}
               onMouseEnter={() => {
                 if (editMode) setHoverTagId(t.id)
@@ -685,6 +702,54 @@ export default function TagManagementModal({
                   {!editMode && count !== null && <span className="skeuo-tag-count">{count}</span>}
                 </button>
               </Tooltip>
+              <IconButton
+                size="small"
+                type="button"
+                aria-label={
+                  favoriteTagIds.has(Number(t.id)) || t.is_favorite
+                    ? zh(`取消收藏标签：${t.name}`, `Unfavorite tag: ${t.name}`)
+                    : zh(`收藏标签：${t.name}`, `Favorite tag: ${t.name}`)
+                }
+                title={
+                  favoriteTagIds.has(Number(t.id)) || t.is_favorite
+                    ? zh('取消收藏标签', 'Unfavorite tag')
+                    : zh('收藏标签', 'Favorite tag')
+                }
+                aria-pressed={favoriteTagIds.has(Number(t.id)) || Boolean(t.is_favorite)}
+                data-testid={`tag-fav-btn-${t.id}`}
+                disabled={favBusyId === t.id}
+                className="skeuo-tag-action skeuo-tag-favorite"
+                sx={{
+                  borderRadius: 0,
+                  padding: 0,
+                  width: '1.5rem',
+                  height: '1.5rem',
+                }}
+                onClick={async (event) => {
+                  event.preventDefault()
+                  event.stopPropagation()
+                  if (favBusyId === t.id) return
+                  const currentFav = favoriteTagIds.has(Number(t.id)) || Boolean(t.is_favorite)
+                  setFavBusyId(t.id)
+                  setBatchError('')
+                  try {
+                    await setJavTagFavoriteInStore(t.id, !currentFav)
+                  } catch (err) {
+                    setBatchError(getErrorMessage(err))
+                  } finally {
+                    setFavBusyId(null)
+                  }
+                }}
+              >
+                {favoriteTagIds.has(Number(t.id)) || t.is_favorite ? (
+                  <StarRoundedIcon fontSize="inherit" className="h-3.5 w-3.5 text-amber-500" />
+                ) : (
+                  <StarBorderRoundedIcon
+                    fontSize="inherit"
+                    className="h-3.5 w-3.5 text-slate-400 hover:text-amber-500 dark:text-ui-faint"
+                  />
+                )}
+              </IconButton>
               {editMode && canRename && onSetTagColor && (
                 <IconButton
                   size="small"

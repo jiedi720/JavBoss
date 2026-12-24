@@ -50,4 +50,14 @@ func TestPeachLedgerRead(t *testing.T) {
 	if stats.LastPlayedAt == "" {
 		t.Fatalf("LastPlayedAt empty")
 	}
+	// 1797143844.5 UTC = Sunday 06:37 UTC -> weekday=6, hour=6 (Python weekday Mon=0).
+	foundCell := false
+	for _, h := range stats.ActivityHours {
+		if h.Weekday == 6 && h.Hour == 6 && h.Count == 1 {
+			foundCell = true
+		}
+	}
+	if !foundCell {
+		t.Fatalf("activity hours missing Sunday 6:00 UTC cell: %+v", stats.ActivityHours)
+	}
 }

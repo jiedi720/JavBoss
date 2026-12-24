@@ -30,7 +30,7 @@ export default function TagBar({
               key={`${t.id}-${t.provider || 0}`}
               className={
                 neumorphic
-                  ? `skeuo-tag skeuo-tag--toggle group/tag ${extraClassName} ${colorClassName} ${checked ? 'skeuo-tag--selected' : ''}`
+                  ? `skeuo-tag skeuo-tag--toggle group/tag ${extraClassName} ${colorClassName} ${checked ? 'skeuo-tag--selected' : ''} ${favorite ? 'skeuo-tag--fav' : ''}`
                   : 'inline-flex items-center gap-2 rounded px-2 py-1 text-sm text-slate-700 transition hover:bg-slate-100 dark:text-ui-secondary dark:hover:bg-ui-hover'
               }
               style={neumorphic ? colorStyle : undefined}
