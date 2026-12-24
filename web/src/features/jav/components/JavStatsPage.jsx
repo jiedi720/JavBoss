@@ -1103,6 +1103,7 @@ export default function JavStatsPage({ query = '', onOpenStudio, onOpenSeries, o
                 onOpenSeries={onOpenSeries}
                 onOpenTag={onOpenTag}
                 cardActions={cardActions}
+                zIndex={2200}
                 className="text-[11px] font-medium text-zinc-800 dark:text-ui-text"
               >
                 {item.code || '—'}
@@ -1184,6 +1185,7 @@ export default function JavStatsPage({ query = '', onOpenStudio, onOpenSeries, o
                 onOpenSeries={onOpenSeries}
                 onOpenTag={onOpenTag}
                 cardActions={cardActions}
+                zIndex={2200}
                 className="text-[11px] font-medium text-zinc-800 dark:text-ui-text"
               >
                 {item.code || '—'}
@@ -1552,6 +1554,10 @@ export default function JavStatsPage({ query = '', onOpenStudio, onOpenSeries, o
         onClose={() => setYearHeatOpen(false)}
         onPickDay={jumpToDate}
         blockedActresses={blockedActresses}
+        onOpenStudio={onOpenStudio}
+        onOpenSeries={onOpenSeries}
+        onOpenTag={onOpenTag}
+        cardActions={cardActions}
       />
       <Popper
         open={Boolean(titleHoverAnchorEl && titleHoverText)}
@@ -1612,7 +1618,20 @@ function weekKeyOf(date) {
 
 // YearHeatmapDialog is the year-at-a-glance view: one row per month, one cell
 // per day, coloured by how long that day was watched.
-function YearHeatmapDialog({ open, year, days, loading, today, onClose, onPickDay, blockedActresses }) {
+function YearHeatmapDialog({
+  open,
+  year,
+  days,
+  loading,
+  today,
+  onClose,
+  onPickDay,
+  blockedActresses,
+  onOpenStudio,
+  onOpenSeries,
+  onOpenTag,
+  cardActions,
+}) {
   const [dayAnchor, setDayAnchor] = useState(null)
   const [dayKey, setDayKey] = useState('')
   const [dayList, setDayList] = useState(null)
@@ -1963,9 +1982,16 @@ function YearHeatmapDialog({ open, year, days, loading, today, onClose, onPickDa
                       isBlacklistedWork(blockedActresses, row) ? 'stats-deleted-row' : ''
                     }`}
                   >
-                    <span className="text-[11px] font-medium text-zinc-800 dark:text-ui-text">
-                      {row.code || '—'}
-                    </span>
+                    <JavHoverCard
+                      javId={row.jav_id}
+                      code={row.code}
+                      onOpenStudio={onOpenStudio}
+                      onOpenSeries={onOpenSeries}
+                      onOpenTag={onOpenTag}
+                      cardActions={cardActions}
+                      zIndex={2200}
+                      className="text-[11px] font-medium text-zinc-800 dark:text-ui-text"
+                    />
                     <span className="shrink-0 text-[11px] text-zinc-500 dark:text-ui-faint">
                       {formatDuration(row.seconds)}
                     </span>
