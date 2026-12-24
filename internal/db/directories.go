@@ -43,9 +43,12 @@ func (store *Store) ListDirectories(ctx context.Context) ([]models.Directory, er
 		Model(&models.Directory{}).
 		Select(`directory.*,
 			COUNT(video_location.id) AS scanned_video_count,
-			COALESCE(SUM(CASE WHEN video_location.jav_id IS NOT NULL THEN 1 ELSE 0 END), 0) AS scraped_video_count`).
+			COALESCE(SUM(CASE WHEN video_location.jav_id IS NOT NULL THEN 1 ELSE 0 END), 0) AS scraped_video_count,
+			COALESCE(SUM(video.size), 0) AS size_bytes`).
 		Joins(`LEFT JOIN video_location
 			ON video_location.directory_id = directory.id`).
+		Joins(`LEFT JOIN video
+			ON video.id = video_location.video_id`).
 		Group("directory.id").
 		Order("directory.id").
 		Find(&dirs).Error; err != nil {

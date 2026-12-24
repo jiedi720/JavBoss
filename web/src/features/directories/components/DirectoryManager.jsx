@@ -19,8 +19,14 @@ import { fetchTools } from '@/features/settings/api'
 import AppModal from '@/shared/ui/AppModal'
 import { useStore } from '@/store'
 import { apiHostPath, displayHostPath, hostPathsEnabled } from '@/utils/hostPath'
+import { formatBytes } from '@/utils/display'
 import { zh } from '@/utils/i18n'
 import { getErrorMessage } from '@/utils/errors'
+
+const formatDirectorySize = (value) => {
+  const bytes = Number(value)
+  return Number.isFinite(bytes) && bytes > 0 ? formatBytes(bytes) : '0 B'
+}
 
 const DIRECTORY_PROCESS_SIDECAR = 'sidecar'
 const DIRECTORY_PROCESS_CLEANUP = 'cleanup'
@@ -660,6 +666,15 @@ export default function DirectoryManager({
                       <div className="min-w-0 truncate text-sm font-medium">
                         {displayPath(d.path)}
                       </div>
+                      <span
+                        className="shrink-0 whitespace-nowrap text-xs font-normal tabular-nums text-zinc-500 dark:text-ui-faint"
+                        title={zh(
+                          `目录内已扫描视频总大小：${formatDirectorySize(d.size_bytes)}`,
+                          `Total size of scanned videos: ${formatDirectorySize(d.size_bytes)}`
+                        )}
+                      >
+                        {formatDirectorySize(d.size_bytes)}
+                      </span>
                     </div>
                   ) : (
                     <form onSubmit={handleEditSubmit} className="space-y-2">

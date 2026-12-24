@@ -60,6 +60,7 @@ type Directory struct {
 	IsDelete                bool                 `json:"is_delete" gorm:"index"`
 	ScannedVideoCount       int64                `json:"scanned_video_count" gorm:"->;-:migration"`
 	ScrapedVideoCount       int64                `json:"scraped_video_count" gorm:"->;-:migration"`
+	SizeBytes               int64                `json:"size_bytes" gorm:"->;-:migration"`
 	CreatedAt               time.Time            `json:"created_at"`
 	UpdatedAt               time.Time            `json:"updated_at"`
 	LastScanSummary         DirectoryScanSummary `json:"last_scan_summary" gorm:"type:text;not null;default:'{}'"`
