@@ -1,7 +1,6 @@
 import Tooltip from '@/shared/ui/Tooltip'
 import { useEffect, useState } from 'react'
-import ArrowDownwardRoundedIcon from '@mui/icons-material/ArrowDownwardRounded'
-import ArrowUpwardRoundedIcon from '@mui/icons-material/ArrowUpwardRounded'
+import DragIndicatorRoundedIcon from '@mui/icons-material/DragIndicatorRounded'
 import BuildRoundedIcon from '@mui/icons-material/BuildRounded'
 import CloseRoundedIcon from '@mui/icons-material/CloseRounded'
 import DeleteOutlineRoundedIcon from '@mui/icons-material/DeleteOutlineRounded'
@@ -298,6 +297,8 @@ export default function DirectoryManager({
   const [savingId, setSavingId] = useState(null)
   const [savingEnabledId, setSavingEnabledId] = useState(null)
   const [reordering, setReordering] = useState(false)
+  const [dragId, setDragId] = useState(null)
+  const [dropTarget, setDropTarget] = useState(null)
   const [deletingId, setDeletingId] = useState(null)
   const [processingId, setProcessingId] = useState(null)
   const [scanningId, setScanningId] = useState(null)
@@ -354,6 +355,8 @@ export default function DirectoryManager({
       setRowErrorMsg('')
       setScanSettingsDirectory(null)
       setScanSettingsError('')
+      setDragId(null)
+      setDropTarget(null)
       setToolDirectory(null)
       setCleanupDirectory(null)
       setCleanupBusy('')
@@ -619,14 +622,18 @@ export default function DirectoryManager({
     }
   }
 
-  const handleMoveDirectory = async (d, delta, index) => {
-    if (reordering) return
+  const handleDropReorder = async (sourceId, targetId, position) => {
+    setDragId(null)
+    setDropTarget(null)
+    if (reordering || !sourceId || !targetId || sourceId === targetId) return
     const ids = directories.map((item) => item.id)
-    const from = typeof index === 'number' ? index : ids.indexOf(d.id)
-    const to = from + delta
-    if (from < 0 || to < 0 || from >= ids.length || to >= ids.length) return
-    const nextIds = ids.filter((_, i) => i !== from)
-    nextIds.splice(to, 0, d.id)
+    const withoutSource = ids.filter((id) => id !== sourceId)
+    const targetIndex = withoutSource.indexOf(targetId)
+    if (targetIndex < 0 || !ids.includes(sourceId)) return
+    const insertAt = position === 'before' ? targetIndex : targetIndex + 1
+    const nextIds = [...withoutSource]
+    nextIds.splice(insertAt, 0, sourceId)
+    if (nextIds.join(',') === ids.join(',')) return
     setReordering(true)
     setRowErrorId(null)
     setRowErrorMsg('')
@@ -634,7 +641,7 @@ export default function DirectoryManager({
       await reorderDirectories(nextIds)
       await onRefresh?.()
     } catch (err) {
-      setRowErrorId(d.id)
+      setRowErrorId(sourceId)
       setRowErrorMsg(getErrorMessage(err))
     } finally {
       setReordering(false)
@@ -655,7 +662,7 @@ export default function DirectoryManager({
     <div className="space-y-3">
       {directories.length > 0 && (
         <div className="divide-y rounded border">
-          {directories.map((d, index) => {
+          {directories.map((d) => {
             const isEditing = editId === d.id
             const status = stoppingId === d.id ? 'stopping' : directoryWorkStatus(d)
             const scanActive = status === 'scanning' || status === 'stopping'
@@ -682,13 +689,78 @@ export default function DirectoryManager({
             return (
               <div
                 key={d.id}
+                draggable={!isEditing && !reordering}
+                onDragStart={(event) => {
+                  if (isEditing || reordering) return
+                  event.dataTransfer.effectAllowed = 'move'
+                  event.dataTransfer.setData('text/plain', String(d.id))
+                  setDragId(d.id)
+                  setDropTarget(null)
+                }}
+                onDragEnter={(event) => {
+                  if (dragId && dragId !== d.id) event.preventDefault()
+                }}
+                onDragOver={(event) => {
+                  if (!dragId || dragId === d.id) return
+                  event.preventDefault()
+                  event.dataTransfer.dropEffect = 'move'
+                  const rect = event.currentTarget.getBoundingClientRect()
+                  const pos = event.clientY - rect.top < rect.height / 2 ? 'before' : 'after'
+                  if (
+                    !dropTarget ||
+                    dropTarget.id !== d.id ||
+                    dropTarget.position !== pos
+                  ) {
+                    setDropTarget({ id: d.id, position: pos })
+                  }
+                }}
+                onDragLeave={(event) => {
+                  if (!event.currentTarget.contains(event.relatedTarget)) {
+                    setDropTarget((cur) => (cur?.id === d.id ? null : cur))
+                  }
+                }}
+                onDrop={(event) => {
+                  event.preventDefault()
+                  event.stopPropagation()
+                  const raw = event.dataTransfer.getData('text/plain')
+                  const sourceId = Number(raw) || dragId
+                  const pos =
+                    dropTarget?.id === d.id
+                      ? dropTarget.position
+                      : event.clientY - event.currentTarget.getBoundingClientRect().top <
+                          event.currentTarget.getBoundingClientRect().height / 2
+                        ? 'before'
+                        : 'after'
+                  void handleDropReorder(sourceId, d.id, pos)
+                }}
+                onDragEnd={() => {
+                  setDragId(null)
+                  setDropTarget(null)
+                }}
                 className={`relative flex flex-col gap-2 p-3 md:grid md:grid-cols-[minmax(0,1fr)_auto] md:items-start md:gap-x-4 ${
-                  isEditing ? 'rounded border bg-gray-50 dark:bg-ui-canvas' : ''
+                  isEditing
+                    ? 'rounded border bg-gray-50 dark:bg-ui-canvas'
+                    : 'cursor-grab active:cursor-grabbing'
+                } ${
+                  dragId === d.id
+                    ? 'opacity-50'
+                    : ''
+                } ${
+                  dropTarget?.id === d.id && dropTarget.position === 'before'
+                    ? 'shadow-[inset_0_2px_0_0_#3b82f6]'
+                    : dropTarget?.id === d.id && dropTarget.position === 'after'
+                      ? 'shadow-[inset_0_-2px_0_0_#3b82f6]'
+                      : ''
                 }`}
               >
                 <div className="min-w-0 space-y-1 pr-12 md:pr-0">
                   {!isEditing ? (
                     <div className="flex min-w-0 items-center gap-2">
+                      <DragIndicatorRoundedIcon
+                        sx={{ fontSize: 16 }}
+                        className="shrink-0 text-zinc-400 dark:text-ui-faint"
+                        aria-hidden="true"
+                      />
                       <div className="min-w-0 truncate text-sm font-medium">
                         {displayPath(d.path)}
                       </div>
@@ -872,22 +944,6 @@ export default function DirectoryManager({
                   <div className="mt-2 flex w-full flex-nowrap items-center justify-end gap-2 overflow-x-auto whitespace-nowrap pb-1 md:w-auto md:overflow-visible [&>button]:shrink-0 [&>span]:shrink-0">
                     {!isEditing ? (
                       <>
-                        <DirectoryRowIconButton
-                          label={zh('上移目录', 'Move directory up')}
-                          onClick={() => handleMoveDirectory(d, -1, index)}
-                          disabled={reordering || index === 0 || d.is_delete}
-                        >
-                          <ArrowUpwardRoundedIcon fontSize="small" />
-                        </DirectoryRowIconButton>
-                        <DirectoryRowIconButton
-                          label={zh('下移目录', 'Move directory down')}
-                          onClick={() => handleMoveDirectory(d, 1, index)}
-                          disabled={
-                            reordering || index === directories.length - 1 || d.is_delete
-                          }
-                        >
-                          <ArrowDownwardRoundedIcon fontSize="small" />
-                        </DirectoryRowIconButton>
                         {scanActive ? (
                           <DirectoryRowIconButton
                             label={
