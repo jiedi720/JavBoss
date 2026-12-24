@@ -772,13 +772,13 @@ func addJavTagAliases(c *gin.Context) {
 		respondLocalizedError(c, http.StatusBadRequest, "添加别名请求无效", "Invalid alias request")
 		return
 	}
-	added, err := dbpkg.Default().AddJavTagAliases(c.Request.Context(), req.TagID, req.Aliases)
+	result, err := dbpkg.Default().AddJavTagAliases(c.Request.Context(), req.TagID, req.Aliases)
 	if err != nil {
 		logging.Error("add jav tag aliases error: %v", err)
 		respondLocalizedError(c, http.StatusBadRequest, "添加别名失败："+err.Error(), "Failed to add aliases: "+err.Error())
 		return
 	}
-	c.JSON(http.StatusOK, gin.H{"added": added})
+	c.JSON(http.StatusOK, result)
 }
 
 func deleteJavTagAlias(c *gin.Context) {

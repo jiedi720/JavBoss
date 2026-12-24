@@ -15,9 +15,9 @@ import (
 )
 
 // JavTagAliasKey folds one spelling to the key used for alias lookups:
-// traditional/simplified Chinese collapse, junk variants are rewritten
-// (無碼 → 無修正, 3P、4P → 3P・4P), spaces/punctuation and case are dropped.
-// Two spellings with the same key are considered the same tag.
+// traditional/simplified Chinese collapse, 単→單 folds, spaces/punctuation and
+// case are dropped. Unlike scraper tag normalization, manual aliases are not
+// dropped for containing words like 無碼 — explicit aliases must never vanish silently.
 func JavTagAliasKey(name string) (string, bool) {
 	name = strings.TrimSpace(name)
 	if name == "" {
@@ -27,12 +27,11 @@ func JavTagAliasKey(name string) (string, bool) {
 	if err != nil || strings.TrimSpace(traditional) == "" {
 		traditional = name
 	}
-	cleaned, keep := util.NormalizeJavTagName(traditional)
-	if !keep {
-		return "", false
-	}
+	cleaned := strings.NewReplacer("　", " ", "単", "單").Replace(traditional)
+	cleaned = strings.ReplaceAll(cleaned, "無碼", "無修正")
+	cleaned = strings.TrimSpace(cleaned)
 	key := strings.ToLower(strings.Join(strings.Fields(cleaned), ""))
-	key = strings.NewReplacer("・", "", "·", "", "･", "", " ", "", "\t", "", "-", "", "_", "", "/", "", "／", "", "、", "", ",", "", "，", "").Replace(key)
+	key = strings.NewReplacer("・", "", "·", "", "･", "", " ", "", "	", "", "-", "", "_", "", "/", "", "／", "", "、", "", ",", "", "，", "").Replace(key)
 	if key == "" {
 		return "", false
 	}
@@ -93,27 +92,41 @@ func (store *Store) ListJavTagAliases(ctx context.Context, tagID int64) ([]model
 // AddJavTagAliases registers extra spellings for an existing tag, so a later
 // scrape writing 「パンティストッキング」 lands on 「パンスト」 instead of
 // creating a second tag.
-func (store *Store) AddJavTagAliases(ctx context.Context, tagID int64, names []string) (int, error) {
+type JavTagAliasAddResult struct {
+	Added      int      `json:"added"`
+	Duplicate  []string `json:"duplicate"`
+	SelfName   []string `json:"self_name"`
+	Invalid    []string `json:"invalid"`
+	Retargeted []string `json:"retargeted"`
+}
+
+func (store *Store) AddJavTagAliases(ctx context.Context, tagID int64, names []string) (*JavTagAliasAddResult, error) {
+	result := &JavTagAliasAddResult{}
 	if tagID <= 0 {
-		return 0, errors.New("tag id is required")
+		return nil, errors.New("tag id is required")
 	}
-	var exists int64
-	if err := store.conn.WithContext(ctx).Model(&models.JavTag{}).Where("id = ?", tagID).Count(&exists).Error; err != nil {
-		return 0, fmt.Errorf("check jav tag: %w", err)
+	var tag models.JavTag
+	if err := store.conn.WithContext(ctx).First(&tag, tagID).Error; err != nil {
+		return nil, fmt.Errorf("jav tag %d not found: %w", tagID, err)
 	}
-	if exists == 0 {
-		return 0, fmt.Errorf("jav tag %d not found", tagID)
-	}
-	added := 0
+	canonicalKey, _ := JavTagAliasKey(tag.Name)
 	err := store.conn.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		seen := map[string]struct{}{}
 		for _, raw := range names {
 			name := strings.TrimSpace(raw)
 			key, ok := JavTagAliasKey(name)
 			if !ok {
+				if name != "" {
+					result.Invalid = append(result.Invalid, name)
+				}
+				continue
+			}
+			if key == canonicalKey {
+				result.SelfName = append(result.SelfName, name)
 				continue
 			}
 			if _, dup := seen[key]; dup {
+				result.Duplicate = append(result.Duplicate, name)
 				continue
 			}
 			seen[key] = struct{}{}
@@ -124,22 +137,25 @@ func (store *Store) AddJavTagAliases(ctx context.Context, tagID int64, names []s
 				if createErr := tx.Create(&models.JavTagAlias{Alias: name, AliasNorm: key, CanonicalTagID: tagID}).Error; createErr != nil {
 					return fmt.Errorf("create jav tag alias %q: %w", name, createErr)
 				}
-				added++
+				result.Added++
 			case err != nil:
 				return fmt.Errorf("find jav tag alias %q: %w", name, err)
 			case existing.CanonicalTagID != tagID:
 				if upErr := tx.Model(&models.JavTagAlias{}).Where("id = ?", existing.ID).Updates(map[string]any{"canonical_tag_id": tagID, "alias": name}).Error; upErr != nil {
 					return fmt.Errorf("retarget jav tag alias %q: %w", name, upErr)
 				}
-				added++
+				result.Added++
+				result.Retargeted = append(result.Retargeted, name)
+			default:
+				result.Duplicate = append(result.Duplicate, name)
 			}
 		}
 		return nil
 	})
 	if err != nil {
-		return 0, err
+		return nil, err
 	}
-	return added, nil
+	return result, nil
 }
 
 // DeleteJavTagAlias removes one alias row.

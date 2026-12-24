@@ -166,6 +166,7 @@ export default function TagManagementModal({
   const [aliasInput, setAliasInput] = useState('')
   const [aliasBusy, setAliasBusy] = useState(false)
   const [aliasError, setAliasError] = useState('')
+  const [aliasNotice, setAliasNotice] = useState('')
   // 自定义标签颜色
   const [colorTag, setColorTag] = useState(null)
   const [colorValue, setColorValue] = useState('')
@@ -459,12 +460,73 @@ export default function TagManagementModal({
     setAliasOpen(true)
     setAliasInput('')
     setAliasError('')
+    setAliasNotice('')
     setAliasRows([])
     if (!onListAliases) return
     setAliasBusy(true)
     try {
       const rows = await onListAliases(tag.id)
       setAliasRows(Array.isArray(rows) ? rows : [])
+    } catch (err) {
+      setAliasError(getErrorMessage(err))
+    } finally {
+      setAliasBusy(false)
+    }
+  }
+
+  const handleSubmitAliases = async () => {
+    if (!aliasInput.trim() || !aliasTag || aliasBusy) return
+    const names = aliasInput
+      .split(/[,，、\n]/)
+      .map((name) => name.trim())
+      .filter(Boolean)
+    if (!names.length) return
+    setAliasBusy(true)
+    setAliasError('')
+    setAliasNotice('')
+    try {
+      const result = await onAddAliases?.(aliasTag.id, names)
+      const rows = await onListAliases?.(aliasTag.id)
+      setAliasRows(Array.isArray(rows) ? rows : [])
+      const added = Number(result?.added) || 0
+      const notes = []
+      if (Array.isArray(result?.self_name) && result.self_name.length) {
+        notes.push(
+          zh(
+            `与标签本名属于同一写法（繁简/大小写/标点归一后相同）：${result.self_name.join('、')}`,
+            `Same spelling as tag name after normalization: ${result.self_name.join(', ')}`
+          )
+        )
+      }
+      if (Array.isArray(result?.duplicate) && result.duplicate.length) {
+        notes.push(
+          zh(
+            `已存在或重复（繁简/大小写/空格标点归一后视为同一写法）：${result.duplicate.join('、')}`,
+            `Already exists or duplicate (folded spelling): ${result.duplicate.join(', ')}`
+          )
+        )
+      }
+      if (Array.isArray(result?.invalid) && result.invalid.length) {
+        notes.push(
+          zh(
+            `无效写法（空或纯符号）：${result.invalid.join('、')}`,
+            `Invalid spelling: ${result.invalid.join(', ')}`
+          )
+        )
+      }
+      if (Array.isArray(result?.retargeted) && result.retargeted.length) {
+        notes.push(
+          zh(
+            `已从其他标签移到此标签下：${result.retargeted.join('、')}`,
+            `Moved from another tag: ${result.retargeted.join(', ')}`
+          )
+        )
+      }
+      if (added > 0) setAliasInput('')
+      setAliasNotice(
+        notes.join('；') ||
+          (added > 0 ? '' : zh('没有可新增的内容，请换一个写法', 'Nothing new to add; try another spelling'))
+      )
     } catch (err) {
       setAliasError(getErrorMessage(err))
     } finally {
@@ -2083,28 +2145,16 @@ export default function TagManagementModal({
               size="small"
               fullWidth
               value={aliasInput}
-              onChange={(event) => setAliasInput(event.target.value)}
-              placeholder={zh('新增写法，多个用逗号分隔', 'Add spellings, comma separated')}
-              onKeyDown={async (event) => {
-                if (event.key !== 'Enter' || !aliasInput.trim() || !aliasTag) return
-                event.preventDefault()
-                const names = aliasInput
-                  .split(/[,，、\n]/)
-                  .map((name) => name.trim())
-                  .filter(Boolean)
-                if (!names.length) return
-                setAliasBusy(true)
+              onChange={(event) => {
+                setAliasInput(event.target.value)
+                setAliasNotice('')
                 setAliasError('')
-                try {
-                  await onAddAliases?.(aliasTag.id, names)
-                  const rows = await onListAliases?.(aliasTag.id)
-                  setAliasRows(Array.isArray(rows) ? rows : [])
-                  setAliasInput('')
-                } catch (err) {
-                  setAliasError(getErrorMessage(err))
-                } finally {
-                  setAliasBusy(false)
-                }
+              }}
+              placeholder={zh('新增写法，多个用逗号分隔', 'Add spellings, comma separated')}
+              onKeyDown={(event) => {
+                if (event.key !== 'Enter') return
+                event.preventDefault()
+                void handleSubmitAliases()
               }}
             />
             <Button
@@ -2112,30 +2162,15 @@ export default function TagManagementModal({
               variant="contained"
               disableElevation
               disabled={aliasBusy || !aliasInput.trim() || !aliasTag}
-              onClick={async () => {
-                const names = aliasInput
-                  .split(/[,，、\n]/)
-                  .map((name) => name.trim())
-                  .filter(Boolean)
-                if (!names.length || !aliasTag) return
-                setAliasBusy(true)
-                setAliasError('')
-                try {
-                  await onAddAliases?.(aliasTag.id, names)
-                  const rows = await onListAliases?.(aliasTag.id)
-                  setAliasRows(Array.isArray(rows) ? rows : [])
-                  setAliasInput('')
-                } catch (err) {
-                  setAliasError(getErrorMessage(err))
-                } finally {
-                  setAliasBusy(false)
-                }
-              }}
+              onClick={() => void handleSubmitAliases()}
               sx={compactButtonSx}
             >
               {zh('添加', 'Add')}
             </Button>
           </div>
+          {aliasNotice && (
+            <div className="mt-2 text-xs text-amber-600 dark:text-amber-300">{aliasNotice}</div>
+          )}
           {aliasError && (
             <div className="mt-2 text-sm text-rose-600 dark:text-rose-300">{aliasError}</div>
           )}
