@@ -1530,27 +1530,6 @@ body.has-page-scroll .sticky-pagination {
   border-radius: inherit;
 }
 
-.tag-management-modal-list .skeuo-tag--edit-mode {
-  position: relative;
-  justify-content: center;
-}
-
-.tag-management-modal-list .skeuo-tag--edit-mode .skeuo-tag-main {
-  min-height: 1.35rem;
-  justify-content: center;
-  /* Reserve delete-button space so hovering cannot reflow a row-end tag. */
-  padding-right: 2.1rem;
-  line-height: 1;
-  text-align: center;
-}
-
-.tag-management-modal-list .skeuo-tag--edit-mode .skeuo-tag-delete {
-  position: absolute;
-  top: 50%;
-  right: 0.3rem;
-  transform: translateY(-50%);
-}
-
 .tag-management-modal-list .skeuo-tag-label {
   font-size: 0.75rem;
 }
@@ -2060,46 +2039,7 @@ html.jb-cover-blur [data-jb-cover] {
 }
 
 
-/* 标签管理：编辑模式下的右侧操作按钮（别名 / 颜色 / 删除），
-   每个占一格，避免叠在一起。 */
-.tag-management-modal-list .skeuo-tag--edit-mode {
-  padding-right: 5.6rem;
-}
-
-.tag-management-modal-list .skeuo-tag--edit-mode .skeuo-tag-action {
-  position: absolute;
-  top: 50%;
-  transform: translateY(-50%);
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 1.5rem;
-  height: 1.5rem;
-  border-radius: 0.25rem;
-  color: var(--theme-rose-text, #be123c);
-  background: var(--theme-rose-surface, #ffe4e6);
-  transition: background 150ms ease;
-}
-
-.tag-management-modal-list .skeuo-tag--edit-mode .skeuo-tag-action:hover {
-  background: var(--theme-rose-hover, #fecdd3);
-}
-
-.tag-management-modal-list .skeuo-tag--edit-mode .skeuo-tag-alias {
-  right: 3.9rem;
-  color: var(--theme-secondary, #475569);
-  background: var(--theme-hover, #f1f5f9);
-}
-
-.tag-management-modal-list .skeuo-tag--edit-mode .skeuo-tag-color {
-  right: 2.1rem;
-  color: var(--theme-secondary, #475569);
-  background: var(--theme-hover, #f1f5f9);
-}
-
-.tag-management-modal-list .skeuo-tag--edit-mode .skeuo-tag-delete {
-  right: 0.3rem;
-}
+/* 标签管理：编辑模式操作按钮改为行内悬停滑出，不占额外宽度。 */
 
 /* 固定筛选：chip 上的图钉与固定态 */
 

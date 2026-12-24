@@ -653,7 +653,7 @@ export default function TagManagementModal({
               }}
               className={`skeuo-tag skeuo-tag--main-button group/tag ${baseTagClass} ${
                 tagColor ? 'skeuo-tag--custom-color' : ''
-              } ${interactiveTagClass} ${editMode ? 'skeuo-tag--edit-mode' : ''} ${
+              } ${interactiveTagClass} ${
                 editMode && selectedTagIds.includes(t.id) ? 'skeuo-tag--selected' : ''
               } ${dragOverTagId === t.id ? 'ring-2 ring-ui-primary' : ''} ${
                 favoriteTagIds.has(Number(t.id)) || t.is_favorite ? 'skeuo-tag--fav' : ''
@@ -667,14 +667,23 @@ export default function TagManagementModal({
               }}
             >
               {editMode && (
-                <input
-                  type="checkbox"
-                  checked={selectedTagIds.includes(t.id)}
-                  onChange={() => toggleTagSelection(t.id)}
-                  onClick={(event) => event.stopPropagation()}
-                  aria-label={zh(`选择标签：${t.name}`, `Select tag: ${t.name}`)}
-                  className="skeuo-tag-check h-3.5 w-3.5 shrink-0 rounded border-slate-300 text-slate-900 focus:ring-slate-400 dark:border-ui-border dark:text-ui-text dark:focus:ring-ui-border"
-                />
+                <span
+                  className={`inline-flex h-5 shrink-0 items-center justify-center overflow-hidden transition-all duration-200 ease-out ${
+                    selectedTagIds.includes(t.id)
+                      ? 'ml-1 w-4'
+                      : 'pointer-events-none ml-0 w-0 group-hover/tag:pointer-events-auto group-hover/tag:ml-1 group-hover/tag:w-4'
+                  }`}
+                  onMouseDown={(event) => event.stopPropagation()}
+                >
+                  <input
+                    type="checkbox"
+                    checked={selectedTagIds.includes(t.id)}
+                    onChange={() => toggleTagSelection(t.id)}
+                    onClick={(event) => event.stopPropagation()}
+                    aria-label={zh(`选择标签：${t.name}`, `Select tag: ${t.name}`)}
+                    className="skeuo-tag-check h-3.5 w-3.5 shrink-0 rounded border-slate-300 text-slate-900 focus:ring-slate-400 dark:border-ui-border dark:text-ui-text dark:focus:ring-ui-border"
+                  />
+                </span>
               )}
               <Tooltip
                 arrow
@@ -764,85 +773,95 @@ export default function TagManagementModal({
                       </span>
                     </button>
                   </span>
-                  {!editMode && count !== null && <span className="skeuo-tag-count shrink-0">{count}</span>}
+                  {count !== null && <span className="skeuo-tag-count shrink-0">{count}</span>}
                 </div>
               </Tooltip>
-              {editMode && canRename && onSetTagColor && (
-                <IconButton
-                  size="small"
-                  type="button"
-                  aria-label={zh(`设置颜色：${t.name}`, `Set colour: ${t.name}`)}
-                  title={zh('设置标签颜色', 'Set tag colour')}
-                  className="skeuo-tag-action skeuo-tag-color"
-                  sx={{ borderRadius: 0, padding: 0, width: '1.5rem', height: '1.5rem' }}
-                  onClick={(event) => {
-                    event.preventDefault()
-                    event.stopPropagation()
-                    setColorTag(t)
-                    setColorBatchIds(null)
-                    setColorValue(String(t?.color || '').trim())
-                    setColorError('')
-                  }}
-                >
-                  <PaletteOutlinedIcon fontSize="inherit" className="h-3.5 w-3.5" />
-                </IconButton>
-              )}
-              {editMode && canRename && (
-                <IconButton
-                  size="small"
-                  type="button"
-                  aria-label={zh(`管理别名：${t.name}`, `Manage aliases: ${t.name}`)}
-                  title={zh('别名（同一标签的其他写法）', 'Aliases for this tag')}
-                  className="skeuo-tag-action skeuo-tag-alias"
-                  sx={{
-                    borderRadius: 0,
-                    padding: 0,
-                    width: '1.5rem',
-                    height: '1.5rem',
-                  }}
-                  onClick={(event) => {
-                    event.preventDefault()
-                    event.stopPropagation()
-                    openAliasDialog(t)
-                  }}
-                >
-                  <LabelOutlinedIcon fontSize="inherit" className="h-3.5 w-3.5" />
-                </IconButton>
-              )}
-              {showDelete && (
-                <IconButton
-                  size="small"
-                  type="button"
-                  aria-label={zh('删除标签', 'Delete tag')}
-                  disabled={deletingId === t.id}
-                  className="skeuo-tag-action skeuo-tag-delete"
-                  sx={{
-                    borderRadius: 0,
-                    padding: 0,
-                    width: '1.5rem',
-                    height: '1.5rem',
-                  }}
-                  onClick={async (event) => {
-                    event.preventDefault()
-                    event.stopPropagation()
-                    if (deletingId === t.id) return
-                    if (
-                      !window.confirm(zh(`确定删除标签“${t.name}”吗？`, `Delete tag "${t.name}"?`))
-                    )
-                      return
-                    setDeletingId(t.id)
-                    setBatchError('')
-                    try {
-                      await onDeleteTag?.(t)
-                    } catch (err) {
-                      setBatchError(getErrorMessage(err))
-                    } finally {
-                      setDeletingId(null)
-                    }
-                  }}
-                >
-                  <CloseOutlinedIcon fontSize="inherit" className="h-3.5 w-3.5" />
-                </IconButton>
+              {editMode && (
+                <span className="inline-flex shrink-0 items-center">
+                  {canRename && onSetTagColor && (
+                    <button
+                      type="button"
+                      aria-label={zh(`设置颜色：${t.name}`, `Set colour: ${t.name}`)}
+                      title={zh('设置标签颜色', 'Set tag colour')}
+                      data-testid={`tag-color-btn-${t.id}`}
+                      className="inline-flex h-5 shrink-0 items-center justify-center overflow-hidden rounded bg-slate-100/90 p-0 text-slate-600 opacity-0 transition-all duration-200 ease-out hover:bg-slate-200 dark:bg-zinc-700/90 dark:text-zinc-200 dark:hover:bg-zinc-600 pointer-events-none ml-0 w-0 group-hover/tag:pointer-events-auto group-hover/tag:ml-1 group-hover/tag:w-5 group-hover/tag:opacity-100 focus-visible:pointer-events-auto focus-visible:ml-1 focus-visible:w-5 focus-visible:opacity-100"
+                      onMouseDown={(event) => {
+                        event.preventDefault()
+                        event.stopPropagation()
+                      }}
+                      onClick={(event) => {
+                        event.preventDefault()
+                        event.stopPropagation()
+                        setColorTag(t)
+                        setColorBatchIds(null)
+                        setColorValue(String(t?.color || '').trim())
+                        setColorError('')
+                      }}
+                    >
+                      <span className="inline-flex h-4 w-4 shrink-0 items-center justify-center">
+                        <PaletteOutlinedIcon sx={{ fontSize: 13 }} />
+                      </span>
+                    </button>
+                  )}
+                  {canRename && (
+                    <button
+                      type="button"
+                      aria-label={zh(`管理别名：${t.name}`, `Manage aliases: ${t.name}`)}
+                      title={zh('别名（同一标签的其他写法）', 'Aliases for this tag')}
+                      data-testid={`tag-alias-btn-${t.id}`}
+                      className="inline-flex h-5 shrink-0 items-center justify-center overflow-hidden rounded bg-slate-100/90 p-0 text-slate-600 opacity-0 transition-all duration-200 ease-out hover:bg-slate-200 dark:bg-zinc-700/90 dark:text-zinc-200 dark:hover:bg-zinc-600 pointer-events-none ml-0 w-0 group-hover/tag:pointer-events-auto group-hover/tag:ml-1 group-hover/tag:w-5 group-hover/tag:opacity-100 focus-visible:pointer-events-auto focus-visible:ml-1 focus-visible:w-5 focus-visible:opacity-100"
+                      onMouseDown={(event) => {
+                        event.preventDefault()
+                        event.stopPropagation()
+                      }}
+                      onClick={(event) => {
+                        event.preventDefault()
+                        event.stopPropagation()
+                        openAliasDialog(t)
+                      }}
+                    >
+                      <span className="inline-flex h-4 w-4 shrink-0 items-center justify-center">
+                        <LabelOutlinedIcon sx={{ fontSize: 13 }} />
+                      </span>
+                    </button>
+                  )}
+                  {showDelete && (
+                    <button
+                      type="button"
+                      aria-label={zh('删除标签', 'Delete tag')}
+                      title={zh('删除标签', 'Delete tag')}
+                      data-testid={`tag-delete-btn-${t.id}`}
+                      disabled={deletingId === t.id}
+                      className="inline-flex h-5 shrink-0 items-center justify-center overflow-hidden rounded bg-rose-50/90 p-0 text-rose-600 opacity-0 transition-all duration-200 ease-out hover:bg-rose-100 dark:bg-rose-950/50 dark:text-rose-300 dark:hover:bg-rose-900/50 pointer-events-none ml-0 w-0 group-hover/tag:pointer-events-auto group-hover/tag:ml-1 group-hover/tag:w-5 group-hover/tag:opacity-100 focus-visible:pointer-events-auto focus-visible:ml-1 focus-visible:w-5 focus-visible:opacity-100 disabled:opacity-40"
+                      onMouseDown={(event) => {
+                        event.preventDefault()
+                        event.stopPropagation()
+                      }}
+                      onClick={async (event) => {
+                        event.preventDefault()
+                        event.stopPropagation()
+                        if (deletingId === t.id) return
+                        if (
+                          !window.confirm(zh(`确定删除标签“${t.name}”吗？`, `Delete tag "${t.name}"?`))
+                        )
+                          return
+                        setDeletingId(t.id)
+                        setBatchError('')
+                        try {
+                          await onDeleteTag?.(t)
+                        } catch (err) {
+                          setBatchError(getErrorMessage(err))
+                        } finally {
+                          setDeletingId(null)
+                        }
+                      }}
+                    >
+                      <span className="inline-flex h-4 w-4 shrink-0 items-center justify-center">
+                        <CloseOutlinedIcon sx={{ fontSize: 13 }} />
+                      </span>
+                    </button>
+                  )}
+                </span>
               )}
             </div>
           )
