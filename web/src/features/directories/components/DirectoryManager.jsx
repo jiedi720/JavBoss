@@ -667,7 +667,7 @@ export default function DirectoryManager({
                         {displayPath(d.path)}
                       </div>
                       <span
-                        className="shrink-0 whitespace-nowrap text-xs font-normal tabular-nums text-zinc-500 dark:text-ui-faint"
+                        className="shrink-0 whitespace-nowrap rounded-md bg-blue-50 px-2 py-0.5 text-xs font-semibold tabular-nums text-blue-700 ring-1 ring-blue-200 dark:bg-ui-blue-surface dark:text-blue-300 dark:ring-blue-400/30"
                         title={zh(
                           `目录内已扫描视频总大小：${formatDirectorySize(d.size_bytes)}`,
                           `Total size of scanned videos: ${formatDirectorySize(d.size_bytes)}`
