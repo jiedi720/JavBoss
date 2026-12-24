@@ -56,6 +56,16 @@ function formatDuration(seconds) {
   return rest > 0 ? `${hours}h ${rest}m` : `${hours}h`
 }
 
+function formatCalendarDuration(seconds) {
+  const total = Math.max(0, Math.round(seconds || 0))
+  if (total < 60) return `${total}s`
+  const minutes = Math.round(total / 60)
+  if (minutes < 60) return `${minutes}m`
+  const hours = Math.floor(minutes / 60)
+  const rest = minutes % 60
+  return rest > 0 ? `${hours}h${rest}m` : `${hours}h`
+}
+
 function formatClockHHMM(iso) {
   const text = String(iso || '')
   return text.length >= 16 ? text.slice(11, 16) : text
@@ -1059,7 +1069,7 @@ export default function JavStatsPage({ query = '', onOpenStudio, onOpenSeries, o
                     <span className="text-[12px] font-medium leading-none">{day}</span>
                     {seconds ? (
                       <span className="mt-0.5 text-[9px] leading-none opacity-80">
-                        {Math.round(seconds / 60)}m
+                        {formatCalendarDuration(seconds)}
                       </span>
                     ) : null}
                   </button>
