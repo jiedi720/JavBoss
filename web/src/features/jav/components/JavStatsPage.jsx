@@ -1405,11 +1405,12 @@ export default function JavStatsPage({ query = '', onOpenStudio, onOpenSeries, o
                 const top = visibleOrgasmRanking[0]?.count || 1
                 const width = Math.max(4, Math.round(((item.count || 0) / top) * 100))
                 return (
-                  <li key={item.jav_id}>
+                  <li key={item.jav_id} className="relative overflow-hidden rounded">
+                    <div aria-hidden="true" className="pointer-events-none absolute inset-y-0 left-0 rounded bg-pink-500/15 dark:bg-pink-400/20" style={{ width: `${width}%` }} />
                     <button
                       type="button"
                       onClick={() => openStatsJavDetail(item.jav_id)}
-                      className="flex w-full items-center gap-2 rounded px-1 py-1 text-left transition hover:bg-zinc-50 dark:hover:bg-ui-hover"
+                      className="relative z-10 flex w-full items-center gap-2 rounded px-1 py-1 text-left transition hover:bg-zinc-50/60 dark:hover:bg-ui-hover/60"
                     >
                       <span className="w-5 shrink-0 text-center text-[11px] font-medium text-zinc-400 dark:text-ui-faint">
                         {index + 1}
@@ -1430,10 +1431,6 @@ export default function JavStatsPage({ query = '', onOpenStudio, onOpenSeries, o
                         {item.code || '—'}
                       </JavHoverCard>
                       <div className="relative min-w-0 flex-1 pr-1">
-                        <div
-                          className="bg-emerald-500/12 absolute inset-y-0 left-0 rounded"
-                          style={{ width: `${width}%` }}
-                        />
                         <div
                           className="relative truncate py-0.5 pl-1 text-[11px] text-zinc-600 dark:text-ui-secondary"
                           onMouseEnter={(event) =>
