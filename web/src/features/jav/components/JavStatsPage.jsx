@@ -227,6 +227,7 @@ export default function JavStatsPage({ query = '', onOpenStudio, onOpenSeries, o
   const [dayItems, setDayItems] = useState(null)
   const [calCardTab, setCalCardTab] = useState('calendar')
   const [hoveredCalIndex, setHoveredCalIndex] = useState(-1)
+  const [calTip, setCalTip] = useState(null)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
   const [ranking, setRanking] = useState([])
@@ -279,6 +280,7 @@ export default function JavStatsPage({ query = '', onOpenStudio, onOpenSeries, o
       setPinnedDayKey('')
       setDayHoverAnchorEl(null)
       setHoveredCalIndex(-1)
+      setCalTip(null)
     }
   }, [calCardTab])
   // Pointer position for the trend bars: the day card is remounted on every
@@ -536,23 +538,6 @@ export default function JavStatsPage({ query = '', onOpenStudio, onOpenSeries, o
     }
   }, [pinnedDayKey])
 
-
-  const handleDayHoverStart = useCallback(
-    (date, event) => {
-      // Hovering another day releases the pinned one so previews keep working.
-      if (pinnedDayKey && date !== pinnedDayKey) setPinnedDayKey('')
-      if (dayHoverTimerRef.current != null) {
-        window.clearTimeout(dayHoverTimerRef.current)
-        dayHoverTimerRef.current = null
-      }
-      const changed = hoverDayRef.current !== date
-      hoverDayRef.current = date
-      setDayHoverPos(null)
-      setDayHoverAnchorEl(event.currentTarget)
-      if (changed) loadDay(date)
-    },
-    [loadDay, pinnedDayKey]
-  )
 
   useEffect(
     () => () => {
@@ -910,7 +895,10 @@ export default function JavStatsPage({ query = '', onOpenStudio, onOpenSeries, o
             </div>
             <div
               className="grid grid-cols-7 gap-1 [grid-auto-rows:minmax(2.4rem,auto)] 2xl:min-h-0 2xl:flex-1 2xl:[grid-auto-rows:minmax(0,1fr)]"
-              onMouseLeave={() => setHoveredCalIndex(-1)}
+              onMouseLeave={() => {
+                setHoveredCalIndex(-1)
+                setCalTip(null)
+              }}
             >
               {cells.map((day, index) => {
                 if (day === null) return <div key={`blank-${index}`} />
@@ -926,14 +914,32 @@ export default function JavStatsPage({ query = '', onOpenStudio, onOpenSeries, o
                     data-day-cell=""
                     onMouseEnter={(event) => {
                       setHoveredCalIndex(index)
-                      handleDayHoverStart(key, event)
-                    }}
-                    onMouseLeave={() => {
-                      if (!pinnedDayKey) scheduleDayHoverClose()
+                      const rect = event.currentTarget.getBoundingClientRect()
+                      setCalTip({
+                        key,
+                        titles: Number(entry?.titles || 0),
+                        x: rect.left + rect.width / 2,
+                        y: rect.top,
+                        bottom: rect.bottom,
+                        flipBelow: rect.top < 64,
+                      })
                     }}
                     onClick={(event) => {
+                      setCalTip(null)
+                      if (pinnedDayKey === key) {
+                        setPinnedDayKey('')
+                        setDayHoverAnchorEl(null)
+                        setDayHoverPos(null)
+                        setSelectedDate('')
+                        setDayItems(null)
+                        return
+                      }
                       setPinnedDayKey(key)
-                      handleDayHoverStart(key, event)
+                      setSelectedDate(key)
+                      setDayHoverPos(null)
+                      hoverDayRef.current = key
+                      setDayHoverAnchorEl(event.currentTarget)
+                      loadDay(key)
                     }}
                     style={{
                       opacity:
@@ -963,6 +969,26 @@ export default function JavStatsPage({ query = '', onOpenStudio, onOpenSeries, o
                 )
               })}
             </div>
+
+            {calTip && pinnedDayKey !== calTip.key ? (
+              <div
+                data-testid="cal-hover-tip"
+                className="pointer-events-none fixed z-[1450] whitespace-nowrap rounded-md border border-zinc-200 bg-white px-2.5 py-1 text-[11px] leading-4 shadow-lg dark:border-ui-border dark:bg-ui-surface"
+                style={{
+                  left: `${calTip.x}px`,
+                  top: `${(calTip.flipBelow ? calTip.bottom : calTip.y) + (calTip.flipBelow ? 6 : -6)}px`,
+                  transform: calTip.flipBelow ? 'translate(-50%, 0)' : 'translate(-50%, -100%)',
+                }}
+              >
+                <div className="font-medium text-zinc-900 dark:text-ui-text">{calTip.key}</div>
+                <div className="mt-0.5 flex items-center gap-1.5 text-zinc-600 dark:text-ui-secondary">
+                  <span className="inline-block h-2 w-2 rounded-sm bg-[#b45ce0]" />
+                  <span>
+                    {calTip.titles} {zh('个作品', 'works')}
+                  </span>
+                </div>
+              </div>
+            ) : null}
 
             {dayHoverPos ? (
               <div
@@ -1529,6 +1555,7 @@ function YearHeatmapDialog({ open, year, days, loading, today, onClose, onPickDa
   const [dayList, setDayList] = useState(null)
   const [dayLoading, setDayLoading] = useState(false)
   const [hoveredYearCell, setHoveredYearCell] = useState(null)
+  const [yearTip, setYearTip] = useState(null)
 
   const openDay = useCallback(async (key, element) => {
     if (dayKey === key && dayAnchor === element) {
@@ -1564,12 +1591,14 @@ function YearHeatmapDialog({ open, year, days, loading, today, onClose, onPickDa
     if (!open) {
       closeDay()
       setHoveredYearCell(null)
+      setYearTip(null)
     }
   }, [open, closeDay])
 
   const handleCloseDialog = useCallback(() => {
     closeDay()
     setHoveredYearCell(null)
+    setYearTip(null)
     onClose?.()
   }, [closeDay, onClose])
   const stats = useMemo(() => {
@@ -1672,11 +1701,23 @@ function YearHeatmapDialog({ open, year, days, loading, today, onClose, onPickDa
                 <button
                   key={cell.key}
                   type="button"
-                  onMouseEnter={() =>
+                  onMouseEnter={(event) => {
                     setHoveredYearCell({ m: monthRow.month, r: weekIndex, c: cellIndex })
-                  }
-                  onClick={(event) => openDay(cell.key, event.currentTarget)}
-                  title={`${cell.key} · ${
+                    const rect = event.currentTarget.getBoundingClientRect()
+                    setYearTip({
+                      key: cell.key,
+                      titles: Number(cell.titles || 0),
+                      x: rect.left + rect.width / 2,
+                      y: rect.top,
+                      bottom: rect.bottom,
+                      flipBelow: rect.top < 64,
+                    })
+                  }}
+                  onClick={(event) => {
+                    setYearTip(null)
+                    openDay(cell.key, event.currentTarget)
+                  }}
+                  aria-label={`${cell.key} · ${
                     cell.seconds > 0
                       ? `${formatSpan(cell.seconds)} · ${cell.titles} 部`
                       : zh('未活跃', 'No activity')
@@ -1772,7 +1813,13 @@ function YearHeatmapDialog({ open, year, days, loading, today, onClose, onPickDa
             </div>
 
             <div className="flex flex-col gap-5">
-              <div className="flex flex-col gap-5" onMouseLeave={() => setHoveredYearCell(null)}>
+              <div
+                className="flex flex-col gap-5"
+                onMouseLeave={() => {
+                  setHoveredYearCell(null)
+                  setYearTip(null)
+                }}
+              >
                 <div className="grid grid-cols-6 gap-x-3 gap-y-4">{firstRow.map(renderMonth)}</div>
                 <div className="grid grid-cols-6 gap-x-3 gap-y-4">{secondRow.map(renderMonth)}</div>
               </div>
@@ -1790,6 +1837,26 @@ function YearHeatmapDialog({ open, year, days, loading, today, onClose, onPickDa
           </>
         )}
       </div>
+
+      {yearTip && (!dayKey || dayKey !== yearTip.key) ? (
+        <div
+          data-testid="year-hover-tip"
+          className="pointer-events-none fixed z-[1650] whitespace-nowrap rounded-md border border-zinc-200 bg-white px-2.5 py-1 text-[11px] leading-4 shadow-lg dark:border-ui-border dark:bg-ui-surface"
+          style={{
+            left: `${yearTip.x}px`,
+            top: `${(yearTip.flipBelow ? yearTip.bottom : yearTip.y) + (yearTip.flipBelow ? 6 : -6)}px`,
+            transform: yearTip.flipBelow ? 'translate(-50%, 0)' : 'translate(-50%, -100%)',
+          }}
+        >
+          <div className="font-medium text-zinc-900 dark:text-ui-text">{yearTip.key}</div>
+          <div className="mt-0.5 flex items-center gap-1.5 text-zinc-600 dark:text-ui-secondary">
+            <span className="inline-block h-2 w-2 rounded-sm bg-[#b45ce0] dark:bg-[#c57af0]" />
+            <span>
+              {yearTip.titles} {zh('个作品', 'works')}
+            </span>
+          </div>
+        </div>
+      ) : null}
 
       <Popper
         open={Boolean(open && dayAnchor && dayAnchor.isConnected)}
