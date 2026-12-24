@@ -119,11 +119,11 @@ function levelFor(seconds, maxSeconds) {
 
 const HEAT_CLASS = [
   'bg-zinc-100 text-zinc-400 dark:bg-ui-muted dark:text-ui-faint',
-  'bg-[#f4cffd] text-[#1e0936] dark:bg-[#5416df] dark:text-white',
-  'bg-[#d999fc] text-[#1e0936] dark:bg-[#8246f8] dark:text-white',
-  'bg-[#b06efa] text-[#1e0936] dark:bg-[#b06efa] dark:text-[#1e0936]',
-  'bg-[#8048f8] text-white dark:bg-[#db91fb] dark:text-[#1e0936]',
-  'bg-[#5416df] text-white dark:bg-[#f6cefd] dark:text-[#1e0936]',
+  'bg-[#b45ce0]/15 text-purple-950 dark:bg-[#b45ce0]/40 dark:text-white',
+  'bg-[#b45ce0]/30 text-purple-950 dark:bg-[#b45ce0]/60 dark:text-white',
+  'bg-[#b45ce0]/50 text-purple-950 dark:bg-[#b45ce0]/75 dark:text-white',
+  'bg-[#b45ce0]/75 text-white dark:bg-[#b45ce0]/90 dark:text-white',
+  'bg-[#b45ce0] text-white dark:bg-[#b45ce0] dark:text-white',
 ]
 
 function TrendChart({ days, range = 30, onHoverDay, onLeaveDay }) {
@@ -1461,11 +1461,11 @@ export default function JavStatsPage({ query = '', onOpenStudio, onOpenSeries, o
 
 const HEAT_LEVEL_CLASS = [
   'bg-zinc-200 ring-1 ring-inset ring-zinc-300/70 dark:bg-zinc-700 dark:ring-zinc-500/60',
-  'bg-[#f4cffd] dark:bg-[#5416df]',
-  'bg-[#d999fc] dark:bg-[#8246f8]',
-  'bg-[#b06efa] dark:bg-[#b06efa]',
-  'bg-[#8048f8] dark:bg-[#db91fb]',
-  'bg-[#5416df] dark:bg-[#f6cefd]',
+  'bg-[#b45ce0]/15 dark:bg-[#b45ce0]/40',
+  'bg-[#b45ce0]/30 dark:bg-[#b45ce0]/60',
+  'bg-[#b45ce0]/50 dark:bg-[#b45ce0]/75',
+  'bg-[#b45ce0]/75 dark:bg-[#b45ce0]/90',
+  'bg-[#b45ce0] dark:bg-[#b45ce0]',
 ]
 
 function heatLevel(seconds) {
