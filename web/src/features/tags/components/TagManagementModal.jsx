@@ -651,7 +651,7 @@ export default function TagManagementModal({
                 }
                 handleReorderWithinGroup(group, t.id)
               }}
-              className={`skeuo-tag skeuo-tag--main-button ${baseTagClass} ${
+              className={`skeuo-tag skeuo-tag--main-button group/tag ${baseTagClass} ${
                 tagColor ? 'skeuo-tag--custom-color' : ''
               } ${interactiveTagClass} ${editMode ? 'skeuo-tag--edit-mode' : ''} ${
                 editMode && selectedTagIds.includes(t.id) ? 'skeuo-tag--selected' : ''
@@ -676,80 +676,83 @@ export default function TagManagementModal({
                   className="skeuo-tag-check h-3.5 w-3.5 shrink-0 rounded border-slate-300 text-slate-900 focus:ring-slate-400 dark:border-ui-border dark:text-ui-text dark:focus:ring-ui-border"
                 />
               )}
-              <Tooltip
-                arrow
-                describeChild
-                disableInteractive
-                placement="top"
-                title={
-                  editMode && canRename
-                    ? zh(`单击重命名：${t.name}`, `Click to rename: ${t.name}`)
-                    : ''
-                }
-              >
+              <span className="inline-flex min-w-0 items-center">
+                <Tooltip
+                  arrow
+                  describeChild
+                  disableInteractive
+                  placement="top"
+                  title={
+                    editMode && canRename
+                      ? zh(`单击重命名：${t.name}`, `Click to rename: ${t.name}`)
+                      : ''
+                  }
+                >
+                  <button
+                    type="button"
+                    className="skeuo-tag-main flex min-w-0 items-center gap-2 text-left"
+                    onClick={() => {
+                      if (editMode) {
+                        if (canRename) handleStartRename(t)
+                        return
+                      }
+                      handleTagClick(t.id)
+                    }}
+                  >
+                    <span className="skeuo-tag-label">{t.name}</span>
+                    {!editMode && count !== null && <span className="skeuo-tag-count">{count}</span>}
+                  </button>
+                </Tooltip>
                 <button
                   type="button"
-                  className="skeuo-tag-main flex min-w-0 items-center gap-2 text-left"
-                  onClick={() => {
-                    if (editMode) {
-                      if (canRename) handleStartRename(t)
-                      return
-                    }
-                    handleTagClick(t.id)
-                  }}
-                >
-                  <span className="skeuo-tag-label">{t.name}</span>
-                  {!editMode && count !== null && <span className="skeuo-tag-count">{count}</span>}
-                </button>
-              </Tooltip>
-              <IconButton
-                size="small"
-                type="button"
-                aria-label={
-                  favoriteTagIds.has(Number(t.id)) || t.is_favorite
-                    ? zh(`取消收藏标签：${t.name}`, `Unfavorite tag: ${t.name}`)
-                    : zh(`收藏标签：${t.name}`, `Favorite tag: ${t.name}`)
-                }
-                title={
-                  favoriteTagIds.has(Number(t.id)) || t.is_favorite
-                    ? zh('取消收藏标签', 'Unfavorite tag')
-                    : zh('收藏标签', 'Favorite tag')
-                }
-                aria-pressed={favoriteTagIds.has(Number(t.id)) || Boolean(t.is_favorite)}
-                data-testid={`tag-fav-btn-${t.id}`}
-                disabled={favBusyId === t.id}
-                className="skeuo-tag-action skeuo-tag-favorite"
-                sx={{
-                  borderRadius: 0,
-                  padding: 0,
-                  width: '1.5rem',
-                  height: '1.5rem',
-                }}
-                onClick={async (event) => {
-                  event.preventDefault()
-                  event.stopPropagation()
-                  if (favBusyId === t.id) return
-                  const currentFav = favoriteTagIds.has(Number(t.id)) || Boolean(t.is_favorite)
-                  setFavBusyId(t.id)
-                  setBatchError('')
-                  try {
-                    await setJavTagFavoriteInStore(t.id, !currentFav)
-                  } catch (err) {
-                    setBatchError(getErrorMessage(err))
-                  } finally {
-                    setFavBusyId(null)
+                  title={
+                    favoriteTagIds.has(Number(t.id)) || t.is_favorite
+                      ? zh('取消收藏标签', 'Unfavorite tag')
+                      : zh('收藏标签', 'Favorite tag')
                   }
-                }}
-              >
-                {favoriteTagIds.has(Number(t.id)) || t.is_favorite ? (
-                  <StarRoundedIcon fontSize="inherit" className="h-3.5 w-3.5 text-amber-500" />
-                ) : (
-                  <StarBorderRoundedIcon
-                    fontSize="inherit"
-                    className="h-3.5 w-3.5 text-slate-400 hover:text-amber-500 dark:text-ui-faint"
-                  />
-                )}
-              </IconButton>
+                  aria-label={
+                    favoriteTagIds.has(Number(t.id)) || t.is_favorite
+                      ? zh(`取消收藏标签：${t.name}`, `Unfavorite tag: ${t.name}`)
+                      : zh(`收藏标签：${t.name}`, `Favorite tag: ${t.name}`)
+                  }
+                  aria-pressed={favoriteTagIds.has(Number(t.id)) || Boolean(t.is_favorite)}
+                  data-testid={`tag-fav-btn-${t.id}`}
+                  disabled={favBusyId === t.id}
+                  onMouseDown={(event) => {
+                    event.preventDefault()
+                    event.stopPropagation()
+                  }}
+                  onClick={async (event) => {
+                    event.preventDefault()
+                    event.stopPropagation()
+                    if (favBusyId === t.id) return
+                    const currentFav = favoriteTagIds.has(Number(t.id)) || Boolean(t.is_favorite)
+                    setFavBusyId(t.id)
+                    setBatchError('')
+                    try {
+                      await setJavTagFavoriteInStore(t.id, !currentFav)
+                    } catch (err) {
+                      setBatchError(getErrorMessage(err))
+                    } finally {
+                      setFavBusyId(null)
+                    }
+                  }}
+                  onDoubleClick={(event) => event.stopPropagation()}
+                  className={`inline-flex h-4 shrink-0 items-center justify-center overflow-hidden rounded p-0 transition-all duration-200 ease-out hover:text-amber-500 dark:hover:text-amber-300 ${
+                    favoriteTagIds.has(Number(t.id)) || t.is_favorite
+                      ? 'pointer-events-auto ml-0.5 w-4 text-amber-500 opacity-100 dark:text-amber-400'
+                      : 'pointer-events-none ml-0 w-0 text-zinc-400 opacity-0 group-hover/tag:pointer-events-auto group-hover/tag:ml-0.5 group-hover/tag:w-4 group-hover/tag:opacity-100 focus-visible:pointer-events-auto focus-visible:ml-0.5 focus-visible:w-4 focus-visible:opacity-100 dark:text-ui-faint'
+                  }`}
+                >
+                  <span className="inline-flex h-4 w-4 shrink-0 items-center justify-center">
+                    {favoriteTagIds.has(Number(t.id)) || t.is_favorite ? (
+                      <StarRoundedIcon sx={{ fontSize: 13 }} />
+                    ) : (
+                      <StarBorderRoundedIcon sx={{ fontSize: 13 }} />
+                    )}
+                  </span>
+                </button>
+              </span>
               {editMode && canRename && onSetTagColor && (
                 <IconButton
                   size="small"
