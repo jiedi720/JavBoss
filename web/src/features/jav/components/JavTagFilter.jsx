@@ -34,15 +34,16 @@ function TagPicker({ queryKey, scopeKey, showSimplified, onApply, onClose }) {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [retry, setRetry] = useState(0)
-  const [loadedSelection, setLoadedSelection] = useState(null)
-  const updating = !error && (loading || loadedSelection !== selectedIds)
+  // 只在打开弹窗或外部筛选条件变化时加载一次数量；弹窗内勾选只切换选中状态，
+  // 不再按已选标签重算并隐藏兄弟标签，避免点一个标签就像进了二级筛选。
+  const updating = !error && loading
 
   useEffect(() => {
     const controller = new AbortController()
     setLoading(true)
     setError('')
     Promise.all([
-      fetchJavTagFilterOptions({ ...query, tagIds: selectedIds, signal: controller.signal }),
+      fetchJavTagFilterOptions({ ...query, tagIds: query.tagIds, signal: controller.signal }),
       fetchJavTagCategories({ signal: controller.signal }),
     ])
       .then(([items, tagCategories]) => {
@@ -59,7 +60,6 @@ function TagPicker({ queryKey, scopeKey, showSimplified, onApply, onClose }) {
           )
         })
         setCategories(tagCategories)
-        setLoadedSelection(selectedIds)
       })
       .catch((err) => {
         if (!controller.signal.aborted) setError(getErrorMessage(err))
@@ -68,7 +68,7 @@ function TagPicker({ queryKey, scopeKey, showSimplified, onApply, onClose }) {
         if (!controller.signal.aborted) setLoading(false)
       })
     return () => controller.abort()
-  }, [query, scopeKey, retry, selectedIds])
+  }, [query, scopeKey, retry])
 
   const visibleTags = useMemo(
     () =>
