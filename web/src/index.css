@@ -2170,3 +2170,21 @@ html.jb-cover-blur [data-jb-cover] {
 @media (prefers-reduced-motion: reduce) {
   .skeuo-tag--fav::after { animation: none; }
 }
+
+/* 详情列表：1 星作品整行贯穿红色删除线（番号、间隔和右侧时间一起划） */
+.stats-deleted-row {
+  position: relative;
+}
+.stats-deleted-row::after {
+  content: '';
+  position: absolute;
+  left: 0.25rem;
+  right: 0.25rem;
+  top: 50%;
+  height: 1.5px;
+  transform: translateY(-50%);
+  background: rgba(239, 68, 68, 0.85);
+  border-radius: 9999px;
+  pointer-events: none;
+  z-index: 2;
+}

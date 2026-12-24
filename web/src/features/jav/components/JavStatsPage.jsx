@@ -2,7 +2,6 @@ import { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'r
 import { Popper, Tooltip } from '@mui/material'
 import { Dialog, IconButton } from '@mui/material'
 import CloseRoundedIcon from '@mui/icons-material/CloseRounded'
-import StarRoundedIcon from '@mui/icons-material/StarRounded'
 import ArrowBackIosNewRoundedIcon from '@mui/icons-material/ArrowBackIosNewRounded'
 import ArrowForwardIosRoundedIcon from '@mui/icons-material/ArrowForwardIosRounded'
 import { apiFetch, apiError } from '@/api/client'
@@ -1093,7 +1092,9 @@ export default function JavStatsPage({ query = '', onOpenStudio, onOpenSeries, o
             <button
               type="button"
               onClick={() => openStatsJavDetail(item.jav_id)}
-              className="flex h-6 w-full items-center justify-between gap-2 rounded px-1 text-left transition hover:bg-zinc-50 dark:hover:bg-ui-hover"
+              className={`flex h-6 w-full items-center justify-between gap-2 rounded px-1 text-left transition hover:bg-zinc-50 dark:hover:bg-ui-hover ${
+                isBlacklistedWork(blockedActresses, item) ? 'stats-deleted-row' : ''
+              }`}
             >
               <JavHoverCard
                 javId={item.jav_id}
@@ -1102,9 +1103,7 @@ export default function JavStatsPage({ query = '', onOpenStudio, onOpenSeries, o
                 onOpenSeries={onOpenSeries}
                 onOpenTag={onOpenTag}
                 cardActions={cardActions}
-                className={`text-[11px] font-medium text-zinc-800 dark:text-ui-text ${
-                  isBlacklistedWork(blockedActresses, item) ? 'line-through decoration-red-500/80 decoration-[1.5px]' : ''
-                }`}
+                className="text-[11px] font-medium text-zinc-800 dark:text-ui-text"
               >
                 {item.code || '—'}
               </JavHoverCard>
@@ -1174,7 +1173,9 @@ export default function JavStatsPage({ query = '', onOpenStudio, onOpenSeries, o
             <button
               type="button"
               onClick={() => openStatsJavDetail(item.jav_id)}
-              className="flex h-6 w-full items-center justify-between gap-2 rounded px-1 text-left transition hover:bg-zinc-50 dark:hover:bg-ui-hover"
+              className={`flex h-6 w-full items-center justify-between gap-2 rounded px-1 text-left transition hover:bg-zinc-50 dark:hover:bg-ui-hover ${
+                isBlacklistedWork(blockedActresses, item) ? 'stats-deleted-row' : ''
+              }`}
             >
               <JavHoverCard
                 javId={item.jav_id}
@@ -1183,9 +1184,7 @@ export default function JavStatsPage({ query = '', onOpenStudio, onOpenSeries, o
                 onOpenSeries={onOpenSeries}
                 onOpenTag={onOpenTag}
                 cardActions={cardActions}
-                className={`text-[11px] font-medium text-zinc-800 dark:text-ui-text ${
-                  isBlacklistedWork(blockedActresses, item) ? 'line-through decoration-red-500/80 decoration-[1.5px]' : ''
-                }`}
+                className="text-[11px] font-medium text-zinc-800 dark:text-ui-text"
               >
                 {item.code || '—'}
               </JavHoverCard>
@@ -1432,36 +1431,32 @@ export default function JavStatsPage({ query = '', onOpenStudio, onOpenSeries, o
                       onClick={() => openIdolDetail?.({ id: item.idol_id })}
                       onMouseEnter={(event) => handleIdolHoverStart(item, event)}
                       onMouseLeave={scheduleHoverClose}
-                      className={`flex w-full items-center gap-1.5 rounded px-1 py-1 text-left transition ${
-                        isFavIdol
-                          ? 'bg-amber-50/80 ring-1 ring-amber-200/60 hover:bg-amber-50 dark:bg-amber-500/10 dark:ring-amber-400/20 dark:hover:bg-amber-500/15'
-                          : 'hover:bg-zinc-50 dark:hover:bg-ui-hover'
-                      }`}
+                      className="flex w-full items-center gap-1.5 rounded px-1 py-1 text-left transition hover:bg-zinc-50 dark:hover:bg-ui-hover"
                     >
                       <span className="w-5 shrink-0 text-center text-[11px] font-medium text-zinc-400 dark:text-ui-faint">
                         {index + 1}
                       </span>
                       <div className="relative w-[128px] min-w-[56px] shrink pr-1">
                         <div
-                          className={`absolute inset-y-0 left-0 rounded ${isFavIdol ? 'bg-amber-400/25 dark:bg-amber-400/20' : 'bg-emerald-500/12'}`}
+                          className={`absolute inset-y-0 left-0 rounded ${isFavIdol ? 'bg-amber-400/30 dark:bg-amber-400/25' : 'bg-emerald-500/12'}`}
                           style={{ width: `${width}%` }}
                         />
                         <div
                           data-fav-idol={isFavIdol ? 'true' : undefined}
-                          className={`relative flex items-center gap-1 py-0.5 pl-1 text-[12px] font-medium text-zinc-800 dark:text-ui-text ${
-                            blacklisted ? 'line-through decoration-red-500/80 decoration-[1.5px]' : ''
-                          }`}
+                          className={`relative py-0.5 pl-1 text-[12px] font-medium ${
+                            isFavIdol ? 'rounded text-amber-900 dark:text-amber-100' : 'text-zinc-800 dark:text-ui-text'
+                          } ${blacklisted ? 'line-through decoration-red-500/80 decoration-[1.5px]' : ''}`}
                           title={rowTitle}
+                          style={
+                            isFavIdol
+                              ? {
+                                  background:
+                                    'linear-gradient(90deg, rgba(251, 191, 36, 0.38), rgba(251, 191, 36, 0.12))',
+                                }
+                              : undefined
+                          }
                         >
-                          {isFavIdol ? (
-                            <StarRoundedIcon
-                              sx={{ fontSize: 14 }}
-                              className="shrink-0 text-amber-500 drop-shadow-[0_0_2px_rgba(251,191,36,0.7)] dark:text-amber-400"
-                            />
-                          ) : null}
-                          <span className={`truncate ${isFavIdol ? 'jav-idol-sidebar-fav-name' : ''}`}>
-                            {item.name || '—'}
-                          </span>
+                          <span className="truncate">{item.name || '—'}</span>
                         </div>
                       </div>
                       <span className="w-[52px] shrink-0 whitespace-nowrap text-[11px] text-zinc-400 dark:text-ui-faint">
@@ -1556,6 +1551,7 @@ export default function JavStatsPage({ query = '', onOpenStudio, onOpenSeries, o
         today={today}
         onClose={() => setYearHeatOpen(false)}
         onPickDay={jumpToDate}
+        blockedActresses={blockedActresses}
       />
       <Popper
         open={Boolean(titleHoverAnchorEl && titleHoverText)}
@@ -1616,7 +1612,7 @@ function weekKeyOf(date) {
 
 // YearHeatmapDialog is the year-at-a-glance view: one row per month, one cell
 // per day, coloured by how long that day was watched.
-function YearHeatmapDialog({ open, year, days, loading, today, onClose, onPickDay }) {
+function YearHeatmapDialog({ open, year, days, loading, today, onClose, onPickDay, blockedActresses }) {
   const [dayAnchor, setDayAnchor] = useState(null)
   const [dayKey, setDayKey] = useState('')
   const [dayList, setDayList] = useState(null)
@@ -1958,11 +1954,14 @@ function YearHeatmapDialog({ open, year, days, loading, today, onClose, onPickDa
                 <li key={row.jav_id} className="py-0.5">
                   <button
                     type="button"
+                    data-deleted-row={isBlacklistedWork(blockedActresses, row) ? 'true' : undefined}
                     onClick={() => {
                       closeDay()
                       onPickDay?.(dayKey)
                     }}
-                    className="flex h-6 w-full items-center justify-between gap-2 rounded px-1 text-left transition hover:bg-zinc-50 dark:hover:bg-ui-hover"
+                    className={`flex h-6 w-full items-center justify-between gap-2 rounded px-1 text-left transition hover:bg-zinc-50 dark:hover:bg-ui-hover ${
+                      isBlacklistedWork(blockedActresses, row) ? 'stats-deleted-row' : ''
+                    }`}
                   >
                     <span className="text-[11px] font-medium text-zinc-800 dark:text-ui-text">
                       {row.code || '—'}
