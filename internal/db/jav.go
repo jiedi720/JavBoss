@@ -104,6 +104,8 @@ type JavScanVideo struct {
 	UpdatedAt         time.Time `gorm:"column:updated_at"`
 	DurationSec       int64     `gorm:"column:duration_sec"`
 	JavScrapeOverride string    `gorm:"column:jav_scrape_override"`
+	DirectoryPath     string    `gorm:"column:directory_path"`
+	RelativePath      string    `gorm:"column:relative_path"`
 }
 
 // JavUpdateInput contains user-editable JAV metadata fields.
@@ -4049,7 +4051,7 @@ func (store *Store) videosForJavScanQuery(ctx context.Context) *gorm.DB {
 		Joins("LEFT JOIN jav j ON j.id = vl.jav_id").
 		Where("COALESCE(d.is_delete, 0) = 0").
 		Where("COALESCE(d.missing, 0) = 0").
-		Select("vl.id AS location_id, vl.video_id, COALESCE(NULLIF(vl.filename, ''), vl.relative_path) AS filename, vl.jav_id, j.code AS jav_code, vl.updated_at, coalesce(CAST(vl.updated_at AS TEXT), '') AS revision, v.duration_sec, v.jav_scrape_override")
+		Select("vl.id AS location_id, vl.video_id, COALESCE(NULLIF(vl.filename, ''), vl.relative_path) AS filename, vl.jav_id, j.code AS jav_code, vl.updated_at, coalesce(CAST(vl.updated_at AS TEXT), '') AS revision, v.duration_sec, v.jav_scrape_override, COALESCE(d.path, '') AS directory_path, COALESCE(vl.relative_path, '') AS relative_path")
 }
 
 // GetJavByCode fetches a jav record by code.

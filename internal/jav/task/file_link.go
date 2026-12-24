@@ -54,17 +54,9 @@ func (link fileLink) check(ctx context.Context, forcedCode string, candidates ut
 	if strings.EqualFold(strings.TrimSpace(video.JavScrapeOverride), models.JavScrapeOverrideSkip) {
 		return link.skip("override")
 	}
-	// 短片过滤只用于未关联且未手动指定番号的视频；显式重试/刮削，以及本地已有同番号影片时放行。
+	// 短片过滤只用于未关联且未手动指定番号的视频：在 Cutted 路径下放行，其他路径一律跳过。
 	if forcedCode == "" && video.JavID == nil && video.DurationSec > 0 && video.DurationSec < 900 {
-		allow := link.batch.row.Trigger == "retry"
-		if !allow {
-			existing, err := link.batch.findExistingJav(ctx, candidates.All())
-			if err != nil {
-				return err
-			}
-			allow = existing != nil
-		}
-		if !allow {
+		if !isCuttedVideoPath(video.DirectoryPath, video.RelativePath) {
 			return link.skip("short")
 		}
 	}
@@ -73,6 +65,28 @@ func (link fileLink) check(ctx context.Context, forcedCode string, candidates ut
 		check.Data = map[string]any{"code": forcedCode}
 	}
 	return link.recorder.record(check)
+}
+
+func isCuttedVideoPath(directoryPath, relativePath string) bool {
+	hasCuttedDirSegment := func(p string) bool {
+		parts := strings.Split(strings.ReplaceAll(p, "\\", "/"), "/")
+		for _, seg := range parts {
+			if strings.EqualFold(seg, "cutted") {
+				return true
+			}
+		}
+		return false
+	}
+	if hasCuttedDirSegment(directoryPath) {
+		return true
+	}
+	// Relative path includes the filename as its last segment; only inspect parent directories.
+	rel := strings.ReplaceAll(relativePath, "\\", "/")
+	slash := strings.LastIndex(rel, "/")
+	if slash < 0 {
+		return false
+	}
+	return hasCuttedDirSegment(rel[:slash])
 }
 
 func (link fileLink) skip(reason string) error {
