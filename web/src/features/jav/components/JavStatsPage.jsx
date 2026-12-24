@@ -1460,12 +1460,12 @@ export default function JavStatsPage({ query = '', onOpenStudio, onOpenSeries, o
 }
 
 const HEAT_LEVEL_CLASS = [
-  'bg-zinc-200 ring-1 ring-inset ring-zinc-300/70 dark:bg-zinc-700 dark:ring-zinc-500/60',
-  'bg-[#b45ce0]/40 dark:bg-[#b45ce0]/55',
-  'bg-[#b45ce0]/55 dark:bg-[#b45ce0]/70',
-  'bg-[#b45ce0]/70 dark:bg-[#b45ce0]/80',
-  'bg-[#b45ce0]/85 dark:bg-[#b45ce0]/90',
-  'bg-[#b45ce0] dark:bg-[#b45ce0]',
+  'bg-zinc-200 dark:bg-zinc-700/50',
+  'bg-[#b45ce0]/40 dark:bg-[#c57af0]/50',
+  'bg-[#b45ce0]/55 dark:bg-[#c57af0]/65',
+  'bg-[#b45ce0]/70 dark:bg-[#c57af0]/80',
+  'bg-[#b45ce0]/85 dark:bg-[#c57af0]/90',
+  'bg-[#b45ce0] dark:bg-[#c57af0]',
 ]
 
 function heatLevel(seconds) {
@@ -1622,7 +1622,7 @@ function YearHeatmapDialog({ open, year, days, loading, today, onClose, onPickDa
                       ? `${formatSpan(cell.seconds)} · ${cell.titles} 部`
                       : zh('未活跃', 'No activity')
                   }`}
-                  className={`h-[13px] w-[13px] rounded-[3px] transition hover:ring-1 hover:ring-purple-400 ${
+                  className={`h-[13px] w-[13px] rounded-[3px] border-0 p-0 transition hover:opacity-85 ${
                     HEAT_LEVEL_CLASS[heatLevel(cell.seconds)]
                   }`}
                 />
