@@ -100,7 +100,12 @@ function TagPicker({ queryKey, scopeKey, showSimplified, onApply, onClose }) {
           <span className="inline-flex items-center gap-1.5">
             <span
               aria-hidden="true"
-              className="h-2.5 w-2.5 rounded-full border border-emerald-200 bg-emerald-100 dark:border-emerald-300 dark:bg-emerald-300"
+              title={zh('自定义标签支持自定义颜色', 'Custom tags can have custom colors')}
+              className="h-2.5 w-2.5 rounded-full border-0"
+              style={{
+                background:
+                  'conic-gradient(from 20deg, #ec4899, #a855f7, #38bdf8, #f59e0b, #ec4899)',
+              }}
             />
             {zh('自定义标签', 'Custom tags')}
           </span>
@@ -143,7 +148,6 @@ function TagPicker({ queryKey, scopeKey, showSimplified, onApply, onClose }) {
                     <TagBar
                       tags={group.tags}
                       multiSelect
-                      autoColorUserTags
                       selectedIds={selectedIds}
                       variant="neumorphic"
                       isTagDisabled={(tag) =>

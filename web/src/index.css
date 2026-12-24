@@ -2170,21 +2170,3 @@ html.jb-cover-blur [data-jb-cover] {
 @media (prefers-reduced-motion: reduce) {
   .skeuo-tag--fav::after { animation: none; }
 }
-
-/* 标签筛选：未单独配色的自定义标签按 ID 分配柔和淡彩（选中态保持原高亮不受影响） */
-.skeuo-tag--auto-color:not(.skeuo-tag--selected) {
-  background: var(--tag-auto-bg);
-  border-color: var(--tag-auto-bd);
-}
-.skeuo-tag--auto-color:not(.skeuo-tag--selected) .skeuo-tag-label,
-.skeuo-tag--auto-color:not(.skeuo-tag--selected) .skeuo-tag-count {
-  color: var(--tag-auto-fg);
-}
-.dark .skeuo-tag--auto-color:not(.skeuo-tag--selected) {
-  background: var(--tag-auto-dbg);
-  border-color: var(--tag-auto-dbd);
-}
-.dark .skeuo-tag--auto-color:not(.skeuo-tag--selected) .skeuo-tag-label,
-.dark .skeuo-tag--auto-color:not(.skeuo-tag--selected) .skeuo-tag-count {
-  color: var(--tag-auto-dfg);
-}

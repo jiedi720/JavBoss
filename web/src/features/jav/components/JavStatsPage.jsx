@@ -2,6 +2,7 @@ import { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'r
 import { Popper, Tooltip } from '@mui/material'
 import { Dialog, IconButton } from '@mui/material'
 import CloseRoundedIcon from '@mui/icons-material/CloseRounded'
+import StarRoundedIcon from '@mui/icons-material/StarRounded'
 import ArrowBackIosNewRoundedIcon from '@mui/icons-material/ArrowBackIosNewRounded'
 import ArrowForwardIosRoundedIcon from '@mui/icons-material/ArrowForwardIosRounded'
 import { apiFetch, apiError } from '@/api/client'
@@ -233,6 +234,7 @@ export default function JavStatsPage({ query = '', onOpenStudio, onOpenSeries, o
   const [ranking, setRanking] = useState([])
   const [orgasmRanking, setOrgasmRanking] = useState([])
   const [idolRanking, setIdolRanking] = useState([])
+  const [favIdolGroupsById, setFavIdolGroupsById] = useState({})
   const [pickerOpen, setPickerOpen] = useState(false)
   const [yearHeatOpen, setYearHeatOpen] = useState(false)
   const [yearHeatYear, setYearHeatYear] = useState(today.getFullYear())
@@ -399,6 +401,51 @@ export default function JavStatsPage({ query = '', onOpenStudio, onOpenSeries, o
     if (!queryTerm) return orgasmRanking
     return orgasmRanking.filter((item) => matchesQuery(item.code, item.title, item.zh_title))
   }, [orgasmRanking, queryTerm])
+
+  // Load favorite idol folders (same source as the sidebar favorites highlight).
+  useEffect(() => {
+    const controller = new AbortController()
+    ;(async () => {
+      try {
+        const res = await apiFetch('/jav/idol-favorite-groups', { signal: controller.signal })
+        if (!res.ok) return
+        const data = await res.json()
+        const groupList = Array.isArray(data) ? data : data.items || []
+        const entries = await Promise.all(
+          groupList.map(async (group) => {
+            try {
+              const itemRes = await apiFetch(
+                `/jav/idol-favorite-groups/${encodeURIComponent(group.id)}/items`,
+                { signal: controller.signal }
+              )
+              if (!itemRes.ok) return { name: group.name, ids: [] }
+              const itemData = await itemRes.json()
+              const list = Array.isArray(itemData) ? itemData : itemData.items || []
+              return {
+                name: group.name,
+                ids: list.map((entry) => Number(entry.id ?? entry.item_id)).filter(Number.isFinite),
+              }
+            } catch {
+              return { name: group.name, ids: [] }
+            }
+          })
+        )
+        if (controller.signal.aborted) return
+        const next = {}
+        for (const entry of entries) {
+          if (!entry.name) continue
+          for (const id of entry.ids) {
+            if (!next[id]) next[id] = []
+            if (!next[id].includes(entry.name)) next[id].push(entry.name)
+          }
+        }
+        setFavIdolGroupsById(next)
+      } catch {
+        // Ignore abort or transient fetch failures; keep last known list.
+      }
+    })()
+    return () => controller.abort()
+  }, [])
 
   // The page scrolls inside its columns, so the document scrollbar stays hidden.
   useEffect(() => {
@@ -1371,6 +1418,13 @@ export default function JavStatsPage({ query = '', onOpenStudio, onOpenSeries, o
               {visibleIdolRanking.map((item, index) => {
                 const top = visibleIdolRanking[0]?.seconds || 1
                 const width = Math.max(4, Math.round(((item.seconds || 0) / top) * 100))
+                const favGroups = favIdolGroupsById[Number(item.idol_id)] || []
+                const isFavIdol = favGroups.length > 0
+                const blacklisted = isBlacklistedActress(blockedActresses, item.name)
+                const rowTitle = [
+                  isFavIdol ? zh(`收藏女优 · 收藏夹：${favGroups.join('、')}`, `Favorite actress · ${favGroups.join(', ')}`) : '',
+                  blacklisted ? zh('已拉黑', 'Blacklisted') : '',
+                ].filter(Boolean).join(' · ') || undefined
                 return (
                   <li key={item.idol_id}>
                     <button
@@ -1378,23 +1432,36 @@ export default function JavStatsPage({ query = '', onOpenStudio, onOpenSeries, o
                       onClick={() => openIdolDetail?.({ id: item.idol_id })}
                       onMouseEnter={(event) => handleIdolHoverStart(item, event)}
                       onMouseLeave={scheduleHoverClose}
-                      className="flex w-full items-center gap-1.5 rounded px-1 py-1 text-left transition hover:bg-zinc-50 dark:hover:bg-ui-hover"
+                      className={`flex w-full items-center gap-1.5 rounded px-1 py-1 text-left transition ${
+                        isFavIdol
+                          ? 'bg-amber-50/80 ring-1 ring-amber-200/60 hover:bg-amber-50 dark:bg-amber-500/10 dark:ring-amber-400/20 dark:hover:bg-amber-500/15'
+                          : 'hover:bg-zinc-50 dark:hover:bg-ui-hover'
+                      }`}
                     >
                       <span className="w-5 shrink-0 text-center text-[11px] font-medium text-zinc-400 dark:text-ui-faint">
                         {index + 1}
                       </span>
                       <div className="relative w-[128px] min-w-[56px] shrink pr-1">
                         <div
-                          className="bg-emerald-500/12 absolute inset-y-0 left-0 rounded"
+                          className={`absolute inset-y-0 left-0 rounded ${isFavIdol ? 'bg-amber-400/25 dark:bg-amber-400/20' : 'bg-emerald-500/12'}`}
                           style={{ width: `${width}%` }}
                         />
                         <div
-                          className={`relative truncate py-0.5 pl-1 text-[12px] font-medium text-zinc-800 dark:text-ui-text ${
-                            isBlacklistedActress(blockedActresses, item.name) ? 'line-through decoration-red-500/80 decoration-[1.5px]' : ''
+                          data-fav-idol={isFavIdol ? 'true' : undefined}
+                          className={`relative flex items-center gap-1 py-0.5 pl-1 text-[12px] font-medium text-zinc-800 dark:text-ui-text ${
+                            blacklisted ? 'line-through decoration-red-500/80 decoration-[1.5px]' : ''
                           }`}
-                          title={isBlacklistedActress(blockedActresses, item.name) ? zh('已拉黑', 'Blacklisted') : undefined}
+                          title={rowTitle}
                         >
-                          {item.name || '—'}
+                          {isFavIdol ? (
+                            <StarRoundedIcon
+                              sx={{ fontSize: 14 }}
+                              className="shrink-0 text-amber-500 drop-shadow-[0_0_2px_rgba(251,191,36,0.7)] dark:text-amber-400"
+                            />
+                          ) : null}
+                          <span className={`truncate ${isFavIdol ? 'jav-idol-sidebar-fav-name' : ''}`}>
+                            {item.name || '—'}
+                          </span>
                         </div>
                       </div>
                       <span className="w-[52px] shrink-0 whitespace-nowrap text-[11px] text-zinc-400 dark:text-ui-faint">
