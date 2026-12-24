@@ -68,16 +68,8 @@ const directoryProcessOptions = () => [
     mode: DIRECTORY_PROCESS_ORGANIZE,
     title: zh('整理目录', 'Organize directories'),
     description: zh(
-      '按照选择的整理方式移动视频和其同名附属文件。',
-      'Move videos and matching companion files using the selected layout.'
-    ),
-  },
-  {
-    mode: DIRECTORY_PROCESS_ORGANIZE_WITH_SIDECAR,
-    title: zh('整理目录并生成 NFO 和封面', 'Organize and generate NFO and covers'),
-    description: zh(
-      '按照选择的整理方式移动视频和其同名附属文件，并生成媒体库可用的 NFO 和封面。',
-      'Move videos and matching companion files using the selected layout, and generate media-library-compatible NFO files and covers.'
+      '按所选方式移动视频，可同时移动附属文件，也可在整理后生成 NFO 和封面。',
+      'Organize videos by layout. Optionally move companion files and generate NFO files and covers.'
     ),
   },
 ]
@@ -235,13 +227,11 @@ function DirectoryRowIconButton({ label, disabled = false, children, ...props })
   )
 }
 
-function CloudScanModeSwitch({ id, checked, onChange, disabled }) {
+function ScanSettingSwitch({ id, name, label, description, checked, onChange, disabled }) {
   return (
     <div className="px-4 py-3">
       <label htmlFor={id} className="flex cursor-pointer items-center justify-between gap-4">
-        <span className="text-sm font-medium text-zinc-900 dark:text-ui-text">
-          {zh('网盘模式', 'Cloud drive mode')}
-        </span>
+        <span className="text-sm font-medium text-zinc-900 dark:text-ui-text">{label}</span>
         <Switch
           size="small"
           checked={checked}
@@ -250,7 +240,7 @@ function CloudScanModeSwitch({ id, checked, onChange, disabled }) {
           slotProps={{
             input: {
               id,
-              name: 'cloud_scan_mode',
+              name,
               role: 'switch',
               'aria-describedby': `${id}-help`,
             },
@@ -258,10 +248,7 @@ function CloudScanModeSwitch({ id, checked, onChange, disabled }) {
         />
       </label>
       <p id={`${id}-help`} className="mt-0.5 text-xs text-zinc-500 dark:text-ui-faint">
-        {zh(
-          '网盘挂载目录建议勾选，扫描过程中会降低文件探测频率，避免触发网盘风控。',
-          'Recommended for mounted cloud drive directories. Reduces file probing frequency during scans to avoid triggering cloud drive restrictions.'
-        )}
+        {description}
       </p>
     </div>
   )
@@ -304,8 +291,14 @@ export default function DirectoryManager({
   const [scanningId, setScanningId] = useState(null)
   const [stoppingId, setStoppingId] = useState(null)
   const [scanSettingsDirectory, setScanSettingsDirectory] = useState(null)
-  const [scanSettingsEnabled, setScanSettingsEnabled] = useState(false)
+  const [scanPrompt, setScanPrompt] = useState(null)
+  const scanTarget =
+    scanPrompt &&
+    directories.find(
+      (dir) => dir.id === scanPrompt.id && dir.path === scanPrompt.path && !dir.is_delete
+    )
   const [scanSettingsCloudMode, setScanSettingsCloudMode] = useState(false)
+  const [scanSettingsEnabled, setScanSettingsEnabled] = useState(false)
   const [scanSettingsIntervalMinutes, setScanSettingsIntervalMinutes] = useState('1')
   const [savingScanSettingsId, setSavingScanSettingsId] = useState(null)
   const [scanSettingsError, setScanSettingsError] = useState('')
@@ -319,9 +312,13 @@ export default function DirectoryManager({
   const [toolMode, setToolMode] = useState(DIRECTORY_PROCESS_SIDECAR)
   const [toolLayout, setToolLayout] = useState(DIRECTORY_PROCESS_LAYOUT_PREFIX)
   const [toolConfiguring, setToolConfiguring] = useState(false)
+  const [toolMoveAttachments, setToolMoveAttachments] = useState(true)
   const [toolOverwriteNFO, setToolOverwriteNFO] = useState(false)
   const [toolExportFanart, setToolExportFanart] = useState(false)
   const [toolTargetFolder, setToolTargetFolder] = useState('JAV')
+  const generateAfterOrganizing = toolMode === DIRECTORY_PROCESS_ORGANIZE_WITH_SIDECAR
+  const selectedTool = generateAfterOrganizing ? DIRECTORY_PROCESS_ORGANIZE : toolMode
+  const showSidecarOptions = toolMode === DIRECTORY_PROCESS_SIDECAR || generateAfterOrganizing
   const targetFolder = toolTargetFolder.trim() || 'JAV'
   const pathExample = {
     windows: 'D:\\Videos',
@@ -351,6 +348,7 @@ export default function DirectoryManager({
       setAdding(false)
       setEditId(null)
       setEditPath('')
+      setScanPrompt(null)
       setRowErrorId(null)
       setRowErrorMsg('')
       setScanSettingsDirectory(null)
@@ -366,6 +364,7 @@ export default function DirectoryManager({
       setToolTargetFolder('JAV')
       setToolLayout(DIRECTORY_PROCESS_LAYOUT_PREFIX)
       setToolConfiguring(false)
+      setToolMoveAttachments(true)
       setToolOverwriteNFO(false)
       setToolExportFanart(false)
     }
@@ -529,7 +528,8 @@ export default function DirectoryManager({
         layout,
         mode !== DIRECTORY_PROCESS_ORGANIZE && toolOverwriteNFO,
         mode === DIRECTORY_PROCESS_SIDECAR ? 'JAV' : targetFolder,
-        mode !== DIRECTORY_PROCESS_ORGANIZE && toolExportFanart
+        mode !== DIRECTORY_PROCESS_ORGANIZE && toolExportFanart,
+        toolMoveAttachments
       )
     } catch (err) {
       setRowErrorId(dir.id)
@@ -539,15 +539,28 @@ export default function DirectoryManager({
     }
   }
 
-  const handleScan = async (dir) => {
+  const openScanPrompt = async (dir) => {
+    setRowErrorId(null)
+    try {
+      if (await checkFFmpeg()) setScanPrompt(dir)
+    } catch (err) {
+      setRowErrorId(dir.id)
+      setRowErrorMsg(getErrorMessage(err))
+    }
+  }
+
+  const handleScan = async (event) => {
+    event.preventDefault()
+    const dir = scanTarget
+    const skipExistingEnrichment = new FormData(event.currentTarget).has('skip_existing_enrichment')
+    setScanPrompt(null)
     if (!dir?.id || directoryWorkStatus(dir) !== 'idle') return
 
     setScanningId(dir.id)
     setRowErrorId(null)
     setRowErrorMsg('')
     try {
-      if (!(await checkFFmpeg())) return
-      await onScan?.(dir.id)
+      await onScan?.(dir.id, skipExistingEnrichment)
     } catch (err) {
       setRowErrorId(dir.id)
       setRowErrorMsg(getErrorMessage(err))
@@ -960,10 +973,10 @@ export default function DirectoryManager({
                           scanningId !== d.id && (
                             <DirectoryRowIconButton
                               label={zh(
-                                '手动扫描（点击立刻进行一次目录扫描和 JAV 刮削）',
-                                'Manual scan (click to immediately scan the directory and scrape JAV metadata)'
+                                '开始扫描（点击立刻进行一次目录扫描和 JAV 刮削）',
+                                'Start scan (click to immediately scan the directory and scrape JAV metadata)'
                               )}
-                              onClick={() => handleScan(d)}
+                              onClick={() => openScanPrompt(d)}
                               disabled={d.is_delete || working || checkingFFmpeg}
                             >
                               <PlayArrowRoundedIcon fontSize="small" />
@@ -985,6 +998,7 @@ export default function DirectoryManager({
                             setToolTargetFolder('JAV')
                             setToolLayout(DIRECTORY_PROCESS_LAYOUT_PREFIX)
                             setToolConfiguring(false)
+                            setToolMoveAttachments(true)
                             setToolOverwriteNFO(false)
                             setToolExportFanart(false)
                             setRowErrorId(null)
@@ -1224,7 +1238,8 @@ export default function DirectoryManager({
                     className="text-base font-semibold text-zinc-900 dark:text-ui-text"
                   >
                     {toolConfiguring
-                      ? directoryProcessOptions().find((option) => option.mode === toolMode)?.title
+                      ? directoryProcessOptions().find((option) => option.mode === selectedTool)
+                          ?.title
                       : zh('目录工具', 'Directory Tools')}
                   </div>
                   <div className="mt-1 truncate text-xs text-zinc-500 dark:text-ui-faint">
@@ -1258,7 +1273,7 @@ export default function DirectoryManager({
                         htmlFor={`directory-process-${option.mode}`}
                         aria-label={option.title}
                         className={`flex cursor-pointer gap-3 rounded-xl border p-3 transition ${
-                          toolMode === option.mode
+                          selectedTool === option.mode
                             ? 'border-blue-400 bg-blue-50 dark:border-ui-blue-border dark:bg-ui-blue-surface'
                             : 'border-zinc-200 hover:bg-zinc-50 dark:border-ui-border dark:hover:bg-ui-hover'
                         }`}
@@ -1268,9 +1283,10 @@ export default function DirectoryManager({
                           type="radio"
                           name="directory-process-mode"
                           value={option.mode}
-                          checked={toolMode === option.mode}
+                          checked={selectedTool === option.mode}
                           onChange={() => {
                             setToolMode(option.mode)
+                            setToolMoveAttachments(true)
                             setToolOverwriteNFO(false)
                             setToolExportFanart(false)
                           }}
@@ -1288,7 +1304,7 @@ export default function DirectoryManager({
                     ))}
                   </div>
                 )}
-                {toolConfiguring && toolMode !== DIRECTORY_PROCESS_SIDECAR && (
+                {toolConfiguring && selectedTool === DIRECTORY_PROCESS_ORGANIZE && (
                   <div>
                     <div className="mb-4 flex items-center justify-between gap-6">
                       <div className="min-w-0">
@@ -1360,10 +1376,63 @@ export default function DirectoryManager({
                         )}
                       </div>
                     )}
+                    <label className="mt-4 flex items-start gap-2 text-sm font-medium text-zinc-900 dark:text-ui-text">
+                      <input
+                        id="directory-process-move-attachments"
+                        type="checkbox"
+                        checked={toolMoveAttachments}
+                        onChange={(event) => setToolMoveAttachments(event.target.checked)}
+                        className="mt-1"
+                      />
+                      {zh(
+                        '同时移动字幕、封面、NFO 等同名附属文件',
+                        'Move matching subtitles, covers, NFO files and other companion files'
+                      )}
+                    </label>
+                    {!toolMoveAttachments && (
+                      <p className="mt-2 text-xs leading-5 text-zinc-500 dark:text-ui-faint">
+                        {generateAfterOrganizing
+                          ? zh(
+                              '已有附属文件会留在原处，仍会在目标文件夹生成 NFO 和封面。',
+                              'Existing files stay in place. NFO files and covers will still be generated in the destination folder.'
+                            )
+                          : zh(
+                              '只移动视频，附属文件留在原处。',
+                              'Only videos will move. Companion files stay in place.'
+                            )}
+                      </p>
+                    )}
+                    <label className="mt-4 flex items-start gap-2 text-sm font-medium text-zinc-900 dark:text-ui-text">
+                      <input
+                        id="directory-process-generate-sidecar"
+                        type="checkbox"
+                        checked={generateAfterOrganizing}
+                        onChange={(event) => {
+                          setToolMode(
+                            event.target.checked
+                              ? DIRECTORY_PROCESS_ORGANIZE_WITH_SIDECAR
+                              : DIRECTORY_PROCESS_ORGANIZE
+                          )
+                          setToolOverwriteNFO(false)
+                          setToolExportFanart(false)
+                        }}
+                        className="mt-1"
+                      />
+                      {zh(
+                        '整理后生成 NFO 和封面',
+                        'Generate NFO files and covers after organizing'
+                      )}
+                    </label>
                   </div>
                 )}
-                {toolConfiguring && toolMode !== DIRECTORY_PROCESS_ORGANIZE && (
-                  <div className={toolMode === DIRECTORY_PROCESS_SIDECAR ? '' : 'mt-4'}>
+                {toolConfiguring && showSidecarOptions && (
+                  <div
+                    className={
+                      generateAfterOrganizing
+                        ? 'ml-1.5 mt-3 border-l border-zinc-200 pl-4 dark:border-ui-border'
+                        : ''
+                    }
+                  >
                     <label className="flex items-start gap-2 text-sm font-medium text-zinc-900 dark:text-ui-text">
                       <input
                         type="checkbox"
@@ -1379,8 +1448,8 @@ export default function DirectoryManager({
                     </label>
                     <p className="mt-2 text-xs leading-5 text-zinc-500 dark:text-ui-faint">
                       {zh(
-                        '默认保留其他工具生成的 NFO，勾选后会强行覆盖，之前未使用过其他工具生成过 NFO 可忽略此选项。',
-                        'NFO files generated by other tools are preserved by default. Enable this option to force overwrite them. You can ignore this option if you have never generated NFO files with other tools.'
+                        '默认保留其他工具生成的 NFO，勾选后强行覆盖。',
+                        'NFO files from other tools are kept by default. Enabling this option overwrites any custom metadata in those files.'
                       )}
                     </p>
                     <label className="mt-4 flex items-start gap-2 text-sm font-medium text-zinc-900 dark:text-ui-text">
@@ -1401,12 +1470,23 @@ export default function DirectoryManager({
                     </p>
                   </div>
                 )}
-                {toolConfiguring && toolMode !== DIRECTORY_PROCESS_SIDECAR && (
+                {toolConfiguring && selectedTool === DIRECTORY_PROCESS_ORGANIZE && (
                   <div className="mt-3 rounded-lg bg-amber-50 px-3 py-2 text-xs leading-5 text-amber-800 dark:bg-amber-950 dark:text-amber-300">
-                    {zh(
-                      `整理后的文件统一位于 “所选目录/${targetFolder}” 中。任务完成后，会生成 “所选目录/JavBoss-整理报告.txt”，可查看未整理文件及失败原因。`,
-                      `Organized files are stored in “selected directory/${targetFolder}”. When the task finishes, “selected directory/JavBoss-整理报告.txt” is generated so you can review files that were not organized and the reasons.`
-                    )}
+                    <h3 className="font-semibold">{zh('注意事项', 'Important notes')}</h3>
+                    <ol className="mt-1 list-decimal space-y-1 break-words pl-4">
+                      <li>
+                        {zh(
+                          '为了保证整理结果的准确性，将自动扫描目录后再进行整理。',
+                          'JavBoss will automatically scan the folder before organizing files to ensure accurate results.'
+                        )}
+                      </li>
+                      <li>
+                        {zh(
+                          `整理后的文件统一位于 “所选目录/${targetFolder}” 中。任务完成后，会生成 “所选目录/JavBoss-整理报告.txt”，可查看未整理文件及失败原因。`,
+                          `Organized files are stored in “selected directory/${targetFolder}”. When the task finishes, “selected directory/JavBoss-整理报告.txt” is generated so you can review files that were not organized and the reasons.`
+                        )}
+                      </li>
+                    </ol>
                   </div>
                 )}
               </form>
@@ -1445,12 +1525,68 @@ export default function DirectoryManager({
           )}
         </AppModal>
       )}
+      {open && scanTarget && (
+        <AppModal
+          ariaLabelledby="directory-manual-scan-title"
+          className="p-4"
+          contentClassName="max-h-full w-full max-w-sm overflow-y-auto rounded-2xl bg-white p-5 shadow-xl dark:bg-ui-surface"
+          contentComponent="form"
+          contentProps={{ onSubmit: handleScan }}
+          onClose={() => setScanPrompt(null)}
+          zIndex={1410}
+        >
+          <h3
+            id="directory-manual-scan-title"
+            className="text-base font-semibold text-zinc-900 dark:text-ui-text"
+          >
+            {zh('扫描目录', 'Scan directory')}
+          </h3>
+          <p className="mt-2 break-all rounded-lg bg-zinc-50 px-3 py-2 text-xs text-zinc-600 dark:bg-ui-canvas dark:text-ui-secondary">
+            {displayPath(scanTarget.path)}
+          </p>
+          <label className="mt-4 flex cursor-pointer items-start gap-2 text-sm font-medium text-zinc-900 dark:text-ui-text">
+            <input
+              type="checkbox"
+              name="skip_existing_enrichment"
+              defaultChecked
+              aria-describedby="directory-skip-help"
+              className="mt-0.5 h-4 w-4 shrink-0 accent-ui-primary"
+            />
+            {zh('不重复补全影片资料', 'Skip previous enrichment attempts')}
+          </label>
+          <p
+            id="directory-skip-help"
+            className="mt-1 pl-6 text-xs leading-5 text-zinc-500 dark:text-ui-secondary"
+          >
+            {zh(
+              '可加快本次扫描。之前尝试过补全资料的影片都会跳过，包括补全失败的影片。可在「刮削任务」中点击「全部重试」。',
+              'Applies to this scan only. Skipping previous enrichment attempts can significantly speed up scanning. Click “Retry all” in the Scrape tasks dialog to retry all failed and partially successful tasks.'
+            )}
+          </p>
+          <div className="mt-5 flex justify-end gap-2">
+            <button
+              type="button"
+              onClick={() => setScanPrompt(null)}
+              className="rounded border px-3 py-1.5 text-sm hover:bg-zinc-100 dark:border-ui-border dark:text-ui-text dark:hover:bg-ui-hover"
+            >
+              {zh('取消', 'Cancel')}
+            </button>
+            <button
+              type="submit"
+              disabled={directoryWorkStatus(scanTarget) !== 'idle' || scanningId === scanTarget.id}
+              className="rounded bg-ui-primary px-3 py-1.5 text-sm text-white hover:bg-ui-primary-hover disabled:opacity-60"
+            >
+              {zh('开始扫描', 'Start scan')}
+            </button>
+          </div>
+        </AppModal>
+      )}
       {scanSettingsDirectory && (
         <AppModal
           ariaLabelledby="directory-scan-settings-title"
           className="p-4"
           closeDisabled={scanSettingsSaving}
-          contentClassName="w-full max-w-sm rounded-2xl bg-white dark:bg-ui-surface p-5 shadow-xl"
+          contentClassName="max-h-full w-full max-w-sm overflow-y-auto rounded-2xl bg-white dark:bg-ui-surface p-5 shadow-xl"
           contentComponent="form"
           contentProps={{ onSubmit: handleScanSettingsSubmit }}
           onClose={() => {
@@ -1479,40 +1615,19 @@ export default function DirectoryManager({
               )}
             </p>
           )}
-          <div className="mt-4 overflow-hidden rounded-xl border border-zinc-200 dark:border-ui-border">
-            <label
-              htmlFor="directory-auto-scan"
-              aria-label={zh('定期自动扫描', 'Scheduled automatic scanning')}
-              className="flex cursor-pointer items-center justify-between gap-4 px-4 py-3"
-            >
-              <span>
-                <span className="block text-sm font-medium text-zinc-900 dark:text-ui-text">
-                  {zh('定期自动扫描', 'Scheduled automatic scanning')}
-                </span>
-                {scanSettingsEnabled && (
-                  <span className="mt-0.5 block text-xs text-zinc-500 dark:text-ui-faint">
-                    {zh(
-                      '按固定间隔时间定期进行目录扫描和 JAV 刮削',
-                      'Scan the directory and scrape JAV metadata at fixed intervals'
-                    )}
-                  </span>
-                )}
-              </span>
-              <Switch
-                size="small"
-                checked={scanSettingsEnabled}
-                disabled={scanSettingsSaving}
-                onChange={(event) => setScanSettingsEnabled(event.target.checked)}
-                slotProps={{
-                  input: {
-                    role: 'switch',
-                    id: 'directory-auto-scan',
-                    name: 'auto_scan_enabled',
-                    'aria-label': zh('定期自动扫描', 'Scheduled automatic scanning'),
-                  },
-                }}
-              />
-            </label>
+          <div className="mt-4 rounded-xl border border-zinc-200 dark:border-ui-border">
+            <ScanSettingSwitch
+              id="directory-auto-scan"
+              name="auto_scan_enabled"
+              label={zh('定期自动扫描', 'Scheduled automatic scanning')}
+              description={zh(
+                '按固定间隔定期扫描目录，自动跳过未变动的已有文件',
+                'Scans this directory periodically and skips unchanged existing files'
+              )}
+              checked={scanSettingsEnabled}
+              onChange={setScanSettingsEnabled}
+              disabled={scanSettingsSaving}
+            />
             {scanSettingsEnabled && (
               <label className="flex items-center gap-2 border-t border-zinc-200 px-4 py-3 text-sm text-zinc-700 dark:border-ui-border dark:text-ui-secondary">
                 <span>{zh('扫描间隔：', 'Scan interval:')}</span>
@@ -1530,13 +1645,19 @@ export default function DirectoryManager({
                 <span>{zh('分钟', 'minutes')}</span>
               </label>
             )}
+            <ScanSettingSwitch
+              id="directory-cloud-scan"
+              name="cloud_scan_mode"
+              label={zh('网盘模式', 'Cloud drive mode')}
+              description={zh(
+                '网盘挂载目录建议勾选，扫描过程中会降低文件探测频率，避免触发网盘风控。',
+                'Recommended for mounted cloud drive directories. Reduces file probing frequency during scans to avoid triggering cloud drive restrictions.'
+              )}
+              checked={scanSettingsCloudMode}
+              onChange={setScanSettingsCloudMode}
+              disabled={scanSettingsSaving}
+            />
           </div>
-          <CloudScanModeSwitch
-            id="directory-cloud-scan"
-            checked={scanSettingsCloudMode}
-            onChange={setScanSettingsCloudMode}
-            disabled={scanSettingsSaving}
-          />
           {scanSettingsRunning && (
             <div className="mt-3 flex items-center gap-2 text-xs text-ui-primary-hover dark:text-blue-300">
               <span className="h-1.5 w-1.5 shrink-0 animate-pulse rounded-full bg-blue-500" />

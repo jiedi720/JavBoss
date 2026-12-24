@@ -34,8 +34,8 @@ func ScanDirectory(ctx context.Context, dir models.Directory) (*Summary, error) 
 	return applicationTasks.Load().ScanDirectory(ctx, dir)
 }
 
-func StartManualDirectoryScan(dir models.Directory) error {
-	return applicationTasks.Load().StartManualDirectoryScan(dir)
+func StartManualDirectoryScan(dir models.Directory, skipExistingEnrichment bool) error {
+	return applicationTasks.Load().StartManualDirectoryScan(dir, skipExistingEnrichment)
 }
 
 func StopDirectoryScan(dir models.Directory) bool {
@@ -46,8 +46,8 @@ func CancelAndReserveDirectoryScan(ctx context.Context, id int64) (func(), error
 	return applicationTasks.Load().CancelAndReserveDirectoryScan(ctx, id)
 }
 
-func StartDirectoryProcessing(ctx context.Context, dir models.Directory, mode, layout string, overwriteNFO bool, targetFolder string, exportFanart bool) error {
-	return applicationTasks.Load().StartDirectoryProcessing(ctx, dir, mode, layout, overwriteNFO, targetFolder, exportFanart)
+func StartDirectoryProcessing(ctx context.Context, dir models.Directory, options ProcessOptions) error {
+	return applicationTasks.Load().StartDirectoryProcessing(ctx, dir, options)
 }
 
 func StartAutomaticDirectoryScanScheduler(ctx context.Context, interval time.Duration) {

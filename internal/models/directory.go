@@ -74,4 +74,6 @@ type Directory struct {
 	ScrapeStarted           int64                `json:"-"`
 	ScrapeFinished          int64                `json:"-"`
 	ScrapeError             string               `json:"-"`
+	ScrapeTotal             int64                `json:"-"`
+	ScrapeDone              int64                `json:"-"`
 }
