@@ -110,18 +110,20 @@ function levelFor(seconds, maxSeconds) {
   if (!seconds) return 0
   if (!maxSeconds) return 1
   const ratio = seconds / maxSeconds
-  if (ratio > 0.75) return 4
-  if (ratio > 0.5) return 3
-  if (ratio > 0.25) return 2
+  if (ratio > 0.8) return 5
+  if (ratio > 0.6) return 4
+  if (ratio > 0.4) return 3
+  if (ratio > 0.2) return 2
   return 1
 }
 
 const HEAT_CLASS = [
   'bg-zinc-100 text-zinc-400 dark:bg-ui-muted dark:text-ui-faint',
-  'bg-purple-500/20 text-purple-900 dark:bg-[#8a2be2] dark:text-white',
-  'bg-purple-500/40 text-purple-950 dark:bg-purple-600 dark:text-white',
-  'bg-purple-500/70 text-white dark:bg-[#a855f7] dark:text-white',
-  'bg-[#b45ce0] text-white dark:bg-[#b45ce0] dark:text-white',
+  'bg-[#f4cffd] text-[#1e0936] dark:bg-[#5416df] dark:text-white',
+  'bg-[#d999fc] text-[#1e0936] dark:bg-[#8246f8] dark:text-white',
+  'bg-[#b06efa] text-[#1e0936] dark:bg-[#b06efa] dark:text-[#1e0936]',
+  'bg-[#8048f8] text-white dark:bg-[#db91fb] dark:text-[#1e0936]',
+  'bg-[#5416df] text-white dark:bg-[#f6cefd] dark:text-[#1e0936]',
 ]
 
 function TrendChart({ days, range = 30, onHoverDay, onLeaveDay }) {
@@ -1459,11 +1461,11 @@ export default function JavStatsPage({ query = '', onOpenStudio, onOpenSeries, o
 
 const HEAT_LEVEL_CLASS = [
   'bg-zinc-200 ring-1 ring-inset ring-zinc-300/70 dark:bg-zinc-700 dark:ring-zinc-500/60',
-  'bg-purple-200 dark:bg-[#8a2be2]',
-  'bg-purple-300 dark:bg-purple-600',
-  'bg-purple-400 dark:bg-[#a855f7]',
-  'bg-[#b45ce0] dark:bg-[#b45ce0]',
-  'bg-purple-600 dark:bg-[#c084fc]',
+  'bg-[#f4cffd] dark:bg-[#5416df]',
+  'bg-[#d999fc] dark:bg-[#8246f8]',
+  'bg-[#b06efa] dark:bg-[#b06efa]',
+  'bg-[#8048f8] dark:bg-[#db91fb]',
+  'bg-[#5416df] dark:bg-[#f6cefd]',
 ]
 
 function heatLevel(seconds) {
