@@ -118,9 +118,9 @@ function levelFor(seconds, maxSeconds) {
 
 const HEAT_CLASS = [
   'bg-zinc-100 text-zinc-400 dark:bg-ui-muted dark:text-ui-faint',
-  'bg-purple-500/20 text-purple-900 dark:bg-purple-500/25 dark:text-purple-100',
-  'bg-purple-500/40 text-purple-950 dark:bg-purple-500/45 dark:text-purple-50',
-  'bg-purple-500/70 text-white dark:bg-purple-500/70 dark:text-white',
+  'bg-purple-500/20 text-purple-900 dark:bg-[#8a2be2] dark:text-white',
+  'bg-purple-500/40 text-purple-950 dark:bg-purple-600 dark:text-white',
+  'bg-purple-500/70 text-white dark:bg-[#a855f7] dark:text-white',
   'bg-[#b45ce0] text-white dark:bg-[#b45ce0] dark:text-white',
 ]
 
@@ -838,12 +838,29 @@ export default function JavStatsPage({ query = '', onOpenStudio, onOpenSeries, o
                 ) : null}
               </div>
                 ) : null}
-                <div className="inline-flex rounded-md bg-zinc-100 p-0.5 text-[11px] dark:bg-ui-muted" role="group" aria-label="Calendar card switch">
+                <div
+                  className="relative grid w-[144px] grid-cols-2 rounded-full bg-zinc-100 p-0.5 text-[11px] dark:bg-ui-muted"
+                  role="group"
+                  aria-label="Calendar card switch"
+                >
+                  <span
+                    aria-hidden="true"
+                    data-testid="calendar-card-switch-thumb"
+                    className="pointer-events-none absolute bottom-0.5 left-0.5 top-0.5 w-[calc(50%-2px)] rounded-full bg-white shadow-sm transition-transform duration-200 ease-out dark:bg-zinc-600"
+                    style={{
+                      transform: calCardTab === 'watchtime' ? 'translateX(100%)' : 'translateX(0%)',
+                    }}
+                  />
                   <button
                     type="button"
                     aria-pressed={calCardTab === 'calendar'}
+                    data-testid="switch-calendar-card"
                     onClick={() => setCalCardTab('calendar')}
-                    className={`rounded px-2 py-0.5 transition ${calCardTab === 'calendar' ? 'bg-white font-medium text-zinc-900 shadow-sm dark:bg-ui-surface dark:text-ui-text' : 'text-zinc-500 hover:text-zinc-700 dark:text-ui-faint'}`}
+                    className={`relative z-10 h-[22px] min-h-0 rounded-full px-2 leading-4 transition-colors duration-200 ${
+                      calCardTab === 'calendar'
+                        ? 'font-medium text-zinc-900 dark:text-white'
+                        : 'text-zinc-500 hover:text-zinc-800 dark:text-ui-faint dark:hover:text-zinc-200'
+                    }`}
                   >
                     {zh('日历', 'Calendar')}
                   </button>
@@ -852,7 +869,11 @@ export default function JavStatsPage({ query = '', onOpenStudio, onOpenSeries, o
                     aria-pressed={calCardTab === 'watchtime'}
                     onClick={() => setCalCardTab('watchtime')}
                     data-testid="switch-watch-time-card"
-                    className={`rounded px-2 py-0.5 transition ${calCardTab === 'watchtime' ? 'bg-white font-medium text-orange-600 shadow-sm dark:bg-ui-surface dark:text-orange-300' : 'text-zinc-500 hover:text-zinc-700 dark:text-ui-faint'}`}
+                    className={`relative z-10 h-[22px] min-h-0 rounded-full px-2 leading-4 transition-colors duration-200 ${
+                      calCardTab === 'watchtime'
+                        ? 'font-medium text-zinc-900 dark:text-white'
+                        : 'text-zinc-500 hover:text-zinc-800 dark:text-ui-faint dark:hover:text-zinc-200'
+                    }`}
                   >
                     {zh('播放时间', 'Play times')}
                   </button>
@@ -1437,12 +1458,12 @@ export default function JavStatsPage({ query = '', onOpenStudio, onOpenSeries, o
 }
 
 const HEAT_LEVEL_CLASS = [
-  'bg-zinc-200 ring-1 ring-inset ring-zinc-300/70 dark:bg-zinc-600/70 dark:ring-zinc-500/60',
-  'bg-purple-200 dark:bg-purple-950',
-  'bg-purple-300 dark:bg-purple-800',
-  'bg-purple-400 dark:bg-purple-700',
+  'bg-zinc-200 ring-1 ring-inset ring-zinc-300/70 dark:bg-zinc-700 dark:ring-zinc-500/60',
+  'bg-purple-200 dark:bg-[#8a2be2]',
+  'bg-purple-300 dark:bg-purple-600',
+  'bg-purple-400 dark:bg-[#a855f7]',
   'bg-[#b45ce0] dark:bg-[#b45ce0]',
-  'bg-purple-600 dark:bg-purple-400',
+  'bg-purple-600 dark:bg-[#c084fc]',
 ]
 
 function heatLevel(seconds) {
