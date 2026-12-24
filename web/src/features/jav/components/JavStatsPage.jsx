@@ -16,7 +16,7 @@ import {
 } from '@/features/jav/components/JavIdolGrid'
 import JavIdolCoverEditor from '@/features/jav/components/JavIdolCoverEditor'
 import JavHoverCard from '@/features/jav/components/JavHoverCard'
-import PeachPlaybackPanel from '@/features/jav/components/PeachPlaybackPanel'
+import JavWatchTimePanel from '@/features/jav/components/JavWatchTimePanel'
 import { isBlacklistedActress, isBlacklistedWork, loadActressBlacklist } from '@/features/jav/actressBlacklist'
 import { useStore } from '@/store'
 import { zh } from '@/utils/i18n'
@@ -736,7 +736,7 @@ export default function JavStatsPage({ query = '', onOpenStudio, onOpenSeries, o
             <div className="mb-3 flex shrink-0 items-center justify-between gap-3">
               <div className="flex items-center gap-2">
                 <h2 className="text-sm font-semibold text-zinc-900 dark:text-ui-text">
-                  {calCardTab === 'peach' ? 'Peach' : zh('观看日历', 'Watch calendar')}
+                  {calCardTab === 'watchtime' ? zh('播放时间（JavBoss）', 'Play times (JavBoss)') : zh('观看日历', 'Watch calendar')}
                 </h2>
                 <div className="inline-flex rounded-md bg-zinc-100 p-0.5 text-[11px] dark:bg-ui-muted" role="group" aria-label="Calendar card switch">
                   <button
@@ -749,12 +749,12 @@ export default function JavStatsPage({ query = '', onOpenStudio, onOpenSeries, o
                   </button>
                   <button
                     type="button"
-                    aria-pressed={calCardTab === 'peach'}
-                    onClick={() => setCalCardTab('peach')}
-                    data-testid="switch-peach-card"
-                    className={`rounded px-2 py-0.5 transition ${calCardTab === 'peach' ? 'bg-white font-medium text-orange-600 shadow-sm dark:bg-ui-surface dark:text-orange-300' : 'text-zinc-500 hover:text-zinc-700 dark:text-ui-faint'}`}
+                    aria-pressed={calCardTab === 'watchtime'}
+                    onClick={() => setCalCardTab('watchtime')}
+                    data-testid="switch-watch-time-card"
+                    className={`rounded px-2 py-0.5 transition ${calCardTab === 'watchtime' ? 'bg-white font-medium text-orange-600 shadow-sm dark:bg-ui-surface dark:text-orange-300' : 'text-zinc-500 hover:text-zinc-700 dark:text-ui-faint'}`}
                   >
-                    Peach
+                    {zh('播放时间', 'Play times')}
                   </button>
                 </div>
               </div>
@@ -862,10 +862,10 @@ export default function JavStatsPage({ query = '', onOpenStudio, onOpenSeries, o
             )}
           </div>
 
-          {calCardTab === 'peach' ? (
+          {calCardTab === 'watchtime' ? (
             <div className="relative min-h-0 flex-1 overflow-hidden">
               <div className="absolute inset-0">
-                <PeachPlaybackPanel />
+                <JavWatchTimePanel />
               </div>
             </div>
           ) : (
