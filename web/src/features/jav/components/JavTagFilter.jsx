@@ -143,6 +143,7 @@ function TagPicker({ queryKey, scopeKey, showSimplified, onApply, onClose }) {
                     <TagBar
                       tags={group.tags}
                       multiSelect
+                      autoColorUserTags
                       selectedIds={selectedIds}
                       variant="neumorphic"
                       isTagDisabled={(tag) =>

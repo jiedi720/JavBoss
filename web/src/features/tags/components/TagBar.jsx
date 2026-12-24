@@ -2,6 +2,21 @@ import { zh } from '@/utils/i18n'
 import StarRoundedIcon from '@mui/icons-material/StarRounded'
 import StarBorderRoundedIcon from '@mui/icons-material/StarBorderRounded'
 
+// Soft pastel palette for custom tags without an explicit user-set colour in the
+// tag filter popover. Deterministic per tag id so colours stay stable on reopen.
+const USER_TAG_AUTO_PALETTE = [
+  { bg: '#ffe4e6', bd: '#fecdd3', fg: '#9f1239', dbg: 'rgba(159,18,57,0.34)', dbd: 'rgba(244,63,94,0.4)', dfg: '#fda4af' },
+  { bg: '#fae8ff', bd: '#f5d0fe', fg: '#86198f', dbg: 'rgba(162,28,175,0.3)', dbd: 'rgba(217,70,239,0.35)', dfg: '#f0abfc' },
+  { bg: '#ede9fe', bd: '#ddd6fe', fg: '#5b21b6', dbg: 'rgba(109,40,217,0.32)', dbd: 'rgba(139,92,246,0.38)', dfg: '#c4b5fd' },
+  { bg: '#e0e7ff', bd: '#c7d2fe', fg: '#3730a3', dbg: 'rgba(67,56,202,0.34)', dbd: 'rgba(99,102,241,0.4)', dfg: '#a5b4fc' },
+  { bg: '#e0f2fe', bd: '#bae6fd', fg: '#075985', dbg: 'rgba(3,105,161,0.32)', dbd: 'rgba(14,165,233,0.38)', dfg: '#7dd3fc' },
+  { bg: '#cffafe', bd: '#a5f3fc', fg: '#155e75', dbg: 'rgba(14,116,144,0.3)', dbd: 'rgba(6,182,212,0.35)', dfg: '#67e8f9' },
+  { bg: '#ccfbf1', bd: '#99f6e4', fg: '#115e59', dbg: 'rgba(15,118,110,0.3)', dbd: 'rgba(20,184,166,0.35)', dfg: '#5eead4' },
+  { bg: '#fef3c7', bd: '#fde68a', fg: '#92400e', dbg: 'rgba(180,83,9,0.3)', dbd: 'rgba(245,158,11,0.38)', dfg: '#fcd34d' },
+  { bg: '#ffedd5', bd: '#fed7aa', fg: '#9a3412', dbg: 'rgba(194,65,12,0.3)', dbd: 'rgba(249,115,22,0.38)', dfg: '#fdba74' },
+  { bg: '#f7fee7', bd: '#d9f99d', fg: '#3f6212', dbg: 'rgba(101,163,13,0.26)', dbd: 'rgba(132,204,22,0.35)', dfg: '#bef264' },
+]
+
 export default function TagBar({
   tags,
   onToggle,
@@ -11,6 +26,7 @@ export default function TagBar({
   variant = 'default',
   tagClassName,
   onToggleFavorite,
+  autoColorUserTags = false,
 }) {
   const neumorphic = variant === 'neumorphic'
   return (
@@ -21,8 +37,27 @@ export default function TagBar({
         const extraClassName = tagClassName?.(t) || ''
         // 自定义颜色：自定义标签可以在标签管理里指定颜色，这里用 CSS 变量渲染。
         const tagColor = String(t?.color || '').trim()
-        const colorClassName = tagColor ? 'skeuo-tag--custom-color' : ''
-        const colorStyle = tagColor ? { '--tag-color': tagColor } : undefined
+        const autoColor =
+          autoColorUserTags && neumorphic && !tagColor && extraClassName.includes('skeuo-tag--user')
+            ? USER_TAG_AUTO_PALETTE[Math.abs(Number(t.id) || 0) % USER_TAG_AUTO_PALETTE.length]
+            : null
+        const colorClassName = tagColor
+          ? 'skeuo-tag--custom-color'
+          : autoColor
+            ? 'skeuo-tag--auto-color'
+            : ''
+        const colorStyle = tagColor
+          ? { '--tag-color': tagColor }
+          : autoColor
+            ? {
+                '--tag-auto-bg': autoColor.bg,
+                '--tag-auto-bd': autoColor.bd,
+                '--tag-auto-fg': autoColor.fg,
+                '--tag-auto-dbg': autoColor.dbg,
+                '--tag-auto-dbd': autoColor.dbd,
+                '--tag-auto-dfg': autoColor.dfg,
+              }
+            : undefined
         if (multiSelect) {
           const favorite = Boolean(t.is_favorite)
           return (
