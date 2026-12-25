@@ -35,12 +35,11 @@ const Section = ({ title, count, children }) => {
   )
 }
 
-const Row = ({ onClick, onMouseEnter, onMouseMove, onMouseLeave, children }) => (
+const Row = ({ onClick, onMouseEnter, onMouseLeave, children }) => (
   <button
     type="button"
     onClick={onClick}
     onMouseEnter={onMouseEnter}
-    onMouseMove={onMouseMove}
     onMouseLeave={onMouseLeave}
     className="flex w-full items-center gap-2 rounded px-2 py-1.5 text-left text-sm transition hover:bg-slate-100 dark:hover:bg-ui-hover"
   >
@@ -95,19 +94,8 @@ export default function GlobalSearchModal({
 
   // Same preview pipeline as actress tags on a JAV card, with a fallback cover
   // from the idol's removed titles when she has no in-library cover_code.
-  const handleIdolHoverMove = useCallback((event) => {
-    const x = Number(event?.clientX) || 0
-    const y = Number(event?.clientY) || 0
-    setIdolHoverPos((current) =>
-      current && Math.abs(current.x - x) < 2 && Math.abs(current.y - y) < 2
-        ? current
-        : { x, y }
-    )
-  }, [])
-
-  // Position the card at the pointer (same approach as the trend hover tooltip):
-  // a Popper anchored to the full-width Row would land outside the modal on the
-  // far right instead of next to the cursor.
+  // Anchor to the idol name span once on mouseenter (same geometry as
+  // JavHoverCard): fixed beside the name, never chasing the pointer.
   const handleIdolHoverStart = useCallback(
     (item, event, fallbackCoverCode = '') => {
       if (idolHoverTimerRef.current != null) {
@@ -123,7 +111,30 @@ export default function GlobalSearchModal({
         cover_code: item?.cover_code || fallbackCoverCode || '',
       }
       setPreviewIdol(seed)
-      handleIdolHoverMove(event)
+      const anchor = event?.currentTarget?.querySelector('[data-idol-name]') || event?.currentTarget
+      // The name span is flex-1 (fills the whole row), so measure the actual
+      // text glyphs instead of the stretched box; otherwise the card lands at
+      // the far right edge of the modal.
+      let rect = anchor?.getBoundingClientRect()
+      if (anchor?.firstChild) {
+        try {
+          const range = document.createRange()
+          range.selectNodeContents(anchor)
+          const textRect = range.getBoundingClientRect()
+          if (textRect.width > 0) rect = textRect
+        } catch {
+          // Fall back to the element rect.
+        }
+      }
+      if (rect) {
+        const cardWidth = 220
+        let left = rect.right + 12
+        if (left + cardWidth > window.innerWidth - 8) {
+          left = Math.max(8, rect.left - cardWidth - 12)
+        }
+        const top = Math.max(8, Math.min(window.innerHeight - 420, rect.top))
+        setIdolHoverPos({ left, top })
+      }
       void loadIdolPreview({ id: idolId, name: item?.name, gender: item?.gender })
         .then((loaded) => {
           if (!loaded || hoverIdolIdRef.current !== idolId) return
@@ -140,7 +151,7 @@ export default function GlobalSearchModal({
           // Keep the seeded card on failure.
         })
     },
-    [handleIdolHoverMove, loadIdolPreview]
+    [loadIdolPreview]
   )
 
   useEffect(() => () => clearIdolHover(), [clearIdolHover])
@@ -357,13 +368,13 @@ export default function GlobalSearchModal({
                 key={`idol-${item.id}`}
                 onClick={() => pick(onOpenIdol)(item)}
                 onMouseEnter={(event) => handleIdolHoverStart(item, event, removedCoverCodeFor(item.name))}
-                onMouseMove={handleIdolHoverMove}
                 onMouseLeave={scheduleIdolHoverClose}
               >
                 <span className="w-10 shrink-0 text-[11px] text-slate-400 dark:text-ui-faint">
                   {item.gender === 'male' ? zh('男优', 'Actor') : zh('女优', 'Idol')}
                 </span>
                 <span
+                  data-idol-name="true"
                   className={`min-w-0 flex-1 truncate text-xs text-slate-800 dark:text-ui-text ${
                     blacklisted ? 'line-through decoration-red-500 decoration-[1.5px]' : ''
                   }`}
@@ -384,13 +395,15 @@ export default function GlobalSearchModal({
               key={`removed-idol-${item.id}`}
               onClick={() => pick(onOpenIdol)(item)}
               onMouseEnter={(event) => handleIdolHoverStart(item, event, removedCoverCodeFor(item.name))}
-              onMouseMove={handleIdolHoverMove}
               onMouseLeave={scheduleIdolHoverClose}
             >
               <span className="w-10 shrink-0 text-[11px] text-slate-400 dark:text-ui-faint">
                 {item.gender === 'male' ? zh('男优', 'Actor') : zh('女优', 'Idol')}
               </span>
-              <span className="min-w-0 flex-1 truncate text-xs text-slate-800 line-through decoration-red-500 decoration-[1.5px] dark:text-ui-text">
+              <span
+                data-idol-name="true"
+                className="min-w-0 flex-1 truncate text-xs text-slate-800 line-through decoration-red-500 decoration-[1.5px] dark:text-ui-text"
+              >
                 {item.name}
               </span>
               <span className="shrink-0 text-[11px] text-slate-400 dark:text-ui-faint">
@@ -487,8 +500,8 @@ export default function GlobalSearchModal({
           data-global-idol-hover="true"
           className="pointer-events-auto fixed z-[1500] w-[220px]"
           style={{
-            left: `${Math.max(8, Math.min(window.innerWidth - 228, idolHoverPos.x + 14))}px`,
-            top: `${Math.max(8, Math.min(window.innerHeight - 540, idolHoverPos.y - 56))}px`,
+            left: `${idolHoverPos.left}px`,
+            top: `${idolHoverPos.top}px`,
           }}
           onMouseEnter={clearIdolHover}
           onMouseLeave={scheduleIdolHoverClose}
