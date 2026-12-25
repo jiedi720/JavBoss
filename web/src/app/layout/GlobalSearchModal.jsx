@@ -1,8 +1,11 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { Popper } from '@mui/material'
 import SearchRoundedIcon from '@mui/icons-material/SearchRounded'
 import CloseRoundedIcon from '@mui/icons-material/CloseRounded'
 import AppModal from '@/shared/ui/AppModal'
 import JavHoverCard from '@/features/jav/components/JavHoverCard'
+import { IdolCard, getIdolCardLayoutProps } from '@/features/jav/components/JavIdolGrid'
+import useJavPreviews from '@/features/jav/hooks/useJavPreviews'
 import {
   fetchJavDeletedRecords,
   fetchJavRemovedIdols,
@@ -33,10 +36,12 @@ const Section = ({ title, count, children }) => {
   )
 }
 
-const Row = ({ onClick, children }) => (
+const Row = ({ onClick, onMouseEnter, onMouseLeave, children }) => (
   <button
     type="button"
     onClick={onClick}
+    onMouseEnter={onMouseEnter}
+    onMouseLeave={onMouseLeave}
     className="flex w-full items-center gap-2 rounded px-2 py-1.5 text-left text-sm transition hover:bg-slate-100 dark:hover:bg-ui-hover"
   >
     {children}
@@ -60,7 +65,72 @@ export default function GlobalSearchModal({
   const [error, setError] = useState('')
   const inputRef = useRef(null)
   const tagsRef = useRef(null)
+  const idolHoverTimerRef = useRef(null)
+  const hoverIdolIdRef = useRef(null)
   const blockedActresses = useActressBlacklist()
+  const { loadIdolPreview } = useJavPreviews()
+  const { coverAspectPercent } = getIdolCardLayoutProps()
+  const [previewIdol, setPreviewIdol] = useState(null)
+  const [idolHoverAnchorEl, setIdolHoverAnchorEl] = useState(null)
+
+  const clearIdolHover = useCallback(() => {
+    if (idolHoverTimerRef.current != null) {
+      window.clearTimeout(idolHoverTimerRef.current)
+      idolHoverTimerRef.current = null
+    }
+    hoverIdolIdRef.current = null
+    setPreviewIdol(null)
+    setIdolHoverAnchorEl(null)
+  }, [])
+
+  const scheduleIdolHoverClose = useCallback(() => {
+    if (idolHoverTimerRef.current != null) window.clearTimeout(idolHoverTimerRef.current)
+    idolHoverTimerRef.current = window.setTimeout(() => {
+      idolHoverTimerRef.current = null
+      hoverIdolIdRef.current = null
+      setPreviewIdol(null)
+      setIdolHoverAnchorEl(null)
+    }, 120)
+  }, [])
+
+  // Same preview pipeline as actress tags on a JAV card, with a fallback cover
+  // from the idol's removed titles when she has no in-library cover_code.
+  const handleIdolHoverStart = useCallback(
+    (item, event, fallbackCoverCode = '') => {
+      if (idolHoverTimerRef.current != null) {
+        window.clearTimeout(idolHoverTimerRef.current)
+        idolHoverTimerRef.current = null
+      }
+      const idolId = Number(item?.id)
+      hoverIdolIdRef.current = idolId
+      const seed = {
+        id: idolId,
+        name: item?.name,
+        gender: item?.gender,
+        cover_code: item?.cover_code || fallbackCoverCode || '',
+      }
+      setPreviewIdol(seed)
+      setIdolHoverAnchorEl(event.currentTarget)
+      void loadIdolPreview({ id: idolId, name: item?.name, gender: item?.gender })
+        .then((loaded) => {
+          if (!loaded || hoverIdolIdRef.current !== idolId) return
+          setPreviewIdol((current) => {
+            if (!current || current.id !== idolId) return current
+            return {
+              ...current,
+              ...loaded,
+              cover_code: loaded?.cover_code || current.cover_code,
+            }
+          })
+        })
+        .catch(() => {
+          // Keep the seeded card on failure.
+        })
+    },
+    [loadIdolPreview]
+  )
+
+  useEffect(() => () => clearIdolHover(), [clearIdolHover])
 
   useEffect(() => {
     if (!open) return undefined
@@ -73,12 +143,13 @@ export default function GlobalSearchModal({
 
   useEffect(() => {
     if (!open) return
+    clearIdolHover()
     setQuery('')
     setResults(EMPTY)
     setError('')
     const timer = window.setTimeout(() => inputRef.current?.focus(), 80)
     return () => window.clearTimeout(timer)
-  }, [open])
+  }, [clearIdolHover, open])
 
   useEffect(() => {
     if (!open) return undefined
@@ -148,6 +219,17 @@ export default function GlobalSearchModal({
       results.removedIdols.length,
     [results]
   )
+
+  const removedCoverCodeFor = (name) => {
+    const needle = String(name || '').trim()
+    if (!needle) return ''
+    const hit = results.missing.find(
+      (row) =>
+        String(row.actresses || '').includes(needle) ||
+        String(row.zh_title || row.title || '').includes(needle)
+    )
+    return hit?.code || ''
+  }
 
   const pick = (handler) => (payload) => {
     onClose?.()
@@ -247,7 +329,12 @@ export default function GlobalSearchModal({
               isBlacklistedActress(blockedActresses, item.name) ||
               isBlacklistedActress(blockedActresses, item.chinese_name)
             return (
-              <Row key={`idol-${item.id}`} onClick={() => pick(onOpenIdol)(item)}>
+              <Row
+                key={`idol-${item.id}`}
+                onClick={() => pick(onOpenIdol)(item)}
+                onMouseEnter={(event) => handleIdolHoverStart(item, event, removedCoverCodeFor(item.name))}
+                onMouseLeave={scheduleIdolHoverClose}
+              >
                 <span className="w-10 shrink-0 text-[11px] text-slate-400 dark:text-ui-faint">
                   {item.gender === 'male' ? zh('男优', 'Actor') : zh('女优', 'Idol')}
                 </span>
@@ -268,7 +355,12 @@ export default function GlobalSearchModal({
 
         <Section title={zh('已删/已拉黑女优', 'Removed idols')} count={results.removedIdols.length}>
           {results.removedIdols.map((item) => (
-            <Row key={`removed-idol-${item.id}`} onClick={() => pick(onOpenIdol)(item)}>
+            <Row
+              key={`removed-idol-${item.id}`}
+              onClick={() => pick(onOpenIdol)(item)}
+              onMouseEnter={(event) => handleIdolHoverStart(item, event, removedCoverCodeFor(item.name))}
+              onMouseLeave={scheduleIdolHoverClose}
+            >
               <span className="w-10 shrink-0 text-[11px] text-slate-400 dark:text-ui-faint">
                 {item.gender === 'male' ? zh('男优', 'Actor') : zh('女优', 'Idol')}
               </span>
@@ -363,6 +455,33 @@ export default function GlobalSearchModal({
           ))}
         </Section>
       </div>
+
+      <Popper
+        open={Boolean(previewIdol && idolHoverAnchorEl)}
+        anchorEl={idolHoverAnchorEl}
+        placement="right-start"
+        className="z-[1500]"
+        modifiers={[
+          { name: 'offset', options: { offset: [10, 0] } },
+          { name: 'flip', enabled: true },
+          { name: 'preventOverflow', enabled: true },
+        ]}
+      >
+        <div
+          className="w-[220px]"
+          onMouseEnter={clearIdolHover}
+          onMouseLeave={scheduleIdolHoverClose}
+        >
+          {previewIdol ? (
+            <IdolCard
+              item={previewIdol}
+              coverAspectPercent={coverAspectPercent}
+              showWorkCount
+              onSelectIdol={(idol) => pick(onOpenIdol)(idol)}
+            />
+          ) : null}
+        </div>
+      </Popper>
     </AppModal>
   )
 }
