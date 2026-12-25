@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Popper } from '@mui/material'
 import SearchRoundedIcon from '@mui/icons-material/SearchRounded'
 import CloseRoundedIcon from '@mui/icons-material/CloseRounded'
 import AppModal from '@/shared/ui/AppModal'
@@ -36,11 +35,12 @@ const Section = ({ title, count, children }) => {
   )
 }
 
-const Row = ({ onClick, onMouseEnter, onMouseLeave, children }) => (
+const Row = ({ onClick, onMouseEnter, onMouseMove, onMouseLeave, children }) => (
   <button
     type="button"
     onClick={onClick}
     onMouseEnter={onMouseEnter}
+    onMouseMove={onMouseMove}
     onMouseLeave={onMouseLeave}
     className="flex w-full items-center gap-2 rounded px-2 py-1.5 text-left text-sm transition hover:bg-slate-100 dark:hover:bg-ui-hover"
   >
@@ -71,7 +71,7 @@ export default function GlobalSearchModal({
   const { loadIdolPreview } = useJavPreviews()
   const { coverAspectPercent } = getIdolCardLayoutProps()
   const [previewIdol, setPreviewIdol] = useState(null)
-  const [idolHoverAnchorEl, setIdolHoverAnchorEl] = useState(null)
+  const [idolHoverPos, setIdolHoverPos] = useState(null)
 
   const clearIdolHover = useCallback(() => {
     if (idolHoverTimerRef.current != null) {
@@ -80,7 +80,7 @@ export default function GlobalSearchModal({
     }
     hoverIdolIdRef.current = null
     setPreviewIdol(null)
-    setIdolHoverAnchorEl(null)
+    setIdolHoverPos(null)
   }, [])
 
   const scheduleIdolHoverClose = useCallback(() => {
@@ -89,12 +89,25 @@ export default function GlobalSearchModal({
       idolHoverTimerRef.current = null
       hoverIdolIdRef.current = null
       setPreviewIdol(null)
-      setIdolHoverAnchorEl(null)
+      setIdolHoverPos(null)
     }, 120)
   }, [])
 
   // Same preview pipeline as actress tags on a JAV card, with a fallback cover
   // from the idol's removed titles when she has no in-library cover_code.
+  const handleIdolHoverMove = useCallback((event) => {
+    const x = Number(event?.clientX) || 0
+    const y = Number(event?.clientY) || 0
+    setIdolHoverPos((current) =>
+      current && Math.abs(current.x - x) < 2 && Math.abs(current.y - y) < 2
+        ? current
+        : { x, y }
+    )
+  }, [])
+
+  // Position the card at the pointer (same approach as the trend hover tooltip):
+  // a Popper anchored to the full-width Row would land outside the modal on the
+  // far right instead of next to the cursor.
   const handleIdolHoverStart = useCallback(
     (item, event, fallbackCoverCode = '') => {
       if (idolHoverTimerRef.current != null) {
@@ -110,7 +123,7 @@ export default function GlobalSearchModal({
         cover_code: item?.cover_code || fallbackCoverCode || '',
       }
       setPreviewIdol(seed)
-      setIdolHoverAnchorEl(event.currentTarget)
+      handleIdolHoverMove(event)
       void loadIdolPreview({ id: idolId, name: item?.name, gender: item?.gender })
         .then((loaded) => {
           if (!loaded || hoverIdolIdRef.current !== idolId) return
@@ -127,10 +140,21 @@ export default function GlobalSearchModal({
           // Keep the seeded card on failure.
         })
     },
-    [loadIdolPreview]
+    [handleIdolHoverMove, loadIdolPreview]
   )
 
   useEffect(() => () => clearIdolHover(), [clearIdolHover])
+
+  useEffect(() => {
+    if (!previewIdol || !idolHoverPos) return undefined
+    const close = () => clearIdolHover()
+    window.addEventListener('scroll', close, { passive: true, capture: true })
+    window.addEventListener('resize', close)
+    return () => {
+      window.removeEventListener('scroll', close, { capture: true })
+      window.removeEventListener('resize', close)
+    }
+  }, [previewIdol, idolHoverPos, clearIdolHover])
 
   useEffect(() => {
     if (!open) return undefined
@@ -333,6 +357,7 @@ export default function GlobalSearchModal({
                 key={`idol-${item.id}`}
                 onClick={() => pick(onOpenIdol)(item)}
                 onMouseEnter={(event) => handleIdolHoverStart(item, event, removedCoverCodeFor(item.name))}
+                onMouseMove={handleIdolHoverMove}
                 onMouseLeave={scheduleIdolHoverClose}
               >
                 <span className="w-10 shrink-0 text-[11px] text-slate-400 dark:text-ui-faint">
@@ -359,6 +384,7 @@ export default function GlobalSearchModal({
               key={`removed-idol-${item.id}`}
               onClick={() => pick(onOpenIdol)(item)}
               onMouseEnter={(event) => handleIdolHoverStart(item, event, removedCoverCodeFor(item.name))}
+              onMouseMove={handleIdolHoverMove}
               onMouseLeave={scheduleIdolHoverClose}
             >
               <span className="w-10 shrink-0 text-[11px] text-slate-400 dark:text-ui-faint">
@@ -456,32 +482,25 @@ export default function GlobalSearchModal({
         </Section>
       </div>
 
-      <Popper
-        open={Boolean(previewIdol && idolHoverAnchorEl)}
-        anchorEl={idolHoverAnchorEl}
-        placement="right-start"
-        className="z-[1500]"
-        modifiers={[
-          { name: 'offset', options: { offset: [10, 0] } },
-          { name: 'flip', enabled: true },
-          { name: 'preventOverflow', enabled: true },
-        ]}
-      >
+      {previewIdol && idolHoverPos ? (
         <div
-          className="w-[220px]"
+          data-global-idol-hover="true"
+          className="pointer-events-auto fixed z-[1500] w-[220px]"
+          style={{
+            left: `${Math.max(8, Math.min(window.innerWidth - 228, idolHoverPos.x + 14))}px`,
+            top: `${Math.max(8, Math.min(window.innerHeight - 540, idolHoverPos.y - 56))}px`,
+          }}
           onMouseEnter={clearIdolHover}
           onMouseLeave={scheduleIdolHoverClose}
         >
-          {previewIdol ? (
-            <IdolCard
-              item={previewIdol}
-              coverAspectPercent={coverAspectPercent}
-              showWorkCount
-              onSelectIdol={(idol) => pick(onOpenIdol)(idol)}
-            />
-          ) : null}
+          <IdolCard
+            item={previewIdol}
+            coverAspectPercent={coverAspectPercent}
+            showWorkCount
+            onSelectIdol={(idol) => pick(onOpenIdol)(idol)}
+          />
         </div>
-      </Popper>
+      ) : null}
     </AppModal>
   )
 }
