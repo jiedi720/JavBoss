@@ -2896,19 +2896,17 @@ func applyJavIdolGender(q *gorm.DB, gender string) *gorm.DB {
 	return q.Where("ji.gender = ?", models.NormalizeActorGender(gender))
 }
 
+// javIdolNameSearchSQL matches an idol by any of her stored names or aliases.
+// Shared by the idol list and deleted-record search so both stay in sync.
+const javIdolNameSearchSQL = "ji.name LIKE ? OR ji.roman_name LIKE ? OR ji.chinese_name LIKE ? OR EXISTS (SELECT 1 FROM jav_idol_alias jia WHERE jia.jav_idol_id = ji.id AND jia.alias LIKE ?)"
+
 func applyJavIdolSearch(q *gorm.DB, search string) *gorm.DB {
 	search = strings.TrimSpace(search)
 	if search == "" {
 		return q
 	}
 	like := fmt.Sprintf("%%%s%%", search)
-	return q.Where(
-		"ji.name LIKE ? OR ji.roman_name LIKE ? OR ji.chinese_name LIKE ? OR EXISTS (SELECT 1 FROM jav_idol_alias jia WHERE jia.jav_idol_id = ji.id AND jia.alias LIKE ?)",
-		like,
-		like,
-		like,
-		like,
-	)
+	return q.Where(javIdolNameSearchSQL, like, like, like, like)
 }
 
 // buildVisibleIdolCoverQuery finds a default cover from any visible work the

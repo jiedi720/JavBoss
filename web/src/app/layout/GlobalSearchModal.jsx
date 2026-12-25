@@ -108,7 +108,7 @@ export default function GlobalSearchModal({
         fetchJavStudios({ limit: 6, search: term }),
         fetchJavSeries({ limit: 6, search: term }),
         loadTags(),
-        fetchJavDeletedRecords({ search: term, limit: 10 }).catch(() => []),
+        fetchJavDeletedRecords({ search: term, limit: 20 }).catch(() => []),
       ])
         .then(([jav, idols, studios, series, tags, missing]) => {
           if (cancelled) return

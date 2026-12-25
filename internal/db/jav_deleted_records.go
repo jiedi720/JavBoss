@@ -101,7 +101,12 @@ func (store *Store) ListJavDeletedRecords(ctx context.Context, search string, li
 		Where("NOT " + activeJavLocationExistsSQL)
 	if term != "" {
 		like := "%" + term + "%"
-		query = query.Where("jav.code LIKE ? OR jav.title LIKE ? OR jav.zh_title LIKE ?", like, like, like)
+		query = query.Where(
+			"(jav.code LIKE ? OR jav.title LIKE ? OR jav.zh_title LIKE ? OR EXISTS ("+
+				"SELECT 1 FROM jav_idol_map jim JOIN jav_idol ji ON ji.id = jim.jav_idol_id "+
+				"WHERE jim.jav_id = jav.id AND ("+javIdolNameSearchSQL+")))",
+			like, like, like, like, like, like, like,
+		)
 	}
 	var rows []JavDeletedRecord
 	if err := query.Order("jav.favorite_rating DESC, jav.code ASC").Limit(limit).
