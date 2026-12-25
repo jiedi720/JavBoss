@@ -49,17 +49,7 @@ function TagPicker({ queryKey, scopeKey, showSimplified, onApply, onClose }) {
     ])
       .then(([items, tagCategories]) => {
         if (controller.signal.aborted) return
-        // Retain the initial order so changing counts do not move click targets.
-        setTags((current) => {
-          const order = new Map(current.map((tag, index) => [tag.id, index]))
-          return [...items].sort(
-            (a, b) =>
-              (order.get(a.id) ?? current.length) - (order.get(b.id) ?? current.length) ||
-              b.count - a.count ||
-              a.name.localeCompare(b.name) ||
-              a.id - b.id
-          )
-        })
+        setTags(Array.isArray(items) ? items : [])
         setCategories(tagCategories)
       })
       .catch((err) => {
@@ -71,13 +61,29 @@ function TagPicker({ queryKey, scopeKey, showSimplified, onApply, onClose }) {
     return () => controller.abort()
   }, [query, scopeKey, retry])
 
-  const visibleTags = useMemo(
-    () =>
-      tags
-        .filter((tag) => Number(tag.count) > 0)
-        .map((tag) => ({ ...tag, name: getJavTagDisplayName(tag, showSimplified) })),
-    [tags, showSimplified]
-  )
+  // Match TagManagementModal's tag ordering exactly: sort_order (non-zero first),
+  // then count descending, then name and id. Zero-count tags stay hidden per filter rule.
+  const visibleTags = useMemo(() => {
+    const sorted = tags.filter((tag) => Number(tag.count) > 0).slice()
+    sorted.sort((a, b) => {
+      const orderA = Number(a?.sort_order) || 0
+      const orderB = Number(b?.sort_order) || 0
+      if (orderA && orderB && orderA !== orderB) return orderA - orderB
+      if (orderA && !orderB) return -1
+      if (!orderA && orderB) return 1
+
+      const rawCountA = Number(a?.count)
+      const rawCountB = Number(b?.count)
+      const countA = Number.isFinite(rawCountA) ? rawCountA : 0
+      const countB = Number.isFinite(rawCountB) ? rawCountB : 0
+      if (countB !== countA) return countB - countA
+
+      const nameOrder = String(a?.name || '').localeCompare(String(b?.name || ''))
+      if (nameOrder !== 0) return nameOrder
+      return Number(a?.id || 0) - Number(b?.id || 0)
+    })
+    return sorted.map((tag) => ({ ...tag, name: getJavTagDisplayName(tag, showSimplified) }))
+  }, [tags, showSimplified])
 
   const categoryGroups = useMemo(
     () => groupTagsByCategory(visibleTags, withDefaultTagCategory(categories)),
