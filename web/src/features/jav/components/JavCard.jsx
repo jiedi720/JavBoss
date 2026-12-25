@@ -119,6 +119,11 @@ export default function JavCard(props) {
       /(?:^|\/)G\/Cutted(?:\/|$)/.test(String(directory.path).replace(/\\/g, '/'))
     )
     if (isCutted) return 'cutted'
+    // 115 挂载目录同样带 cloud_scan_mode，必须先于光鸭判定，优先显示蓝色虚线。
+    const isOpen115 = dirs.some((directory) =>
+      /@remote\/open115(?:\/|:|$)/i.test(String(directory.path).replace(/\\/g, '/'))
+    )
+    if (isOpen115) return 'open115'
     return dirs.some((directory) => directory.cloud_scan_mode === true) ? 'cloud' : ''
   })()
 
@@ -307,7 +312,7 @@ export default function JavCard(props) {
   return (
     <>
       <div
-        className={`jav-card card-glow relative flex flex-col overflow-hidden rounded-lg border bg-white shadow-sm transition hover:shadow-lg dark:bg-ui-surface ${frameKind === 'cloud' ? 'jav-card-frame-cloud' : ''} ${frameKind === 'cutted' ? 'jav-card-cutted-glass' : ''} ${checked ? 'border-sky-400 ring-2 ring-sky-200 dark:border-sky-400 dark:ring-sky-800' : ''}`}
+        className={`jav-card card-glow relative flex flex-col overflow-hidden rounded-lg border bg-white shadow-sm transition hover:shadow-lg dark:bg-ui-surface ${frameKind === 'cloud' ? 'jav-card-frame-cloud' : ''} ${frameKind === 'open115' ? 'jav-card-frame-open115' : ''} ${frameKind === 'cutted' ? 'jav-card-cutted-glass' : ''} ${checked ? 'border-sky-400 ring-2 ring-sky-200 dark:border-sky-400 dark:ring-sky-800' : ''}`}
         style={portrait ? { containerType: 'inline-size' } : undefined}
       >
         <div

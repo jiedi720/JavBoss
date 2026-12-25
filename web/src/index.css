@@ -1622,6 +1622,12 @@ html.jb-cover-blur [data-jb-cover] {
   outline-offset: -1px;
 }
 
+/* 115 网盘挂载路径（@remote/open115）：蓝色虚线，与光鸭橙色虚线区分 */
+.jav-card-frame-open115 {
+  outline: 2px dashed #2d7af8;
+  outline-offset: -1px;
+}
+
 /* 液态玻璃只保留在信息栏（Cutted JAV 卡片与已收藏女优卡片）。
    封面与外框完全恢复普通卡片：无玻璃模糊、无玻璃光带、无玻璃外框，体积标签原位。 */
 .jav-card-cutted-glass,
