@@ -242,6 +242,7 @@ func RegisterRoutes(router gin.IRoutes) {
 	registerJavFavoriteRoutes(router, "series", dbFavoriteEntitySeries)
 	registerVideoFavoriteRoutes(router)
 	router.GET("/jav/idols", listJavIdols)
+	router.GET("/jav/idols/removed", listJavRemovedIdols)
 	router.POST("/jav/idols", createJavIdol)
 	router.GET("/jav/idols/options", listJavIdolOptions)
 	router.GET("/jav/idols/sidebar", listJavIdolSidebar)

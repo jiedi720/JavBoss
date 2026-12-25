@@ -5,6 +5,7 @@ import AppModal from '@/shared/ui/AppModal'
 import JavHoverCard from '@/features/jav/components/JavHoverCard'
 import {
   fetchJavDeletedRecords,
+  fetchJavRemovedIdols,
   fetchJavItem,
   fetchJavs,
   fetchJavIdols,
@@ -17,7 +18,7 @@ import { getErrorMessage } from '@/utils/errors'
 import { javTagMatchedAlias, javTagMatchesQuery } from '@/utils/javTag'
 import { isBlacklistedActress, useActressBlacklist } from '@/features/jav/actressBlacklist'
 
-const EMPTY = { jav: [], idols: [], studios: [], series: [], tags: [], missing: [] }
+const EMPTY = { jav: [], idols: [], studios: [], series: [], tags: [], missing: [], removedIdols: [] }
 
 const Section = ({ title, count, children }) => {
   if (!count) return null
@@ -109,8 +110,9 @@ export default function GlobalSearchModal({
         fetchJavSeries({ limit: 6, search: term }),
         loadTags(),
         fetchJavDeletedRecords({ search: term, limit: 20 }).catch(() => []),
+        fetchJavRemovedIdols({ search: term, limit: 8 }).catch(() => []),
       ])
-        .then(([jav, idols, studios, series, tags, missing]) => {
+        .then(([jav, idols, studios, series, tags, missing, removedIdols]) => {
           if (cancelled) return
           setResults({
             jav: Array.isArray(jav?.items) ? jav.items : [],
@@ -119,6 +121,7 @@ export default function GlobalSearchModal({
             series: Array.isArray(series?.items) ? series.items : [],
             tags: Array.isArray(tags) ? tags : [],
             missing: Array.isArray(missing) ? missing : [],
+            removedIdols: Array.isArray(removedIdols) ? removedIdols : [],
           })
         })
         .catch((err) => {
@@ -141,7 +144,8 @@ export default function GlobalSearchModal({
       results.studios.length +
       results.series.length +
       results.tags.length +
-      results.missing.length,
+      results.missing.length +
+      results.removedIdols.length,
     [results]
   )
 
@@ -260,6 +264,22 @@ export default function GlobalSearchModal({
               </Row>
             )
           })}
+        </Section>
+
+        <Section title={zh('已删/已拉黑女优', 'Removed idols')} count={results.removedIdols.length}>
+          {results.removedIdols.map((item) => (
+            <Row key={`removed-idol-${item.id}`} onClick={() => pick(onOpenIdol)(item)}>
+              <span className="w-10 shrink-0 text-[11px] text-slate-400 dark:text-ui-faint">
+                {item.gender === 'male' ? zh('男优', 'Actor') : zh('女优', 'Idol')}
+              </span>
+              <span className="min-w-0 flex-1 truncate text-xs text-slate-800 line-through decoration-red-500 decoration-[1.5px] dark:text-ui-text">
+                {item.name}
+              </span>
+              <span className="shrink-0 text-[11px] text-slate-400 dark:text-ui-faint">
+                {item.removed_count ? zh(`${item.removed_count} 部已删`, `${item.removed_count} removed`) : ''}
+              </span>
+            </Row>
+          ))}
         </Section>
 
         <Section title={zh('片商', 'Studios')} count={results.studios.length}>

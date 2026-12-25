@@ -631,6 +631,17 @@ func javSampleImagesToModel(info *scrape.JavInfo) models.JavSampleImages {
 // listJavDeletedRecords serves titles whose files are gone (deleted by the
 // one-star cleanup or left behind by a removed library directory). They are
 // hidden from every list, so global search asks for them explicitly.
+func listJavRemovedIdols(c *gin.Context) {
+	rows, err := dbpkg.Default().ListRemovedJavIdols(c.Request.Context(), c.Query("search"), queryInt(c, "limit", 8))
+	if err != nil {
+		logging.Error("list removed jav idols: %v", err)
+		respondLocalizedError(c, http.StatusInternalServerError, "读取已删女优失败", "Failed to load removed idols")
+		return
+	}
+	c.Header("Cache-Control", "no-store")
+	c.JSON(http.StatusOK, gin.H{"items": rows})
+}
+
 func listJavDeletedRecords(c *gin.Context) {
 	rows, err := dbpkg.Default().ListJavDeletedRecords(c.Request.Context(), c.Query("search"), queryInt(c, "limit", 12))
 	if err != nil {
