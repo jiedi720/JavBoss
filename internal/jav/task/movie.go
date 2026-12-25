@@ -26,7 +26,7 @@ func (batch *Batch) prepareMovie(ctx context.Context, key string, job models.Jav
 	}
 	var work *movieSteps
 	if err == nil {
-		err = runMovieStage(ctx, coverSlots, shared.coverStarted, func() error {
+		err = runMovieStage(ctx, batch.slotFor(coverSlots), shared.coverStarted, func() error {
 			job.Status = "running"
 			job.Started = now()
 			if err := progress(batch.store.SaveMovieTask(&job)); err != nil {
@@ -61,7 +61,7 @@ func (batch *Batch) prepareMovie(ctx context.Context, key string, job models.Jav
 	// 只有成功交接才允许文件进入补全队列。多个批次共享同一次启动。
 	shared.startMetadata = sync.OnceFunc(func() {
 		go func() {
-			finish(runMovieStage(ctx, metadataSlots, shared.metadataStarted, func() error {
+			finish(runMovieStage(ctx, batch.slotFor(metadataSlots), shared.metadataStarted, func() error {
 				return work.fillMetadata(ctx, &job)
 			}))
 		}()

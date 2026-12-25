@@ -63,9 +63,11 @@ func (batch *Batch) runLink(task *models.JavScrapeFileTask, run func(context.Con
 	if err != nil {
 		return err
 	}
+	batch.detectCloudDirectory(task.DirectoryID)
+	slots := batch.slotFor(linkSlots)
 	select {
-	case linkSlots <- struct{}{}:
-		defer func() { <-linkSlots }()
+	case slots <- struct{}{}:
+		defer func() { <-slots }()
 	case <-ctx.Done():
 		return finish(ctx.Err())
 	}

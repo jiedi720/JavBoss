@@ -19,6 +19,7 @@ const (
 type javLinkBatch struct {
 	ctx             context.Context
 	batch           *task.Batch
+	sequential      bool
 	tasks           chan *models.JavScrapeFileTask
 	seen            map[int64]struct{}
 	workers         sync.WaitGroup
@@ -34,7 +35,14 @@ func (m *Manager) runScan(ctx context.Context, dir models.Directory, trigger str
 		return nil, nil, err
 	}
 	batch.SkipExistingEnrichment = skipExistingEnrichment
-	links := &javLinkBatch{ctx: ctx, batch: batch, tasks: make(chan *models.JavScrapeFileTask, javLinkQueueSize), seen: make(map[int64]struct{})}
+	sequential := batch.IsCloudSequential()
+	if sequential {
+		batch.SetCloudSequential(true)
+	}
+	links := &javLinkBatch{
+		ctx: ctx, batch: batch, sequential: sequential,
+		tasks: make(chan *models.JavScrapeFileTask, javLinkQueueSize), seen: make(map[int64]struct{}),
+	}
 	links.start()
 	summary, err := runDirectoryScanWithSession(ctx, dir, links)
 	return summary, links.seen, errors.Join(err, batch.Finish(err))
@@ -44,14 +52,18 @@ func (m *Manager) runScan(ctx context.Context, dir models.Directory, trigger str
 func (b *javLinkBatch) start() {
 	b.covers = make(chan *models.JavScrapeFileTask, javLinkQueueSize)
 	b.metadata = make(chan func(), javLinkQueueSize)
-	for range task.MetadataConcurrency {
+	linkWorkers, coverWorkers, metadataWorkers := javLinkWorkerCount, task.CoverConcurrency, task.MetadataConcurrency
+	if b.sequential {
+		linkWorkers, coverWorkers, metadataWorkers = 1, 1, 1
+	}
+	for range metadataWorkers {
 		b.metadataWorkers.Go(func() {
 			for run := range b.metadata {
 				run()
 			}
 		})
 	}
-	for range task.CoverConcurrency {
+	for range coverWorkers {
 		b.coverWorkers.Go(func() {
 			for file := range b.covers {
 				complete, err := b.batch.PrepareCover(file)
@@ -63,7 +75,7 @@ func (b *javLinkBatch) start() {
 			}
 		})
 	}
-	for range javLinkWorkerCount {
+	for range linkWorkers {
 		b.workers.Go(b.worker)
 	}
 }

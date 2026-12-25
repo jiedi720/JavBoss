@@ -38,11 +38,19 @@ func RetryDirectory(ctx context.Context, directoryID int64) (int, error) {
 		batch.Finish(err)
 		return 0, err
 	}
+	dir, _ := batch.store.GetDirectory(ctx, directoryID)
+	if dir != nil && isCloudDirectory(dir.Path, dir.CloudScanMode) {
+		batch.SetCloudSequential(true)
+	}
+	workerCount := min(len(files), cap(linkSlots))
+	if batch.cloudSequential.Load() {
+		workerCount = 1
+	}
 	revision.Add(1)
 	go func() {
 		var workers sync.WaitGroup
 		queue := make(chan *models.JavScrapeFileTask)
-		for range min(len(files), cap(linkSlots)) {
+		for range workerCount {
 			workers.Go(func() {
 				for file := range queue {
 					batch.Run(file)

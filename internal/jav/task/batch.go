@@ -25,11 +25,32 @@ import (
 // Batch 表示一次目录扫描或手动刮削。批次内可复用已经结束的查询结果。
 type Batch struct {
 	SkipExistingEnrichment bool // 由目录扫描器在启动工作协程前设置。
+	cloudSequential        atomic.Bool
 	row                    db.ScrapeScan
 	ctx                    context.Context
 	cancel                 context.CancelFunc
 	store                  *db.Store
 	cache                  map[string]*flight // 读写时持有 coordinator 锁
+}
+
+// SetCloudSequential marks the batch as network-drive work: every stage runs
+// one operation at a time instead of using the local concurrency pools.
+func (batch *Batch) SetCloudSequential(value bool) {
+	batch.cloudSequential.Store(value)
+}
+
+func (batch *Batch) IsCloudSequential() bool {
+	return batch.cloudSequential.Load()
+}
+
+func (batch *Batch) detectCloudDirectory(directoryID int64) {
+	if directoryID <= 0 || batch.cloudSequential.Load() {
+		return
+	}
+	dir, err := batch.store.GetDirectory(batch.ctx, directoryID)
+	if err == nil && dir != nil && isCloudDirectory(dir.Path, dir.CloudScanMode) {
+		batch.cloudSequential.Store(true)
+	}
 }
 
 type activeBatch struct {
@@ -104,6 +125,10 @@ func Start(ctx context.Context, directoryID int64, trigger string, stop context.
 		return nil, progress(err)
 	}
 	batch.ctx, batch.cancel = context.WithCancel(ctx)
+	batch.detectCloudDirectory(directoryID)
+	if active.retryDirectoryID > 0 {
+		batch.detectCloudDirectory(active.retryDirectoryID)
+	}
 	if stop == nil {
 		stop = batch.cancel
 	}
