@@ -23,6 +23,24 @@ export function withDefaultTagCategory(categories) {
   })
 }
 
+export function compareJavTags(a, b) {
+  const orderA = Number(a?.sort_order) || 0
+  const orderB = Number(b?.sort_order) || 0
+  if (orderA && orderB && orderA !== orderB) return orderA - orderB
+  if (orderA && !orderB) return -1
+  if (!orderA && orderB) return 1
+
+  const rawCountA = Number(a?.count)
+  const rawCountB = Number(b?.count)
+  const countA = Number.isFinite(rawCountA) ? rawCountA : 0
+  const countB = Number.isFinite(rawCountB) ? rawCountB : 0
+  if (countB !== countA) return countB - countA
+
+  const nameOrder = String(a?.name || '').localeCompare(String(b?.name || ''))
+  if (nameOrder !== 0) return nameOrder
+  return Number(a?.id || 0) - Number(b?.id || 0)
+}
+
 export function groupTagsByCategory(tags, categories) {
   const groups = new Map()
   for (const tag of tags) {

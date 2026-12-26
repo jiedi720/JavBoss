@@ -25,7 +25,7 @@ import { useStore } from '@/store'
 import AppModal from '@/shared/ui/AppModal'
 import SortableList from '@/shared/ui/SortableList'
 import TagBar from '@/features/tags/components/TagBar'
-import { withDefaultTagCategory, groupTagsByCategory } from '@/features/tags/tagCategories'
+import { withDefaultTagCategory, groupTagsByCategory, compareJavTags } from '@/features/tags/tagCategories'
 import { zh } from '@/utils/i18n'
 import { javTagSearchText } from '@/utils/javTag'
 import { getErrorMessage } from '@/utils/errors'
@@ -321,22 +321,7 @@ export default function TagManagementModal({
       const editableA = Boolean(isTagEditable(a))
       const editableB = Boolean(isTagEditable(b))
       if (editableA !== editableB) return editableA ? -1 : 1
-
-      const orderA = Number(a?.sort_order) || 0
-      const orderB = Number(b?.sort_order) || 0
-      if (orderA && orderB && orderA !== orderB) return orderA - orderB
-      if (orderA && !orderB) return -1
-      if (!orderA && orderB) return 1
-
-      const rawCountA = Number(a?.count)
-      const rawCountB = Number(b?.count)
-      const countA = Number.isFinite(rawCountA) ? rawCountA : 0
-      const countB = Number.isFinite(rawCountB) ? rawCountB : 0
-      if (countB !== countA) return countB - countA
-
-      const nameOrder = String(a?.name || '').localeCompare(String(b?.name || ''))
-      if (nameOrder !== 0) return nameOrder
-      return Number(a?.id || 0) - Number(b?.id || 0)
+      return compareJavTags(a, b)
     })
   }, [aliasIndex, isTagEditable, tagQuery, tags])
 

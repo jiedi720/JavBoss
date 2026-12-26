@@ -2,6 +2,12 @@ import { useStore } from '@/store'
 import SearchInput from '@/shared/ui/SearchInput'
 import { useState, useMemo, useEffect } from 'react'
 import { isUserJavTag } from '@/constants/jav'
+import { fetchJavTagCategories } from '@/features/jav/api'
+import {
+  withDefaultTagCategory,
+  groupTagsByCategory,
+  compareJavTags,
+} from '@/features/tags/tagCategories'
 import {
   mergeOptionsById,
   filterOptionsByName,
@@ -18,6 +24,7 @@ export function JavCustomTagModal({ open, item, onClose, onSaved }) {
   const loadJavTags = useStore((state) => state.loadJavTags)
   const [selectedTagIds, setSelectedTagIds] = useState([])
   const [createdTags, setCreatedTags] = useState([])
+  const [categories, setCategories] = useState([])
   const [search, setSearch] = useState('')
   const [saving, setSaving] = useState(false)
   const [creating, setCreating] = useState(false)
@@ -32,12 +39,20 @@ export function JavCustomTagModal({ open, item, onClose, onSaved }) {
     () => mergeOptionsById(userTagOptions, [...currentUserTags, ...createdTags]),
     [createdTags, currentUserTags, userTagOptions]
   )
+  // Same category order and comparator as TagManagementModal, except favorite
+  // tags are pinned to the top as a group (favorites first, then the rest;
+  // both halves keep the exact management order).
   const visibleTagOptions = useMemo(() => {
     const filtered = filterOptionsByName(mergedTagOptions, search)
-    return [...filtered].sort(
-      (a, b) => Number(Boolean(b?.is_favorite)) - Number(Boolean(a?.is_favorite))
+    const categoriesWithDefault = withDefaultTagCategory(Array.isArray(categories) ? categories : [])
+    const inManagementOrder = groupTagsByCategory(filtered, categoriesWithDefault).flatMap((group) =>
+      group.tags.slice().sort(compareJavTags)
     )
-  }, [mergedTagOptions, search])
+    return [
+      ...inManagementOrder.filter((tag) => Boolean(tag?.is_favorite)),
+      ...inManagementOrder.filter((tag) => !tag?.is_favorite),
+    ]
+  }, [categories, mergedTagOptions, search])
   const selectedTags = useMemo(
     () => optionsByIds(mergedTagOptions, selectedTagIds),
     [mergedTagOptions, selectedTagIds]
@@ -57,6 +72,9 @@ export function JavCustomTagModal({ open, item, onClose, onSaved }) {
     setCreating(false)
     setError('')
     void loadJavTags?.({ skipUnchanged: true })
+    void fetchJavTagCategories()
+      .then((tagCategories) => setCategories(Array.isArray(tagCategories) ? tagCategories : []))
+      .catch(() => {})
   }, [currentUserTags, loadJavTags, open])
 
   if (!open) return null
