@@ -189,6 +189,7 @@ func TestJavBusLookupCodeRewritesSpecialPrefixes(t *testing.T) {
 		{code: "gana-001", want: "200gana-001"},
 		{code: "MIUM-001", want: "300mium-001"},
 		{code: "luxu-001", want: "259luxu-001"},
+		{code: "NTK-262", want: "300ntk-262"},
 	}
 	for _, tc := range cases {
 		got, rewrite := javBusLookupCode(tc.code)

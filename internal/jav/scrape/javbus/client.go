@@ -107,6 +107,7 @@ var javBusCodeRewrites = []javBusCodeRewrite{
 	{inputPrefix: "gana", requestPrefix: "200gana"},
 	{inputPrefix: "mium", requestPrefix: "300mium"},
 	{inputPrefix: "luxu", requestPrefix: "259luxu"},
+	{inputPrefix: "ntk", requestPrefix: "300ntk"},
 }
 
 // FetchGenreCategories loads the censored and uncensored JavBus genre

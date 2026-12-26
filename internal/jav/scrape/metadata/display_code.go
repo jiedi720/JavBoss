@@ -13,6 +13,7 @@ var makerPrefixes = map[string]string{
 	"JAC":   "390",
 	"GANA":  "200",
 	"MIUM":  "300",
+	"NTK":   "300",
 	"SCUTE": "326",
 }
 

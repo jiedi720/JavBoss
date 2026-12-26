@@ -92,7 +92,7 @@ var bareLabelCodeRe = regexp.MustCompile(`(?i)^([a-z]{2,6})[-_ ]?(\d{2,5})([a-z]
 
 // mgstagePrefixByLabel holds the numeric channel prefix MGS動画 uses for labels
 // whose filenames usually drop it (ラグジュTV is 259LUXU, JAC is 390JAC).
-var mgstagePrefixByLabel = map[string]string{"luxu": "259", "jac": "390"}
+var mgstagePrefixByLabel = map[string]string{"luxu": "259", "jac": "390", "ntk": "300"}
 
 // mgstagePrefixedCode restores the numeric prefix mgstage needs when the code
 // only carries the bare label: LUXU-1310 -> 259LUXU-1310. Codes that already
