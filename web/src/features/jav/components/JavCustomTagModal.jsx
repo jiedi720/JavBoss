@@ -11,7 +11,7 @@ import {
 import { zh } from '@/utils/i18n'
 import { getErrorMessage } from '@/utils/errors'
 import AppModal from '@/shared/ui/AppModal'
-import StarRoundedIcon from '@mui/icons-material/StarRounded'
+import TagBar from '@/features/tags/components/TagBar'
 
 export function JavCustomTagModal({ open, item, onClose, onSaved }) {
   const tagOptions = useStore((state) => state.javTagOptions || [])
@@ -189,47 +189,26 @@ export function JavCustomTagModal({ open, item, onClose, onSaved }) {
             </button>
           ) : null}
         </div>
-        <div className="max-h-64 overflow-y-auto rounded-md border border-gray-200 p-1 dark:border-ui-border">
+        <div className="max-h-64 overflow-y-auto rounded-md border border-gray-200 p-2 dark:border-ui-border">
           {visibleTagOptions.length > 0 ? (
-            visibleTagOptions.map((tag) => {
-              const checked = selectedTagIds.includes(String(tag.id))
-              return (
-                <button
-                  key={tag.id}
-                  type="button"
-                  className={`flex w-full items-center gap-2 rounded px-2 py-2 text-left text-sm hover:bg-gray-50 dark:hover:bg-ui-hover ${
-                    checked
-                      ? 'bg-blue-50 text-blue-800 dark:bg-ui-blue-surface dark:text-blue-300'
-                      : 'text-gray-800 dark:text-ui-text'
-                  }`}
-                  onClick={() => toggleTag(tag.id)}
-                  disabled={saving || creating}
-                  aria-pressed={checked}
-                >
-                  <span
-                    aria-hidden="true"
-                    className={`flex h-4 w-4 shrink-0 items-center justify-center rounded border text-[11px] ${
-                      checked
-                        ? 'border-ui-primary bg-ui-primary text-white'
-                        : 'border-gray-300 bg-white text-transparent dark:border-ui-border dark:bg-ui-surface'
-                    }`}
-                  >
-                    ✓
-                  </span>
-                  <span className="min-w-0 flex-1 truncate">{tag.name}</span>
-                  {tag?.is_favorite ? (
-                    <StarRoundedIcon
-                      sx={{ fontSize: 14 }}
-                      className="shrink-0 text-amber-500 dark:text-amber-400"
-                      aria-label={zh('已收藏标签', 'Favorite tag')}
-                    />
-                  ) : null}
-                  <span className="shrink-0 text-xs tabular-nums text-gray-400 dark:text-ui-faint">
-                    {Math.max(0, Number(tag?.count) || 0)}
-                  </span>
-                </button>
-              )
-            })
+            <TagBar
+              tags={visibleTagOptions}
+              multiSelect
+              selectedIds={selectedTagIds.map(Number)}
+              variant="neumorphic"
+              tagClassName={() => 'skeuo-tag--user'}
+              onSelect={(id) => {
+                if (saving || creating) return
+                toggleTag(id)
+              }}
+              onToggleFavorite={(tag) => {
+                const next = !tag.is_favorite
+                void useStore
+                  .getState()
+                  .setJavTagFavorite(tag.id, next)
+                  .catch((favError) => setError(getErrorMessage(favError)))
+              }}
+            />
           ) : (
             <div className="px-2 py-4 text-center text-sm text-gray-500 dark:text-ui-faint">
               {search.trim()
