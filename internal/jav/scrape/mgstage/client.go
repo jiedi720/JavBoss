@@ -168,9 +168,20 @@ func parseDetail(body []byte, code string) *metadata.JavInfo {
 			info.DurationMin = atoi(match[1])
 		}
 	}
-	// The introduction block and the gallery live outside the spec table.
-	if desc := cleanText(doc.Find(".introduction").First().Text()); desc != "" {
-		info.Description = desc
+	// The introduction block uses nested <p> inside <p class="txt introduction">,
+	// which HTML5 auto-closes, so .introduction itself parses as empty; read the
+	// whole #introduction dd instead and drop the "…すべてを見る" expander.
+	if intro := doc.Find("#introduction dd").First(); intro.Length() > 0 {
+		intro.Find("p.more, #introduction_all").Remove()
+		intro.Find("br").ReplaceWithHtml("\n")
+		if desc := cleanDescription(intro.Text()); desc != "" {
+			info.Description = desc
+		}
+	}
+	if info.Description == "" {
+		if desc := cleanText(doc.Find(".introduction").First().Text()); desc != "" {
+			info.Description = desc
+		}
 	}
 	if info.Description == "" {
 		if match := metaDescPattern.FindSubmatch(body); match != nil {
@@ -269,6 +280,19 @@ func atoi(value string) int {
 
 func cleanText(value string) string {
 	return strings.TrimSpace(spacePattern.ReplaceAllString(value, " "))
+}
+
+var (
+	horizontalSpacePattern = regexp.MustCompile(`[ 	\r\f\v]+`)
+	multiNewlinePattern    = regexp.MustCompile(`\n{3,}`)
+)
+
+// cleanDescription preserves paragraph breaks from <br> tags while collapsing
+// insignificant horizontal whitespace.
+func cleanDescription(value string) string {
+	out := horizontalSpacePattern.ReplaceAllString(value, " ")
+	out = multiNewlinePattern.ReplaceAllString(out, "\n\n")
+	return strings.TrimSpace(out)
 }
 
 // metaDescPattern reads the page summary when the introduction block is empty.
