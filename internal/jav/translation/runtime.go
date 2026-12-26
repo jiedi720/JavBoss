@@ -53,11 +53,15 @@ func translateAcrossModels(ctx context.Context, provider string, profile Profile
 		attemptCtx, cancel := context.WithTimeout(ctx, 25*time.Second)
 		out, err := call(attemptCtx, next)
 		cancel()
-		if err == nil && strings.TrimSpace(out) != "" {
+		if err == nil && strings.TrimSpace(out) != "" && !isTranslationRefusal(out) {
 			return out, nil
 		}
 		if err == nil {
-			lastErr = errors.New("model returned an empty translation")
+			if isTranslationRefusal(out) {
+				lastErr = errors.New("model refused to translate")
+			} else {
+				lastErr = errors.New("model returned an empty translation")
+			}
 		} else {
 			lastErr = err
 		}

@@ -171,6 +171,11 @@ func translateDescriptionPlans(ctx context.Context, cfg map[string]string, text 
 				lastErr = fmt.Errorf("provider %s returned an empty translation", plan.provider)
 				continue
 			}
+			if isTranslationRefusal(translated) {
+				logging.Error("description translation provider=%s model=%s returned a refusal, trying next model", plan.provider, model)
+				lastErr = fmt.Errorf("provider %s model %s refused to translate", plan.provider, model)
+				continue
+			}
 			label := DescriptionModelLabel(plan.provider, next)
 			// "auto" is a router: report the model it actually ran.
 			if strings.EqualFold(strings.TrimSpace(next.Model), "auto") {
