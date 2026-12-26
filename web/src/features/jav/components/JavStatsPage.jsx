@@ -1395,9 +1395,7 @@ export default function JavStatsPage({ query = '', onOpenStudio, onOpenSeries, o
                   <li key={item.idol_id} className="relative overflow-hidden rounded">
                     <div
                       aria-hidden="true"
-                      className={`pointer-events-none absolute inset-y-0 left-0 rounded ${
-                        isFavIdol ? 'bg-amber-400/30 dark:bg-amber-400/25' : 'bg-sky-500/20 dark:bg-sky-400/25'
-                      }`}
+                      className="pointer-events-none absolute inset-y-0 left-0 rounded bg-amber-400/30 dark:bg-amber-400/25"
                       style={{ width: `${width}%` }}
                     />
                     <button
