@@ -128,7 +128,7 @@ export function buildIdolExternalLinks(item, gender) {
     key: 'ltxlib',
     name: 'ltxlib',
     href: `https://ltxlib.dpdns.org/?q=${encodedName}`,
-    icon: '/ico/ltxlib.svg',
+    icon: '/ico/ltxlib.svg?v=2',
     newRow: true,
   }
 

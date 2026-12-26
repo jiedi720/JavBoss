@@ -72,7 +72,7 @@ const sites = {
     name: 'ltxlib',
     origin: 'https://ltxlib.dpdns.org',
     path: '/?q={code}',
-    icon: '/ico/ltxlib.svg',
+    icon: '/ico/ltxlib.svg?v=2',
   },
   javranking: {
     name: 'JavRanking',
