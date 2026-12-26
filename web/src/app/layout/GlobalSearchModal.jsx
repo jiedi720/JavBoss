@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import SearchRoundedIcon from '@mui/icons-material/SearchRounded'
 import CloseRoundedIcon from '@mui/icons-material/CloseRounded'
 import AppModal from '@/shared/ui/AppModal'
@@ -21,6 +22,11 @@ import { javTagMatchedAlias, javTagMatchesQuery } from '@/utils/javTag'
 import { isBlacklistedActress, useActressBlacklist } from '@/features/jav/actressBlacklist'
 
 const EMPTY = { jav: [], idols: [], studios: [], series: [], tags: [], missing: [], removedIdols: [] }
+// Same hover timing and portal semantics as JavHoverCard.
+const IDOL_CARD_WIDTH = 220
+const IDOL_OPEN_DELAY = 180
+const IDOL_CLOSE_DELAY = 420
+const IDOL_HOVER_Z = 2200
 
 const Section = ({ title, count, children }) => {
   if (!count) return null
@@ -64,57 +70,70 @@ export default function GlobalSearchModal({
   const [error, setError] = useState('')
   const inputRef = useRef(null)
   const tagsRef = useRef(null)
-  const idolHoverTimerRef = useRef(null)
+  const idolOpenTimerRef = useRef(null)
+  const idolCloseTimerRef = useRef(null)
   const hoverIdolIdRef = useRef(null)
+  const idolAnchorRef = useRef(null)
+  const idolCardRef = useRef(null)
   const blockedActresses = useActressBlacklist()
   const { loadIdolPreview } = useJavPreviews()
   const { coverAspectPercent } = getIdolCardLayoutProps()
   const [previewIdol, setPreviewIdol] = useState(null)
   const [idolHoverPos, setIdolHoverPos] = useState(null)
 
-  const clearIdolHover = useCallback(() => {
-    if (idolHoverTimerRef.current != null) {
-      window.clearTimeout(idolHoverTimerRef.current)
-      idolHoverTimerRef.current = null
+  const clearIdolTimers = useCallback(() => {
+    if (idolOpenTimerRef.current != null) {
+      window.clearTimeout(idolOpenTimerRef.current)
+      idolOpenTimerRef.current = null
     }
+    if (idolCloseTimerRef.current != null) {
+      window.clearTimeout(idolCloseTimerRef.current)
+      idolCloseTimerRef.current = null
+    }
+  }, [])
+
+  const clearIdolHover = useCallback(() => {
+    clearIdolTimers()
     hoverIdolIdRef.current = null
+    idolAnchorRef.current = null
+    idolCardRef.current = null
     setPreviewIdol(null)
     setIdolHoverPos(null)
-  }, [])
+  }, [clearIdolTimers])
 
+  // Same 420ms close delay + :hover guard as JavHoverCard so the pointer can
+  // travel from the name onto the floating card without it vanishing.
   const scheduleIdolHoverClose = useCallback(() => {
-    if (idolHoverTimerRef.current != null) window.clearTimeout(idolHoverTimerRef.current)
-    idolHoverTimerRef.current = window.setTimeout(() => {
-      idolHoverTimerRef.current = null
+    clearIdolTimers()
+    idolCloseTimerRef.current = window.setTimeout(() => {
+      idolCloseTimerRef.current = null
+      if (idolCardRef.current?.matches(':hover') || idolAnchorRef.current?.matches(':hover')) return
       hoverIdolIdRef.current = null
+      idolAnchorRef.current = null
       setPreviewIdol(null)
       setIdolHoverPos(null)
-    }, 120)
-  }, [])
+    }, IDOL_CLOSE_DELAY)
+  }, [clearIdolTimers])
 
-  // Same preview pipeline as actress tags on a JAV card, with a fallback cover
-  // from the idol's removed titles when she has no in-library cover_code.
-  // Anchor to the idol name span once on mouseenter (same geometry as
-  // JavHoverCard): fixed beside the name, never chasing the pointer.
+  const handleCardEnter = useCallback(() => {
+    clearIdolTimers()
+  }, [clearIdolTimers])
+
+  // Anchor to the actual name text glyphs once on mouseenter (same geometry as
+  // JavHoverCard), with the same 180ms open delay and preview pipeline.
   const handleIdolHoverStart = useCallback(
     (item, event, fallbackCoverCode = '') => {
-      if (idolHoverTimerRef.current != null) {
-        window.clearTimeout(idolHoverTimerRef.current)
-        idolHoverTimerRef.current = null
-      }
+      clearIdolTimers()
       const idolId = Number(item?.id)
       hoverIdolIdRef.current = idolId
+      idolAnchorRef.current = event?.currentTarget || null
       const seed = {
         id: idolId,
         name: item?.name,
         gender: item?.gender,
         cover_code: item?.cover_code || fallbackCoverCode || '',
       }
-      setPreviewIdol(seed)
       const anchor = event?.currentTarget?.querySelector('[data-idol-name]') || event?.currentTarget
-      // The name span is flex-1 (fills the whole row), so measure the actual
-      // text glyphs instead of the stretched box; otherwise the card lands at
-      // the far right edge of the modal.
       let rect = anchor?.getBoundingClientRect()
       if (anchor?.firstChild) {
         try {
@@ -126,32 +145,38 @@ export default function GlobalSearchModal({
           // Fall back to the element rect.
         }
       }
+      let pos = null
       if (rect) {
-        const cardWidth = 220
         let left = rect.right + 12
-        if (left + cardWidth > window.innerWidth - 8) {
-          left = Math.max(8, rect.left - cardWidth - 12)
+        if (left + IDOL_CARD_WIDTH > window.innerWidth - 8) {
+          left = Math.max(8, rect.left - IDOL_CARD_WIDTH - 12)
         }
         const top = Math.max(8, Math.min(window.innerHeight - 420, rect.top))
-        setIdolHoverPos({ left, top })
+        pos = { left, top }
       }
-      void loadIdolPreview({ id: idolId, name: item?.name, gender: item?.gender })
-        .then((loaded) => {
-          if (!loaded || hoverIdolIdRef.current !== idolId) return
-          setPreviewIdol((current) => {
-            if (!current || current.id !== idolId) return current
-            return {
-              ...current,
-              ...loaded,
-              cover_code: loaded?.cover_code || current.cover_code,
-            }
+      idolOpenTimerRef.current = window.setTimeout(() => {
+        idolOpenTimerRef.current = null
+        if (hoverIdolIdRef.current !== idolId) return
+        setPreviewIdol(seed)
+        if (pos) setIdolHoverPos(pos)
+        void loadIdolPreview({ id: idolId, name: item?.name, gender: item?.gender })
+          .then((loaded) => {
+            if (!loaded || hoverIdolIdRef.current !== idolId) return
+            setPreviewIdol((current) => {
+              if (!current || current.id !== idolId) return current
+              return {
+                ...current,
+                ...loaded,
+                cover_code: loaded?.cover_code || current.cover_code,
+              }
+            })
           })
-        })
-        .catch(() => {
-          // Keep the seeded card on failure.
-        })
+          .catch(() => {
+            // Keep the seeded card on failure.
+          })
+      }, IDOL_OPEN_DELAY)
     },
-    [loadIdolPreview]
+    [clearIdolTimers, loadIdolPreview]
   )
 
   useEffect(() => () => clearIdolHover(), [clearIdolHover])
@@ -495,25 +520,32 @@ export default function GlobalSearchModal({
         </Section>
       </div>
 
-      {previewIdol && idolHoverPos ? (
-        <div
-          data-global-idol-hover="true"
-          className="pointer-events-auto fixed z-[1500] w-[220px]"
-          style={{
-            left: `${idolHoverPos.left}px`,
-            top: `${idolHoverPos.top}px`,
-          }}
-          onMouseEnter={clearIdolHover}
-          onMouseLeave={scheduleIdolHoverClose}
-        >
-          <IdolCard
-            item={previewIdol}
-            coverAspectPercent={coverAspectPercent}
-            showWorkCount
-            onSelectIdol={(idol) => pick(onOpenIdol)(idol)}
-          />
-        </div>
-      ) : null}
+      {previewIdol && idolHoverPos
+        ? createPortal(
+            <div
+              ref={idolCardRef}
+              data-global-idol-hover="true"
+              style={{
+                position: 'fixed',
+                left: idolHoverPos.left,
+                top: idolHoverPos.top,
+                width: IDOL_CARD_WIDTH,
+                zIndex: IDOL_HOVER_Z,
+                pointerEvents: 'auto',
+              }}
+              onMouseEnter={handleCardEnter}
+              onMouseLeave={scheduleIdolHoverClose}
+            >
+              <IdolCard
+                item={previewIdol}
+                coverAspectPercent={coverAspectPercent}
+                showWorkCount
+                onSelectIdol={(idol) => pick(onOpenIdol)(idol)}
+              />
+            </div>,
+            document.body
+          )
+        : null}
     </AppModal>
   )
 }
