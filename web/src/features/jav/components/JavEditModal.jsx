@@ -62,6 +62,29 @@ function addDraftSelection(name, match, setDrafts, setSelected) {
 const studioAliases = (studio) => studio.aliases || []
 const seriesAliases = (series) => [series.zh_name]
 
+// Male actor options are small (167 actors) and shared by every JAV edit modal.
+// Preload once at app startup and cache in memory so clicking "Add actor" shows
+// the sorted candidate list immediately instead of waiting on "Loading...".
+let maleActorOptionCache = null
+let maleActorOptionPromise = null
+
+function loadMaleActorOptions() {
+  if (maleActorOptionPromise) return maleActorOptionPromise
+  maleActorOptionPromise = fetchAllJavEditOptions((options) =>
+    fetchJavIdolOptions({ ...options, gender: ACTOR_GENDER_MALE })
+  )
+    .then((actors) => {
+      maleActorOptionCache = actors
+      return actors
+    })
+    .finally(() => {
+      maleActorOptionPromise = null
+    })
+  return maleActorOptionPromise
+}
+
+void loadMaleActorOptions().catch(() => {})
+
 function ActorPicker({
   pickerRef,
   title,
@@ -575,19 +598,24 @@ function JavEditForm({
     }
     // Male actor options are the only thing the actor picker needs. Studio and
     // series lists are much slower, so keep them out of the actor picker's way.
-    fetchAllJavEditOptions((options) =>
-      fetchJavIdolOptions({ ...options, gender: ACTOR_GENDER_MALE })
-    )
-      .then((actors) => {
-        if (!cancelled) setActorOptions(actors)
-      })
-      .catch((err) => {
-        reportError(err)
-        if (!cancelled) setActorOptions([])
-      })
-      .finally(() => {
-        if (!cancelled) setActorOptionsLoading(false)
-      })
+    if (maleActorOptionCache) {
+      if (!cancelled) {
+        setActorOptions(maleActorOptionCache)
+        setActorOptionsLoading(false)
+      }
+    } else {
+      loadMaleActorOptions()
+        .then((actors) => {
+          if (!cancelled) setActorOptions(actors)
+        })
+        .catch((err) => {
+          reportError(err)
+          if (!cancelled) setActorOptions([])
+        })
+        .finally(() => {
+          if (!cancelled) setActorOptionsLoading(false)
+        })
+    }
     Promise.all([
       fetchAllJavEditOptions(fetchJavStudioOptions),
       fetchAllJavEditOptions(fetchJavSeriesOptions),
