@@ -3,9 +3,11 @@ import { zh } from '@/utils/i18n'
 export const AUTO_GAIN_STORAGE_KEY = 'javboss.player.autoGain'
 export const AUTO_GAIN_CHANGE_EVENT = 'javboss:auto-gain-change'
 
-const TARGET_RMS = 0.08 // ≈ -22 dBFS
-const MAX_GAIN = 4 // up to +12 dB for very quiet videos
+const TARGET_PEAK = 0.05 // ≈ -26 dBFS, only for genuinely quiet sources
+const QUIET_PEAK = 0.025 // sustained peak RMS below this triggers boost
+const MAX_GAIN = 3 // up to +9.5 dB
 const SILENCE_RMS = 0.003
+const WINDOW_MS = 3000 // ignore brief pauses / quiet lines
 
 export function readAutoGainEnabled() {
   try {
@@ -99,21 +101,43 @@ export function attachAutoVolumeGain(player) {
     analyser.connect(gain)
     gain.connect(compressor)
     compressor.connect(ctx.destination)
-    graph = { ctx, source, analyser, gain, compressor, samples: new Float32Array(analyser.fftSize) }
+    graph = {
+      ctx,
+      source,
+      analyser,
+      gain,
+      compressor,
+      samples: new Float32Array(analyser.fftSize),
+      history: [],
+      lastTarget: 1,
+    }
     return graph
   }
 
   const measure = () => {
     if (!graph || !enabled || disposed) return
-    const { ctx, analyser, gain, samples } = graph
+    const { ctx, analyser, gain, samples, history } = graph
     if (ctx.state !== 'running') return
     analyser.getFloatTimeDomainData(samples)
     let sum = 0
     for (let i = 0; i < samples.length; i += 1) sum += samples[i] * samples[i]
     const rms = Math.sqrt(sum / samples.length)
     if (rms < SILENCE_RMS) return
-    const target = Math.min(MAX_GAIN, Math.max(1, TARGET_RMS / rms))
-    gain.gain.setTargetAtTime(target, ctx.currentTime, 0.35)
+    const now = performance.now()
+    history.push({ t: now, rms })
+    while (history.length && now - history[0].t > WINDOW_MS) history.shift()
+    if (history.length < 8) return
+    // Use the 80th percentile of the last 3s so brief pauses or single loud
+    // clicks neither trigger a boost nor mask a genuinely quiet video.
+    const values = history.map((entry) => entry.rms).sort((a, b) => a - b)
+    const loudness = values[Math.floor(values.length * 0.8)]
+    const target =
+      loudness < QUIET_PEAK ? Math.min(MAX_GAIN, Math.max(1, TARGET_PEAK / loudness)) : 1
+    // Normal-volume videos stay at exactly 1x; releasing gain is fast while
+    // boosting ramps slowly to avoid pumping.
+    const tau = target < graph.lastTarget ? 0.08 : 0.8
+    graph.lastTarget = target
+    gain.gain.setTargetAtTime(target, ctx.currentTime, tau)
   }
 
   const stopTimer = () => {
@@ -128,13 +152,15 @@ export function attachAutoVolumeGain(player) {
     if (!enabled) {
       stopTimer()
       if (graph) {
+        graph.history.length = 0
+        graph.lastTarget = 1
         graph.gain.gain.setTargetAtTime(1, graph.ctx.currentTime, 0.05)
       }
       return
     }
     if (graph && graph.ctx.state === 'running') {
       stopTimer()
-      timer = setInterval(measure, 180)
+      timer = setInterval(measure, 120)
       measure()
     }
   }
