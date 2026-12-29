@@ -3129,10 +3129,16 @@ func (store *Store) ListJavIdolOptions(ctx context.Context, search string, limit
 	}
 
 	var items []JavIdolSummary
+	// Male actor pickers list the most-prolific actors first, matching /jav/actors;
+	// female idol options keep their alphabetical order.
+	optionsOrder := "ji.name ASC, ji.id ASC"
+	if requestedGender == models.ActorGenderMale {
+		optionsOrder = "COALESCE(idol_work_counts.work_count, 0) DESC, ji.name ASC, ji.id ASC"
+	}
 	if err := base.
 		Select("ji.id, ji.gender, ji.name, ji.roman_name, ji.chinese_name, ji.height_cm, ji.birth_date, ji.bust, ji.waist, ji.hips, ji.cup, ji.debut_year, ji.retire_year, COALESCE(idol_work_counts.work_count, 0) AS work_count, COALESCE(ji.cover_crop_left, 0.53) AS cover_crop_left, ji.cover_crop_top").
 		Joins("LEFT JOIN (?) idol_work_counts ON idol_work_counts.jav_idol_id = ji.id", store.buildVisibleIdolWorkCountQuery(ctx, directoryIDs)).
-		Order("ji.name ASC, ji.id ASC").
+		Order(optionsOrder).
 		Limit(limit).
 		Offset(offset).
 		Scan(&items).Error; err != nil {
