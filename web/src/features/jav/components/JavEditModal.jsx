@@ -62,28 +62,34 @@ function addDraftSelection(name, match, setDrafts, setSelected) {
 const studioAliases = (studio) => studio.aliases || []
 const seriesAliases = (series) => [series.zh_name]
 
-// Male actor options are small (167 actors) and shared by every JAV edit modal.
-// Preload once at app startup and cache in memory so clicking "Add actor" shows
-// the sorted candidate list immediately instead of waiting on "Loading...".
-let maleActorOptionCache = null
-let maleActorOptionPromise = null
+// Edit option lists are shared by every JAV edit modal. Preload them once at
+// app startup and cache in memory so opening the idol/actor pickers never sits
+// behind "Loading..." on a chain of paginated requests.
+const editOptionCaches = { actors: null, idols: null, studios: null, series: null }
+const editOptionPromises = {}
 
-function loadMaleActorOptions() {
-  if (maleActorOptionPromise) return maleActorOptionPromise
-  maleActorOptionPromise = fetchAllJavEditOptions((options) =>
-    fetchJavIdolOptions({ ...options, gender: ACTOR_GENDER_MALE })
-  )
-    .then((actors) => {
-      maleActorOptionCache = actors
-      return actors
-    })
-    .finally(() => {
-      maleActorOptionPromise = null
-    })
-  return maleActorOptionPromise
+function loadEditOptions(key, fetcher) {
+  if (editOptionCaches[key]) return Promise.resolve(editOptionCaches[key])
+  if (!editOptionPromises[key]) {
+    editOptionPromises[key] = fetchAllJavEditOptions(fetcher)
+      .then((items) => {
+        editOptionCaches[key] = items
+        return items
+      })
+      .finally(() => {
+        delete editOptionPromises[key]
+      })
+  }
+  return editOptionPromises[key]
 }
 
-void loadMaleActorOptions().catch(() => {})
+const fetchMaleActorOptions = (options) =>
+  fetchJavIdolOptions({ ...options, gender: ACTOR_GENDER_MALE })
+
+void loadEditOptions('actors', fetchMaleActorOptions).catch(() => {})
+void loadEditOptions('idols', fetchJavIdolOptions).catch(() => {})
+void loadEditOptions('studios', fetchJavStudioOptions).catch(() => {})
+void loadEditOptions('series', fetchJavSeriesOptions).catch(() => {})
 
 function ActorPicker({
   pickerRef,
@@ -590,53 +596,34 @@ function JavEditForm({
 
   useEffect(() => {
     let cancelled = false
-    setOptionsLoading(true)
-    setActorOptionsLoading(true)
     setOptionsError('')
     const reportError = (err) => {
       if (!cancelled) setOptionsError(getErrorMessage(err))
     }
-    // Male actor options are the only thing the actor picker needs. Studio and
-    // series lists are much slower, so keep them out of the actor picker's way.
-    if (maleActorOptionCache) {
-      if (!cancelled) {
-        setActorOptions(maleActorOptionCache)
-        setActorOptionsLoading(false)
+    const applyOptionCache = (key, fetcher, setter, loadingSetter) => {
+      if (editOptionCaches[key]) {
+        setter(editOptionCaches[key])
+        if (loadingSetter) loadingSetter(false)
+        return
       }
-    } else {
-      loadMaleActorOptions()
-        .then((actors) => {
-          if (!cancelled) setActorOptions(actors)
+      if (loadingSetter) loadingSetter(true)
+      loadEditOptions(key, fetcher)
+        .then((items) => {
+          if (!cancelled) setter(items)
         })
         .catch((err) => {
           reportError(err)
-          if (!cancelled) setActorOptions([])
+          if (!cancelled) setter([])
         })
         .finally(() => {
-          if (!cancelled) setActorOptionsLoading(false)
+          if (loadingSetter && !cancelled) loadingSetter(false)
         })
     }
-    Promise.all([
-      fetchAllJavEditOptions(fetchJavStudioOptions),
-      fetchAllJavEditOptions(fetchJavSeriesOptions),
-      fetchAllJavEditOptions(fetchJavIdolOptions),
-    ])
-      .then(([studios, series, idols]) => {
-        if (cancelled) return
-        setStudioOptions(studios)
-        setSeriesOptions(series)
-        setIdolOptions(idols)
-      })
-      .catch((err) => {
-        reportError(err)
-        if (cancelled) return
-        setStudioOptions([])
-        setSeriesOptions([])
-        setIdolOptions([])
-      })
-      .finally(() => {
-        if (!cancelled) setOptionsLoading(false)
-      })
+    // Each picker only waits for its own list, never for studios/series.
+    applyOptionCache('actors', fetchMaleActorOptions, setActorOptions, setActorOptionsLoading)
+    applyOptionCache('idols', fetchJavIdolOptions, setIdolOptions, setOptionsLoading)
+    applyOptionCache('studios', fetchJavStudioOptions, setStudioOptions, null)
+    applyOptionCache('series', fetchJavSeriesOptions, setSeriesOptions, null)
     return () => {
       cancelled = true
     }
