@@ -606,6 +606,17 @@ export default function PlayerModal({
       player.off('fullscreenchange', focusPlayer)
       player.off('volumechange', handleVolumeChange)
       player.off('loadstart', resetZoom)
+      // Release the media decoder / MSE buffers before disposing video.js.
+      const mediaEl = playerEl?.querySelector('video')
+      if (mediaEl) {
+        try {
+          mediaEl.pause()
+          mediaEl.removeAttribute('src')
+          mediaEl.load()
+        } catch {
+          // ignore release errors
+        }
+      }
       player.dispose()
       setPlayer((current) => (current === player ? null : current))
     }

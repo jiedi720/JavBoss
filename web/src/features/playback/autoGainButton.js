@@ -216,13 +216,18 @@ export function attachAutoVolumeGain(player, getWorkKey) {
     disposed = true
     stopTimer()
     window.removeEventListener(AUTO_GAIN_CHANGE_EVENT, handleChange)
+    player.off('loadstart', handlePlay)
+    player.off('play', handlePlay)
     if (graph) {
       try {
+        const now = graph.ctx.currentTime
+        graph.gain.gain.cancelScheduledValues(now)
+        graph.gain.gain.setValueAtTime(1, now)
         graph.source.disconnect()
         graph.analyser.disconnect()
         graph.gain.disconnect()
         graph.compressor.disconnect()
-        void graph.ctx.close()
+        void graph.ctx.close().catch(() => {})
       } catch {
         // ignore cleanup errors
       }
