@@ -15,6 +15,7 @@ import { bumpJavOrgasm, setJavOrgasmAt } from '@/features/jav/api'
 import { useStore } from '@/store'
 import { getErrorMessage } from '@/utils/errors'
 import { isUserJavTag } from '@/constants/jav'
+import { useJavCardTagOrder } from '@/features/tags/javTagOrder'
 
 export default function useJavItemActions({
   item,
@@ -378,12 +379,24 @@ export default function useJavItemActions({
     if (!canPlay) return
     onPlay?.(primaryVideo, item)
   }
+  const tagOrderIndex = useJavCardTagOrder()
   const tags = useMemo(() => {
     const rawTags = Array.isArray(item?.tags) ? item.tags : []
     const userTags = rawTags.filter((tag) => isUserJavTag(tag))
     const scrapedTags = rawTags.filter((tag) => !isUserJavTag(tag))
-    return [...userTags, ...scrapedTags]
-  }, [item?.tags])
+    if (!tagOrderIndex) return [...userTags, ...scrapedTags]
+    const rankOf = (tag) => {
+      const id = Number(tag?.id)
+      return tagOrderIndex.has(id) ? tagOrderIndex.get(id) : Number.MAX_SAFE_INTEGER
+    }
+    const sortByManagementOrder = (group) =>
+      group.slice().sort((a, b) => {
+        const diff = rankOf(a) - rankOf(b)
+        if (diff) return diff
+        return String(a?.name || '').localeCompare(String(b?.name || ''), 'zh-Hans-CN')
+      })
+    return [...sortByManagementOrder(userTags), ...sortByManagementOrder(scrapedTags)]
+  }, [item?.tags, tagOrderIndex])
   const [previewIdol, setPreviewIdol] = useState(null)
   const [idolHoverAnchorEl, setIdolHoverAnchorEl] = useState(null)
   const [previewStudio, setPreviewStudio] = useState(null)
