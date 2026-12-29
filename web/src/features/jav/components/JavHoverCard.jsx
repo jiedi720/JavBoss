@@ -169,6 +169,8 @@ export default function JavHoverCard({
   useEffect(() => {
     if (!open) return undefined
     const handlePointerDown = (event) => {
+      // 编辑 JAV 等弹层挂在 body 上，点击它们内部不应把悬浮卡（及其子弹窗）拆掉
+      if (hasOpenOverlay()) return
       const target = event.target
       if (anchorRef.current?.contains(target) || cardRef.current?.contains(target)) return
       clearTimers()
