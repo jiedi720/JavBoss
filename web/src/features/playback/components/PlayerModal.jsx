@@ -41,7 +41,11 @@ import {
   PLAYBACK_RATE_STEPS,
   registerPlaybackRateButton,
 } from '@/features/playback/playbackRateButton'
-import { attachAutoVolumeGain, registerAutoGainButton } from '@/features/playback/autoGainButton'
+import {
+  attachAutoVolumeGain,
+  autoGainWorkKeyOf,
+  registerAutoGainButton,
+} from '@/features/playback/autoGainButton'
 import {
   createPlaybackSession,
   reportPlaybackSession,
@@ -252,6 +256,8 @@ export default function PlayerModal({
     videoElement.classList.add('video-js', 'vjs-big-play-centered', 'h-full', 'w-full')
     videoElement.setAttribute('playsinline', '')
     videoContainer.appendChild(videoElement)
+    const getAutoGainWorkKey = () =>
+      autoGainWorkKeyOf(activePlaybackRef.current?.video || video)
     const player = videojs(videoElement, {
       language: 'zh-CN',
       languages: PLAYER_LANGUAGES,
@@ -292,7 +298,7 @@ export default function PlayerModal({
         },
         subsCapsButton: { componentClass: 'JavBossSubtitleButton' },
         playbackRateMenuButton: { componentClass: 'JavBossPlaybackRateButton' },
-        autoGainButton: { componentClass: 'JavBossAutoGainButton' },
+        autoGainButton: { componentClass: 'JavBossAutoGainButton', getWorkKey: getAutoGainWorkKey },
         currentTimeDisplay: { componentClass: 'JavBossCurrentTimeDisplay' },
         remainingTimeDisplay: false,
       },
@@ -336,7 +342,7 @@ export default function PlayerModal({
 
     let detachAutoGain = () => {}
     player.ready(() => {
-      detachAutoGain = attachAutoVolumeGain(player)
+      detachAutoGain = attachAutoVolumeGain(player, getAutoGainWorkKey)
     })
 
     if (savedVolume != null) {

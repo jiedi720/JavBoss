@@ -1,6 +1,6 @@
 import { zh } from '@/utils/i18n'
 
-export const AUTO_GAIN_STORAGE_KEY = 'javboss.player.autoGain'
+export const AUTO_GAIN_MAP_KEY = 'javboss.player.autoGainByWork'
 export const AUTO_GAIN_CHANGE_EVENT = 'javboss:auto-gain-change'
 
 const TARGET_PEAK = 0.05 // ≈ -26 dBFS, only for genuinely quiet sources
@@ -9,22 +9,41 @@ const MAX_GAIN = 3 // up to +9.5 dB
 const SILENCE_RMS = 0.003
 const WINDOW_MS = 3000 // ignore brief pauses / quiet lines
 
-export function readAutoGainEnabled() {
+function readGainMap() {
   try {
-    const raw = localStorage.getItem(AUTO_GAIN_STORAGE_KEY)
-    return raw == null ? true : raw === '1'
+    const parsed = JSON.parse(localStorage.getItem(AUTO_GAIN_MAP_KEY) || '{}')
+    return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {}
   } catch {
-    return true
+    return {}
   }
 }
 
-export function setAutoGainEnabled(enabled) {
+export function autoGainWorkKeyOf(video) {
+  const javId = Number(video?.jav_id)
+  if (Number.isFinite(javId) && javId > 0) return `jav:${javId}`
+  const videoId = Number(video?.id)
+  if (Number.isFinite(videoId) && videoId > 0) return `video:${videoId}`
+  return ''
+}
+
+export function readAutoGainEnabled(workKey) {
+  if (!workKey) return false
+  return readGainMap()[String(workKey)] === true
+}
+
+export function setAutoGainEnabled(workKey, enabled) {
+  if (!workKey) return
+  const key = String(workKey)
   try {
-    localStorage.setItem(AUTO_GAIN_STORAGE_KEY, enabled ? '1' : '0')
+    const map = readGainMap()
+    map[key] = Boolean(enabled)
+    localStorage.setItem(AUTO_GAIN_MAP_KEY, JSON.stringify(map))
   } catch {
     // ignore storage errors
   }
-  window.dispatchEvent(new CustomEvent(AUTO_GAIN_CHANGE_EVENT, { detail: { enabled } }))
+  window.dispatchEvent(
+    new CustomEvent(AUTO_GAIN_CHANGE_EVENT, { detail: { enabled: Boolean(enabled), workKey: key } })
+  )
 }
 
 export function registerAutoGainButton(videojs) {
@@ -33,11 +52,13 @@ export function registerAutoGainButton(videojs) {
   class AutoGainButton extends Button {
     constructor(player, options) {
       super(player, options)
+      this.getWorkKey = typeof options?.getWorkKey === 'function' ? options.getWorkKey : () => ''
       this.label = document.createElement('span')
       this.label.className = 'vjs-auto-gain-value'
       this.el().appendChild(this.label)
       this.handleGainChange = this.handleGainChange.bind(this)
       window.addEventListener(AUTO_GAIN_CHANGE_EVENT, this.handleGainChange)
+      this.on(player, ['loadstart', 'play'], this.handleGainChange)
       this.on(player, 'dispose', () => {
         window.removeEventListener(AUTO_GAIN_CHANGE_EVENT, this.handleGainChange)
       })
@@ -52,11 +73,14 @@ export function registerAutoGainButton(videojs) {
     handleClick(event) {
       event?.preventDefault?.()
       event?.stopPropagation?.()
-      setAutoGainEnabled(!readAutoGainEnabled())
+      const workKey = this.getWorkKey()
+      setAutoGainEnabled(workKey, !readAutoGainEnabled(workKey))
     }
 
-    handleGainChange() {
-      const enabled = readAutoGainEnabled()
+    handleGainChange(event) {
+      const workKey = this.getWorkKey()
+      if (event?.detail?.workKey && event.detail.workKey !== workKey) return
+      const enabled = readAutoGainEnabled(workKey)
       this.el()?.classList.toggle('vjs-auto-gain-on', enabled)
       if (this.label) this.label.textContent = zh('增益', 'AG')
       this.controlText(
@@ -71,16 +95,15 @@ export function registerAutoGainButton(videojs) {
 }
 
 // Routes the player's <video> through WebAudio and adapts gain to the measured
-// RMS of the audio track. Only boosts (gain >= 1) so loud videos are untouched,
-// and a compressor after the gain node keeps peaks from clipping.
-export function attachAutoVolumeGain(player) {
+// RMS of the audio track, remembered per work (default off).
+export function attachAutoVolumeGain(player, getWorkKey) {
   const video = player?.el?.()?.querySelector('video')
   const AudioContextClass = window.AudioContext || window.webkitAudioContext
   if (!video || !AudioContextClass) return () => {}
 
   let graph = null
   let timer = null
-  let enabled = readAutoGainEnabled()
+  let enabled = readAutoGainEnabled(getWorkKey?.())
   let disposed = false
 
   const ensureGraph = () => {
@@ -166,7 +189,12 @@ export function attachAutoVolumeGain(player) {
   }
 
   const handlePlay = () => {
-    if (disposed || !enabled) return
+    if (disposed) return
+    enabled = readAutoGainEnabled(getWorkKey?.())
+    if (!enabled) {
+      sync()
+      return
+    }
     try {
       const g = ensureGraph()
       if (g.ctx.state === 'suspended') void g.ctx.resume().then(sync).catch(() => {})
@@ -177,7 +205,9 @@ export function attachAutoVolumeGain(player) {
   }
 
   const handleChange = (event) => {
-    enabled = Boolean(event?.detail?.enabled)
+    const workKey = getWorkKey?.()
+    if (event?.detail?.workKey && event.detail.workKey !== workKey) return
+    enabled = readAutoGainEnabled(workKey)
     if (enabled) handlePlay()
     sync()
   }
@@ -201,6 +231,7 @@ export function attachAutoVolumeGain(player) {
   }
 
   window.addEventListener(AUTO_GAIN_CHANGE_EVENT, handleChange)
+  player.on('loadstart', handlePlay)
   player.on('play', handlePlay)
   player.on('dispose', handleDispose)
   if (!player.paused()) handlePlay()
