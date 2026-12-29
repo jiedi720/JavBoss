@@ -974,6 +974,12 @@ export async function fetchJavIdols({
   return res.json()
 }
 
+export async function fetchJavEditOptions({ signal } = {}) {
+  const res = await apiFetch('/jav/edit-options', { signal })
+  if (!res.ok) throw await apiError(res)
+  return res.json()
+}
+
 export async function createJavIdol(name, gender = ACTOR_GENDER_FEMALE) {
   const res = await apiFetch(javActorBase(gender), {
     method: 'POST',

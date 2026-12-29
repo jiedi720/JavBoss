@@ -36,9 +36,7 @@ import {
   splitJavEditSelection,
 } from '@/utils/javEdit'
 import {
-  fetchJavStudioOptions,
-  fetchJavSeriesOptions,
-  fetchJavIdolOptions,
+  fetchJavEditOptions,
   lookupAvdanyuActors,
   createJavIdol,
   translateJavTitle,
@@ -62,34 +60,28 @@ function addDraftSelection(name, match, setDrafts, setSelected) {
 const studioAliases = (studio) => studio.aliases || []
 const seriesAliases = (series) => [series.zh_name]
 
-// Edit option lists are shared by every JAV edit modal. Preload them once at
-// app startup and cache in memory so opening the idol/actor pickers never sits
-// behind "Loading..." on a chain of paginated requests.
-const editOptionCaches = { actors: null, idols: null, studios: null, series: null }
-const editOptionPromises = {}
+// Edit option lists are shared by every JAV edit modal. Fetch all four lists in
+// one compact gzip response at app startup and cache in memory, so the idol and
+// actor pickers never sit behind a burst of six paginated requests.
+let editOptionCache = null
+let editOptionPromise = null
 
-function loadEditOptions(key, fetcher) {
-  if (editOptionCaches[key]) return Promise.resolve(editOptionCaches[key])
-  if (!editOptionPromises[key]) {
-    editOptionPromises[key] = fetchAllJavEditOptions(fetcher)
-      .then((items) => {
-        editOptionCaches[key] = items
-        return items
+function loadEditOptions() {
+  if (editOptionCache) return Promise.resolve(editOptionCache)
+  if (!editOptionPromise) {
+    editOptionPromise = fetchJavEditOptions()
+      .then((data) => {
+        editOptionCache = data
+        return data
       })
       .finally(() => {
-        delete editOptionPromises[key]
+        editOptionPromise = null
       })
   }
-  return editOptionPromises[key]
+  return editOptionPromise
 }
 
-const fetchMaleActorOptions = (options) =>
-  fetchJavIdolOptions({ ...options, gender: ACTOR_GENDER_MALE })
-
-void loadEditOptions('actors', fetchMaleActorOptions).catch(() => {})
-void loadEditOptions('idols', fetchJavIdolOptions).catch(() => {})
-void loadEditOptions('studios', fetchJavStudioOptions).catch(() => {})
-void loadEditOptions('series', fetchJavSeriesOptions).catch(() => {})
+void loadEditOptions().catch(() => {})
 
 function ActorPicker({
   pickerRef,
@@ -597,33 +589,38 @@ function JavEditForm({
   useEffect(() => {
     let cancelled = false
     setOptionsError('')
-    const reportError = (err) => {
-      if (!cancelled) setOptionsError(getErrorMessage(err))
+    const applyOptions = (data) => {
+      setActorOptions(data?.actors || [])
+      setIdolOptions(data?.idols || [])
+      setStudioOptions(data?.studios || [])
+      setSeriesOptions(data?.series || [])
     }
-    const applyOptionCache = (key, fetcher, setter, loadingSetter) => {
-      if (editOptionCaches[key]) {
-        setter(editOptionCaches[key])
-        if (loadingSetter) loadingSetter(false)
-        return
-      }
-      if (loadingSetter) loadingSetter(true)
-      loadEditOptions(key, fetcher)
-        .then((items) => {
-          if (!cancelled) setter(items)
+    if (editOptionCache) {
+      applyOptions(editOptionCache)
+      setActorOptionsLoading(false)
+      setOptionsLoading(false)
+    } else {
+      setActorOptionsLoading(true)
+      setOptionsLoading(true)
+      loadEditOptions()
+        .then((data) => {
+          if (!cancelled) applyOptions(data)
         })
         .catch((err) => {
-          reportError(err)
-          if (!cancelled) setter([])
+          if (cancelled) return
+          setOptionsError(getErrorMessage(err))
+          setActorOptions([])
+          setIdolOptions([])
+          setStudioOptions([])
+          setSeriesOptions([])
         })
         .finally(() => {
-          if (loadingSetter && !cancelled) loadingSetter(false)
+          if (!cancelled) {
+            setActorOptionsLoading(false)
+            setOptionsLoading(false)
+          }
         })
     }
-    // Each picker only waits for its own list, never for studios/series.
-    applyOptionCache('actors', fetchMaleActorOptions, setActorOptions, setActorOptionsLoading)
-    applyOptionCache('idols', fetchJavIdolOptions, setIdolOptions, setOptionsLoading)
-    applyOptionCache('studios', fetchJavStudioOptions, setStudioOptions, null)
-    applyOptionCache('series', fetchJavSeriesOptions, setSeriesOptions, null)
     return () => {
       cancelled = true
     }

@@ -272,6 +272,7 @@ func RegisterRoutes(router gin.IRoutes) {
 	router.GET("/jav/actors", maleActor, listJavIdols)
 	router.POST("/jav/actors", maleActor, createJavIdol)
 	router.GET("/jav/actors/options", maleActor, listJavIdolOptions)
+	router.GET("/jav/edit-options", getJavEditOptions)
 	router.GET("/jav/actors/resolve", maleActor, resolveJavIdols)
 	router.POST("/jav/actors/merge", maleActor, mergeJavIdols)
 	router.PATCH("/jav/actors/:id", maleActor, updateJavIdol)

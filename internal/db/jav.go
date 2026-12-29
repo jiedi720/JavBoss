@@ -6267,34 +6267,71 @@ func defaultWorkLibraryClause() string {
 }
 
 // deadDirectoryIDs reports configured directories whose path no longer exists
-// on disk (typically an old mount). Cached for a few minutes.
+// on disk (typically an old or disconnected network mount). Cached for a few
+// minutes. Slow os.Stat calls on dead mounts must never hold a global lock that
+// blocks unrelated reads, so the cache uses an RWMutex and refreshes happen
+// under a separate single-flight mutex with a bounded per-path timeout.
 func (store *Store) deadDirectoryIDs(ctx context.Context) []int64 {
-	deadDirMu.Lock()
-	defer deadDirMu.Unlock()
-	if time.Since(deadDirAt) < 5*time.Minute {
-		return deadDirCache
+	deadDirMu.RLock()
+	if deadDirCache != nil && time.Since(deadDirAt) < 5*time.Minute {
+		cached := deadDirCache
+		deadDirMu.RUnlock()
+		return cached
 	}
+	deadDirMu.RUnlock()
+
+	deadDirRefreshMu.Lock()
+	defer deadDirRefreshMu.Unlock()
+	deadDirMu.RLock()
+	if deadDirCache != nil && time.Since(deadDirAt) < 5*time.Minute {
+		cached := deadDirCache
+		deadDirMu.RUnlock()
+		return cached
+	}
+	deadDirMu.RUnlock()
+
 	type dirRow struct {
 		ID   int64
 		Path string
 	}
 	var rows []dirRow
 	if err := store.conn.WithContext(ctx).Table("directory").Select("id, path").Scan(&rows).Error; err != nil {
-		return deadDirCache
+		deadDirMu.RLock()
+		cached := deadDirCache
+		deadDirMu.RUnlock()
+		return cached
 	}
 	dead := make([]int64, 0, 4)
 	for _, row := range rows {
-		if _, err := os.Stat(row.Path); err != nil {
+		if !pathRespondsWithin(row.Path, 2*time.Second) {
 			dead = append(dead, row.ID)
 		}
 	}
+	deadDirMu.Lock()
 	deadDirCache = dead
 	deadDirAt = time.Now()
+	deadDirMu.Unlock()
 	return dead
 }
 
+func pathRespondsWithin(path string, timeout time.Duration) bool {
+	result := make(chan error, 1)
+	go func() {
+		_, err := os.Stat(path)
+		result <- err
+	}()
+	select {
+	case err := <-result:
+		return err == nil
+	case <-time.After(timeout):
+		// A mount that hangs on stat is effectively dead.
+		return false
+	}
+}
+
 var (
-	deadDirMu    sync.Mutex
-	deadDirCache []int64
-	deadDirAt    time.Time
+	deadDirMu        sync.RWMutex
+	deadDirRefreshMu sync.Mutex
+	deadDirCache     []int64
+	deadDirAt        time.Time
 )
