@@ -607,3 +607,29 @@
     transition: none !important;
   }
 }
+
+.player-shell .video-js .vjs-auto-gain-button .vjs-auto-gain-value {
+  display: block;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 3em;
+  opacity: 0.65;
+  text-align: center;
+}
+
+.player-shell .video-js .vjs-auto-gain-button.vjs-auto-gain-on .vjs-auto-gain-value {
+  color: #fbbf24;
+  opacity: 1;
+}
+
+.player-shell .video-js .vjs-auto-gain-button.vjs-auto-gain-on::after {
+  content: '';
+  position: absolute;
+  bottom: 5px;
+  left: 50%;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: #fbbf24;
+  transform: translateX(-50%);
+}

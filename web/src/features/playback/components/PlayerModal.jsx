@@ -41,6 +41,7 @@ import {
   PLAYBACK_RATE_STEPS,
   registerPlaybackRateButton,
 } from '@/features/playback/playbackRateButton'
+import { attachAutoVolumeGain, registerAutoGainButton } from '@/features/playback/autoGainButton'
 import {
   createPlaybackSession,
   reportPlaybackSession,
@@ -53,6 +54,7 @@ registerSubtitleMenu(videojs)
 registerTimeDisplay(videojs)
 registerPreviewDisplay(videojs)
 registerPlaybackRateButton(videojs)
+registerAutoGainButton(videojs)
 
 const PLAYER_LANGUAGES = {
   'zh-cn': {
@@ -262,6 +264,7 @@ export default function PlayerModal({
           'skipBackward',
           'skipForward',
           'volumePanel',
+          'autoGainButton',
           'currentTimeDisplay',
           'timeDivider',
           'durationDisplay',
@@ -289,6 +292,7 @@ export default function PlayerModal({
         },
         subsCapsButton: { componentClass: 'JavBossSubtitleButton' },
         playbackRateMenuButton: { componentClass: 'JavBossPlaybackRateButton' },
+        autoGainButton: { componentClass: 'JavBossAutoGainButton' },
         currentTimeDisplay: { componentClass: 'JavBossCurrentTimeDisplay' },
         remainingTimeDisplay: false,
       },
@@ -329,6 +333,11 @@ export default function PlayerModal({
         return null
       }
     })()
+
+    let detachAutoGain = () => {}
+    player.ready(() => {
+      detachAutoGain = attachAutoVolumeGain(player)
+    })
 
     if (savedVolume != null) {
       player.volume(Math.min(1, Math.max(0, savedVolume)))
@@ -581,6 +590,7 @@ export default function PlayerModal({
 
     return () => {
       // Stop per-video work before disposing the shared player, including on unmount.
+      detachAutoGain()
       stopSourceRef.current?.()
       setSubtitleSettingsOpen(false)
       setSubtitleSettingsHost((current) => (current === settingsHost ? null : current))
