@@ -24,6 +24,9 @@ function ensureTagCategories() {
 }
 
 export function buildJavTagOrderIndex(tagOptions, categories) {
+  if (orderCache && orderCache.tagOptions === tagOptions && orderCache.categories === categories) {
+    return orderCache.rank
+  }
   const cats = withDefaultTagCategory(Array.isArray(categories) ? categories : [])
   const inManagementOrder = groupTagsByCategory(tagOptions || [], cats).flatMap((group) =>
     group.tags.slice().sort(compareJavTags)
@@ -37,8 +40,11 @@ export function buildJavTagOrderIndex(tagOptions, categories) {
     const id = Number(tag?.id)
     if (Number.isFinite(id)) rank.set(id, index)
   })
+  orderCache = { tagOptions, categories, rank }
   return rank
 }
+
+let orderCache = null
 
 let tagOptionsRequested = false
 

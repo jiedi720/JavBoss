@@ -6268,38 +6268,40 @@ func defaultWorkLibraryClause() string {
 
 // deadDirectoryIDs reports configured directories whose path no longer exists
 // on disk (typically an old or disconnected network mount). Cached for a few
-// minutes. Slow os.Stat calls on dead mounts must never hold a global lock that
-// blocks unrelated reads, so the cache uses an RWMutex and refreshes happen
-// under a separate single-flight mutex with a bounded per-path timeout.
+// minutes; expired caches are refreshed in the background so a hanging os.Stat
+// on a dead network mount never delays an HTTP request.
 func (store *Store) deadDirectoryIDs(ctx context.Context) []int64 {
 	deadDirMu.RLock()
-	if deadDirCache != nil && time.Since(deadDirAt) < 5*time.Minute {
-		cached := deadDirCache
-		deadDirMu.RUnlock()
+	cached := deadDirCache
+	fresh := cached != nil && time.Since(deadDirAt) < 5*time.Minute
+	deadDirMu.RUnlock()
+	if fresh {
 		return cached
 	}
-	deadDirMu.RUnlock()
-
-	deadDirRefreshMu.Lock()
-	defer deadDirRefreshMu.Unlock()
-	deadDirMu.RLock()
-	if deadDirCache != nil && time.Since(deadDirAt) < 5*time.Minute {
-		cached := deadDirCache
+	if deadDirRefreshMu.TryLock() {
+		deadDirMu.RLock()
+		stillFresh := deadDirCache != nil && time.Since(deadDirAt) < 5*time.Minute
 		deadDirMu.RUnlock()
-		return cached
+		if stillFresh {
+			deadDirRefreshMu.Unlock()
+			return deadDirCache
+		}
+		go func() {
+			defer deadDirRefreshMu.Unlock()
+			store.refreshDeadDirectories(context.WithoutCancel(ctx))
+		}()
 	}
-	deadDirMu.RUnlock()
+	return cached
+}
 
+func (store *Store) refreshDeadDirectories(ctx context.Context) {
 	type dirRow struct {
 		ID   int64
 		Path string
 	}
 	var rows []dirRow
 	if err := store.conn.WithContext(ctx).Table("directory").Select("id, path").Scan(&rows).Error; err != nil {
-		deadDirMu.RLock()
-		cached := deadDirCache
-		deadDirMu.RUnlock()
-		return cached
+		return
 	}
 	dead := make([]int64, 0, 4)
 	for _, row := range rows {
@@ -6311,7 +6313,6 @@ func (store *Store) deadDirectoryIDs(ctx context.Context) []int64 {
 	deadDirCache = dead
 	deadDirAt = time.Now()
 	deadDirMu.Unlock()
-	return dead
 }
 
 func pathRespondsWithin(path string, timeout time.Duration) bool {
