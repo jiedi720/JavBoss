@@ -10,6 +10,7 @@ import {
 import { getIdolDisplayName } from '@/utils/javIdol'
 import { isMaleActor } from '@/utils/actorTabs'
 import { zh } from '@/utils/i18n'
+import { isBlacklistedActress, useActressBlacklist } from '@/features/jav/actressBlacklist'
 import { isUserJavTag } from '@/constants/jav'
 import { normalizeCoverCropPosition } from '@/features/jav/coverCrop'
 
@@ -90,6 +91,7 @@ export function IdolTagList({
   onIdolHoverStart,
   onIdolHoverEnd,
 }) {
+  const blockedActresses = useActressBlacklist()
   // Actresses always lead: stable-sort females ahead of males so a mixed cast
   // never renders a male actor before an actress. Sorting is stable, so the
   // existing order inside each gender group is preserved.
@@ -225,11 +227,18 @@ export function IdolTagList({
           const tagColorClassName = isMaleActor(idol?.gender)
             ? 'bg-sky-100 text-sky-700 hover:bg-sky-200 dark:bg-sky-900 dark:text-sky-300 dark:hover:bg-sky-900'
             : 'bg-purple-100 text-purple-700 hover:bg-purple-200 dark:bg-purple-900 dark:text-purple-300 dark:hover:bg-purple-900'
+          const blocked =
+            isBlacklistedActress(blockedActresses, idol?.name) ||
+            isBlacklistedActress(blockedActresses, idol?.chinese_name) ||
+            isBlacklistedActress(blockedActresses, idol?.roman_name)
           return (
             <a
               key={idol.id || idol.name}
               href={buildIdolFilterHref(idol)}
-              className={`relative rounded-full font-medium transition ${tagColorClassName} ${tagSizeClassName}`}
+              title={blocked ? zh('已拉黑', 'Blacklisted') : undefined}
+              className={`relative rounded-full font-medium transition ${tagColorClassName} ${tagSizeClassName} ${
+                blocked ? 'line-through decoration-red-500/80 decoration-[1.5px]' : ''
+              }`}
               onMouseEnter={(event) => onIdolHoverStart(idol, event)}
               onMouseLeave={onIdolHoverEnd}
               onClick={(event) => onFilterLinkClick(event, () => onIdolClick?.(idol))}
