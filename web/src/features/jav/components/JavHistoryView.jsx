@@ -415,7 +415,7 @@ export default function JavHistoryView({
                     <span
                       className={`group relative h-20 w-32 shrink-0 overflow-hidden rounded bg-slate-100 dark:bg-ui-muted ${
                         playable ? 'cursor-pointer' : ''
-                      } ${missingOnly ? 'ring-2 ring-inset ring-yellow-400' : ''}`}
+                      } ${missingOnly ? 'border-2 border-yellow-400' : ''}`}
                       role={playable ? 'button' : undefined}
                       tabIndex={playable ? 0 : undefined}
                       title={
