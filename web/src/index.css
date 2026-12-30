@@ -2194,3 +2194,141 @@ html.jb-cover-blur [data-jb-cover] {
   pointer-events: none;
   z-index: 2;
 }
+
+/* 已收藏女优卡片信息栏：浅粉系（与 Cutted 作品的香槟黄区分） */
+.idol-card-glass {
+  --glass-tint: linear-gradient(135deg, rgb(255 255 255 / 10%), rgb(255 240 248 / 3%) 50%, rgb(255 255 255 / 6%));
+  --glass-tint-hover: linear-gradient(135deg, rgb(255 255 255 / 14%), rgb(255 240 248 / 5%) 50%, rgb(255 255 255 / 9%));
+  --glass-edge: rgb(244 114 182 / 26%);
+}
+
+.idol-card-info-glass {
+  background-color: #fcecf3;
+  background-image: linear-gradient(135deg, #fff2f7 0%, #fce2ee 50%, #f9d4e5 100%);
+  border-top: 1px solid rgb(255 255 255 / 45%);
+  color: #4a1d35;
+  text-shadow: 0 1px 0 rgb(255 255 255 / 50%);
+}
+
+.idol-card-info-glass .glass-aurora i:nth-child(1) {
+  background-image:
+    radial-gradient(ellipse 56% 54% at 34% 44%, rgb(244 114 182 / 44%) 0%, rgb(244 114 182 / 20%) 44%, rgb(244 114 182 / 0%) 76%),
+    radial-gradient(ellipse 52% 58% at 68% 58%, rgb(251 207 232 / 46%) 0%, rgb(251 207 232 / 22%) 45%, rgb(251 207 232 / 0%) 75%);
+}
+
+.idol-card-info-glass .glass-aurora i:nth-child(2) {
+  background-image:
+    radial-gradient(ellipse 58% 52% at 60% 36%, rgb(236 72 153 / 36%) 0%, rgb(236 72 153 / 16%) 44%, rgb(236 72 153 / 0%) 76%),
+    radial-gradient(ellipse 54% 50% at 36% 70%, rgb(249 168 212 / 42%) 0%, rgb(249 168 212 / 20%) 46%, rgb(249 168 212 / 0%) 76%);
+}
+
+.idol-card-info-glass .glass-aurora i:nth-child(3) {
+  background-image:
+    radial-gradient(ellipse 58% 54% at 40% 56%, rgb(244 114 182 / 38%) 0%, rgb(244 114 182 / 18%) 45%, rgb(244 114 182 / 0%) 76%),
+    radial-gradient(ellipse 50% 58% at 72% 38%, rgb(244 63 94 / 26%) 0%, rgb(244 63 94 / 12%) 45%, rgb(244 63 94 / 0%) 74%);
+}
+
+.idol-card-info-glass .glass-spec {
+  background: radial-gradient(
+    circle,
+    rgb(255 240 248 / 50%) 0%,
+    rgb(255 226 240 / 18%) 34%,
+    rgb(255 226 240 / 0%) 68%
+  );
+}
+
+.idol-card-info-glass::after {
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 50%),
+    inset 0 -1px 0 var(--glass-edge);
+}
+
+.idol-card-info-glass :is(.text-gray-950, .text-gray-900, .text-gray-800, .text-gray-700, .dark\:text-ui-text, .dark\:text-gray-200, .dark\:text-gray-100) {
+  color: #4a1d35 !important;
+}
+
+.idol-card-info-glass :is(.text-gray-600, .text-gray-500, .dark\:text-ui-secondary, .dark\:text-gray-300) {
+  color: #7c4a63 !important;
+}
+
+.idol-card-info-glass :is(.text-gray-400, .dark\:text-ui-faint, .dark\:text-gray-400) {
+  color: #9b6b83 !important;
+}
+
+.idol-card-info-glass .text-fuchsia-600 {
+  color: #be185d !important;
+  text-shadow: 0 0 3px rgb(255 245 250 / 95%), 0 1px 2px rgb(255 245 250 / 85%) !important;
+}
+
+.idol-card-info-glass :is(.text-purple-600, .dark\:text-purple-400) {
+  text-shadow: 0 0 4px rgb(255 240 248 / 95%), 0 1px 2px rgb(255 240 248 / 85%) !important;
+}
+
+.dark .idol-card-glass {
+  --glass-tint: linear-gradient(135deg, rgb(255 228 242 / 6%), rgb(249 168 212 / 2%) 50%, rgb(255 255 255 / 3%));
+  --glass-tint-hover: linear-gradient(135deg, rgb(255 228 242 / 10%), rgb(249 168 212 / 4%) 50%, rgb(255 255 255 / 5%));
+  --glass-edge: rgb(249 168 212 / 22%);
+}
+
+.dark .idol-card-info-glass {
+  background-color: #35202c;
+  background-image: linear-gradient(135deg, #422838 0%, #35202c 55%, #44263a 100%);
+  border-top-color: rgb(249 168 212 / 16%);
+  color: #fce7f3;
+  text-shadow: 0 1px 2px rgb(0 0 0 / 45%);
+}
+
+.dark .idol-card-info-glass .glass-aurora i:nth-child(1) {
+  background-image:
+    radial-gradient(ellipse 56% 54% at 34% 44%, rgb(236 72 153 / 34%) 0%, rgb(236 72 153 / 14%) 44%, rgb(236 72 153 / 0%) 76%),
+    radial-gradient(ellipse 52% 58% at 68% 58%, rgb(190 24 93 / 26%) 0%, rgb(190 24 93 / 11%) 45%, rgb(190 24 93 / 0%) 75%);
+}
+
+.dark .idol-card-info-glass .glass-aurora i:nth-child(2) {
+  background-image:
+    radial-gradient(ellipse 58% 52% at 60% 36%, rgb(244 114 182 / 32%) 0%, rgb(244 114 182 / 14%) 44%, rgb(244 114 182 / 0%) 76%),
+    radial-gradient(ellipse 54% 50% at 36% 70%, rgb(157 23 77 / 28%) 0%, rgb(157 23 77 / 12%) 45%, rgb(157 23 77 / 0%) 75%);
+}
+
+.dark .idol-card-info-glass .glass-aurora i:nth-child(3) {
+  background-image:
+    radial-gradient(ellipse 58% 54% at 40% 56%, rgb(219 39 119 / 28%) 0%, rgb(219 39 119 / 12%) 45%, rgb(219 39 119 / 0%) 76%),
+    radial-gradient(ellipse 50% 58% at 72% 38%, rgb(244 114 182 / 26%) 0%, rgb(244 114 182 / 11%) 45%, rgb(244 114 182 / 0%) 74%);
+}
+
+.dark .idol-card-info-glass .glass-ring {
+  background-image:
+    radial-gradient(ellipse 70% 50% at 10% 6%, rgb(255 228 242 / 10%) 0%, rgb(255 228 242 / 0%) 70%),
+    linear-gradient(152deg, rgb(255 228 242 / 6%), rgb(255 228 242 / 0%) 26%, rgb(255 228 242 / 0%) 78%, rgb(255 228 242 / 4%));
+}
+
+.dark .idol-card-info-glass .glass-spec {
+  background: radial-gradient(
+    circle,
+    rgb(255 228 242 / 22%) 0%,
+    rgb(249 168 212 / 9%) 34%,
+    rgb(249 168 212 / 0%) 68%
+  );
+}
+
+.dark .idol-card-info-glass::after {
+  box-shadow:
+    inset 0 1px 0 rgb(255 228 242 / 16%),
+    inset 0 -1px 0 var(--glass-edge);
+}
+
+.dark .idol-card-info-glass :is(.text-gray-950, .text-gray-900, .text-gray-800, .text-gray-700, .dark\:text-ui-text, .dark\:text-gray-200, .dark\:text-gray-100) {
+  color: #fce7f3 !important;
+}
+
+.dark .idol-card-info-glass :is(.text-gray-600, .text-gray-500, .dark\:text-ui-secondary, .dark\:text-gray-300) {
+  color: #e9b8d1 !important;
+}
+
+.dark .idol-card-info-glass :is(.text-gray-400, .dark\:text-ui-faint, .dark\:text-gray-400) {
+  color: #c894b1 !important;
+}
+
+.dark .idol-card-info-glass .text-fuchsia-600 {
+  color: #f9a8d4 !important;
+}
