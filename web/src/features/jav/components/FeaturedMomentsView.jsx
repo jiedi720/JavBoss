@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import PlayArrowRoundedIcon from '@mui/icons-material/PlayArrowRounded'
 import AddRoundedIcon from '@mui/icons-material/AddRounded'
-import FolderRoundedIcon from '@mui/icons-material/FolderRounded'
 import CloseRoundedIcon from '@mui/icons-material/CloseRounded'
 import EditOutlinedIcon from '@mui/icons-material/EditOutlined'
 import { Tooltip } from '@mui/material'
@@ -230,7 +229,6 @@ export default function FeaturedMomentsView({
                 onClick={() => setActiveGroup(group.id)}
                 className={`${chipClass(activeGroup === group.id)} pr-7`}
               >
-                <FolderRoundedIcon sx={{ fontSize: 13 }} />
                 <span className="max-w-[9rem] truncate">{group.name}</span>
                 <span
                   className={`${countClass(activeGroup === group.id)} group-hover/grp:opacity-0`}
