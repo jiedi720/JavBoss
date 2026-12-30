@@ -551,6 +551,8 @@ export default function useJavItemActions({
   const scheduleHoverClose = () => {
     clearHoverCloseTimer()
     closeTimerRef.current = window.setTimeout(() => {
+      // Keep the idol hover card alive while its external-link menu is open.
+      if (document.querySelector('[data-idol-links-open="true"]')) return
       clearHoverPreview()
       closeTimerRef.current = null
     }, 120)

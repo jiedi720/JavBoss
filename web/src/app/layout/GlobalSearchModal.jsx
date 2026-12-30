@@ -108,6 +108,7 @@ export default function GlobalSearchModal({
     idolCloseTimerRef.current = window.setTimeout(() => {
       idolCloseTimerRef.current = null
       if (idolCardRef.current?.matches(':hover') || idolAnchorRef.current?.matches(':hover')) return
+      if (document.querySelector('[data-idol-links-open="true"]')) return
       hoverIdolIdRef.current = null
       idolAnchorRef.current = null
       setPreviewIdol(null)

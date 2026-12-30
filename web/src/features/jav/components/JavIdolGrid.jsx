@@ -281,6 +281,7 @@ export function IdolCard({
   )
   const coverCropTop = normalizeIdolCoverCropTop(item?.cover_crop_top)
   const [coverImageSize, setCoverImageSize] = useState(null)
+  const [linksOpen, setLinksOpen] = useState(false)
   const workCount = item?.work_count || 0
   const favoriteCount = Number(item?.favorite_count) || 0
   const aliases = Array.isArray(item?.aliases) ? item.aliases : []
@@ -490,7 +491,14 @@ export function IdolCard({
           )}
         </button>
         {idolExternalLinks.length > 0 ? (
-          <div className="card-hover-focus-visible group/idol-links absolute bottom-2 left-2 z-10 flex max-w-[calc(100%-1rem)] items-center opacity-0 transition-opacity group-hover:opacity-100">
+          <div
+            data-idol-links-open={linksOpen ? 'true' : 'false'}
+            className={`card-hover-focus-visible group/idol-links absolute bottom-2 left-2 z-10 flex max-w-[calc(100%-1rem)] items-center transition-opacity ${
+              linksOpen ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'
+            }`}
+            onMouseEnter={() => setLinksOpen(true)}
+            onMouseLeave={() => setLinksOpen(false)}
+          >
             <button
               type="button"
               aria-label={zh('外部链接', 'External links')}
@@ -502,7 +510,13 @@ export function IdolCard({
             >
               <LinkRoundedIcon sx={{ fontSize: 16 }} />
             </button>
-            <div className="pointer-events-none invisible absolute bottom-full left-0 flex w-max flex-col items-start gap-1 pb-2 group-focus-within/idol-links:pointer-events-auto group-focus-within/idol-links:visible group-hover/idol-links:pointer-events-auto group-hover/idol-links:visible">
+            <div
+              className={`absolute bottom-full left-0 flex w-max flex-col items-start gap-1 pb-2 ${
+                linksOpen
+                  ? 'pointer-events-auto visible'
+                  : 'pointer-events-none invisible group-focus-within/idol-links:pointer-events-auto group-focus-within/idol-links:visible group-hover/idol-links:pointer-events-auto group-hover/idol-links:visible'
+              }`}
+            >
               {[
                 // The extra row is stacked above the original one so the
                 // existing buttons keep exactly the position they had.
@@ -513,25 +527,20 @@ export function IdolCard({
                 .map((row, rowIndex) => (
                   <div key={`link-row-${rowIndex}`} className="flex items-center gap-1">
                     {row.map((site) => (
-                      <Tooltip
+                      <button
                         key={site.key}
+                        type="button"
                         title={zh(`在 ${site.name} 中打开`, `Open in ${site.name}`)}
-                        placement="top"
-                        arrow
+                        className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-black/70 shadow-lg shadow-black/60 transition hover:bg-black/85"
+                        aria-label={zh(`在 ${site.name} 中打开`, `Open in ${site.name}`)}
+                        onClick={(event) => handleOpenExternalLink(event, site)}
                       >
-                        <button
-                          type="button"
-                          className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-black/70 shadow-lg shadow-black/60 transition hover:bg-black/85"
-                          aria-label={zh(`在 ${site.name} 中打开`, `Open in ${site.name}`)}
-                          onClick={(event) => handleOpenExternalLink(event, site)}
-                        >
-                          <img
-                            src={site.icon}
-                            alt={site.name}
-                            className="h-3.5 w-3.5"
-                          />
-                        </button>
-                      </Tooltip>
+                        <img
+                          src={site.icon}
+                          alt={site.name}
+                          className="h-3.5 w-3.5"
+                        />
+                      </button>
                     ))}
                   </div>
                 ))}
