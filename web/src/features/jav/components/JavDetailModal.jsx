@@ -35,6 +35,7 @@ import {
   ScreenshotEmptyHint,
   ScreenshotPreviewModal,
 } from '@/features/video/components/VideoScreenshotsModal'
+import { isBlacklistedActress, useActressBlacklist } from '@/features/jav/actressBlacklist'
 import { isUserJavTag } from '@/constants/jav'
 import { getVideoDisplayName } from '@/utils/display'
 import { getIdolDisplayName } from '@/utils/javIdol'
@@ -926,6 +927,7 @@ export default function JavDetailModal({
   ])
   const emptyVideoSelection = useMemo(() => new Set(), [])
   const { coverAspectPercent } = useMemo(() => getIdolCardLayoutProps(), [])
+  const blockedActresses = useActressBlacklist()
   const [hoverPreview, setHoverPreview] = useState(null)
   const [sampleImages, setSampleImages] = useState(() => normalizeSampleImages(itemSampleImages))
   const [sampleImagesLoading, setSampleImagesLoading] = useState(false)
@@ -1213,18 +1215,27 @@ export default function JavDetailModal({
                         )}
                       </span>
                     ) : null}
-                    {femaleIdols.map((idol) => (
-                      <a
-                        key={idol?.id || idol?.name}
-                        href={buildIdolUrl?.(idol) || '#'}
-                        onClick={(event) => handleFilterClick(event, onSelectIdol, idol)}
-                        className="rounded-full border border-purple-200 bg-purple-50 px-3 py-1 text-xs font-medium text-purple-700 transition hover:border-purple-300 hover:bg-purple-100 dark:border-purple-800 dark:bg-purple-950 dark:text-purple-300 dark:hover:border-purple-400 dark:hover:bg-purple-900"
-                        onMouseEnter={(event) => handleHoverStart('idol', idol, event)}
-                        onMouseLeave={scheduleHoverClose}
-                      >
-                        {getIdolDisplayName(idol, preferChineseName)}
-                      </a>
-                    ))}
+                    {femaleIdols.map((idol) => {
+                      const blocked =
+                        isBlacklistedActress(blockedActresses, idol?.name) ||
+                        isBlacklistedActress(blockedActresses, idol?.chinese_name) ||
+                        isBlacklistedActress(blockedActresses, idol?.roman_name)
+                      return (
+                        <a
+                          key={idol?.id || idol?.name}
+                          href={buildIdolUrl?.(idol) || '#'}
+                          onClick={(event) => handleFilterClick(event, onSelectIdol, idol)}
+                          title={blocked ? zh('已拉黑', 'Blacklisted') : undefined}
+                          className={`rounded-full border border-purple-200 bg-purple-50 px-3 py-1 text-xs font-medium text-purple-700 transition hover:border-purple-300 hover:bg-purple-100 dark:border-purple-800 dark:bg-purple-950 dark:text-purple-300 dark:hover:border-purple-400 dark:hover:bg-purple-900 ${
+                            blocked ? 'line-through decoration-red-500/80 decoration-[1.5px]' : ''
+                          }`}
+                          onMouseEnter={(event) => handleHoverStart('idol', idol, event)}
+                          onMouseLeave={scheduleHoverClose}
+                        >
+                          {getIdolDisplayName(idol, preferChineseName)}
+                        </a>
+                      )
+                    })}
                   </div>
                 </section>
               ) : null}
@@ -1235,18 +1246,27 @@ export default function JavDetailModal({
                     {zh('男优', 'Actors')}
                   </h3>
                   <div className="flex flex-wrap gap-2">
-                    {maleIdols.map((actor) => (
-                      <a
-                        key={actor?.id || actor?.name}
-                        href={buildIdolUrl?.(actor) || '#'}
-                        onClick={(event) => handleFilterClick(event, onSelectIdol, actor)}
-                        className="rounded-full border border-sky-200 bg-sky-50 px-3 py-1 text-xs font-medium text-sky-700 transition hover:border-sky-300 hover:bg-sky-100 dark:border-sky-800 dark:bg-sky-950 dark:text-sky-300 dark:hover:border-sky-400 dark:hover:bg-sky-900"
-                        onMouseEnter={(event) => handleHoverStart('idol', actor, event)}
-                        onMouseLeave={scheduleHoverClose}
-                      >
-                        {getIdolDisplayName(actor, preferChineseName)}
-                      </a>
-                    ))}
+                    {maleIdols.map((actor) => {
+                      const blocked =
+                        isBlacklistedActress(blockedActresses, actor?.name) ||
+                        isBlacklistedActress(blockedActresses, actor?.chinese_name) ||
+                        isBlacklistedActress(blockedActresses, actor?.roman_name)
+                      return (
+                        <a
+                          key={actor?.id || actor?.name}
+                          href={buildIdolUrl?.(actor) || '#'}
+                          onClick={(event) => handleFilterClick(event, onSelectIdol, actor)}
+                          title={blocked ? zh('已拉黑', 'Blacklisted') : undefined}
+                          className={`rounded-full border border-sky-200 bg-sky-50 px-3 py-1 text-xs font-medium text-sky-700 transition hover:border-sky-300 hover:bg-sky-100 dark:border-sky-800 dark:bg-sky-950 dark:text-sky-300 dark:hover:border-sky-400 dark:hover:bg-sky-900 ${
+                            blocked ? 'line-through decoration-red-500/80 decoration-[1.5px]' : ''
+                          }`}
+                          onMouseEnter={(event) => handleHoverStart('idol', actor, event)}
+                          onMouseLeave={scheduleHoverClose}
+                        >
+                          {getIdolDisplayName(actor, preferChineseName)}
+                        </a>
+                      )
+                    })}
                   </div>
                 </section>
               ) : null}
