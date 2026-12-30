@@ -8,7 +8,7 @@ import { apiFetch, apiError } from '@/api/client'
 import JavHoverCard from '@/features/jav/components/JavHoverCard'
 import { IdolCard, getIdolCardLayoutProps } from '@/features/jav/components/JavIdolGrid'
 import useJavPreviews from '@/features/jav/hooks/useJavPreviews'
-import { isBlacklistedActress, loadActressBlacklist } from '@/features/jav/actressBlacklist'
+import { isBlacklistedActress, isBlacklistedWork, loadActressBlacklist } from '@/features/jav/actressBlacklist'
 
 const TZ = 'Asia/Shanghai'
 
@@ -394,6 +394,8 @@ export default function JavHistoryView({
               {group.items.map((entry) => {
                 const code = entry.code || entry.full_code || ''
                 const playable = Array.isArray(entry.videos) && entry.videos.length > 0
+                const blacklistedWork = isBlacklistedWork(blockedActresses, entry)
+                const missingOnly = !playable && !blacklistedWork
                 const actresses = (Array.isArray(entry.idols) ? entry.idols : []).filter(
                   (idol) => String(idol?.gender || '').toLowerCase() !== 'male'
                 )
@@ -407,10 +409,16 @@ export default function JavHistoryView({
                     <span
                       className={`group relative h-20 w-32 shrink-0 overflow-hidden rounded bg-slate-100 dark:bg-ui-muted ${
                         playable ? 'cursor-pointer' : ''
-                      }`}
+                      } ${missingOnly ? 'ring-2 ring-inset ring-yellow-400' : ''}`}
                       role={playable ? 'button' : undefined}
                       tabIndex={playable ? 0 : undefined}
-                      title={playable ? zh('点击播放', 'Click to play') : undefined}
+                      title={
+                        playable
+                          ? zh('点击播放', 'Click to play')
+                          : missingOnly
+                            ? zh('视频文件缺失', 'Video file missing')
+                            : undefined
+                      }
                       aria-label={playable ? zh(`播放 ${code}`, `Play ${code}`) : undefined}
                       onClick={(event) => {
                         if (!playable) return
@@ -430,7 +438,7 @@ export default function JavHistoryView({
                         src={`/jav/${encodeURIComponent(code)}/cover`}
                         alt=""
                         loading="lazy"
-                        className={`h-full w-full object-cover ${playable ? '' : 'grayscale'}`}
+                        className={`h-full w-full object-cover ${blacklistedWork ? 'grayscale' : ''}`}
                         onError={(event) => {
                           event.currentTarget.style.visibility = 'hidden'
                         }}
@@ -439,7 +447,7 @@ export default function JavHistoryView({
                         <span className="absolute inset-0 flex items-center justify-center bg-black/0 text-white opacity-0 transition group-hover:bg-black/35 group-hover:opacity-100">
                           <PlayArrowRoundedIcon fontSize="medium" />
                         </span>
-                      ) : (
+                      ) : blacklistedWork ? (
                         <>
                           <span className="absolute inset-0 bg-black/15" aria-hidden="true" />
                           <svg
@@ -468,7 +476,7 @@ export default function JavHistoryView({
                             />
                           </svg>
                         </>
-                      )}
+                      ) : null}
                     </span>
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-2">
@@ -482,7 +490,7 @@ export default function JavHistoryView({
                           onOpenTag={onOpenTag}
                           cardActions={cardActions}
                           className={`shrink-0 text-sm font-semibold text-slate-800 dark:text-ui-text ${
-                            playable ? '' : 'line-through decoration-red-500/80 decoration-[1.5px]'
+                            blacklistedWork ? 'line-through decoration-red-500/80 decoration-[1.5px]' : ''
                           }`}
                         >
                           {code}
@@ -490,9 +498,9 @@ export default function JavHistoryView({
                         {entry.zh_title || entry.title ? (
                           <span
                             className={`truncate text-[13px] text-slate-500 dark:text-ui-faint ${
-                              playable ? '' : 'line-through decoration-red-500/80 decoration-[1.5px]'
+                              blacklistedWork ? 'line-through decoration-red-500/80 decoration-[1.5px]' : ''
                             }`}
-                            title={playable ? undefined : zh('这部作品的文件已不在库里', 'This title is no longer in the library')}
+                            title={missingOnly ? zh('视频文件缺失', 'Video file missing') : undefined}
                           >
                             {entry.zh_title || entry.title}
                           </span>

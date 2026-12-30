@@ -19,7 +19,7 @@ import {
 import { zh } from '@/utils/i18n'
 import { getErrorMessage } from '@/utils/errors'
 import { javTagMatchedAlias, javTagMatchesQuery } from '@/utils/javTag'
-import { isBlacklistedActress, useActressBlacklist } from '@/features/jav/actressBlacklist'
+import { isBlacklistedActress, isBlacklistedWork, useActressBlacklist } from '@/features/jav/actressBlacklist'
 
 const EMPTY = { jav: [], idols: [], studios: [], series: [], tags: [], missing: [], removedIdols: [] }
 // Same hover timing and portal semantics as JavHoverCard.
@@ -480,44 +480,54 @@ export default function GlobalSearchModal({
         </Section>
 
         <Section title={zh('已删文件的记录', 'Removed titles')} count={results.missing.length}>
-          {results.missing.map((item) => (
-            <Row
-              key={`missing-${item.id}`}
-              onClick={() => {
-                // The row only carries search fields; the detail modal skips its own
-                // request whenever it is handed an item, so fetch the full record
-                // first or it renders without actresses, studio and tags.
-                onClose?.()
-                fetchJavItem(item.id)
-                  .then((full) => onOpenJav?.(full || item))
-                  .catch(() => onOpenJav?.(item))
-              }}
-            >
-              {/* 与播放历史同一套「文件已删」标记：番号和标题划红横线，不再挂角标 */}
-              <span className="flex min-w-0 flex-1 items-baseline gap-1.5">
-                <JavHoverCard
-                  javId={item.id}
-                  code={item.code}
-                  onOpenItem={pick(onOpenJav)}
-                  onOpenIdol={pick(onOpenIdol)}
-                  onOpenStudio={pick(onOpenStudio)}
-                  onOpenSeries={pick(onOpenSeries)}
-                  onOpenTag={pick(onOpenTag)}
-                  cardActions={cardActions}
-                  zIndex={1400}
-                  className="shrink-0 text-xs font-medium text-slate-700 line-through decoration-red-500/80 decoration-[1.5px] dark:text-ui-text"
-                >
-                  {item.code}
-                </JavHoverCard>
-                <span className="truncate text-[11px] text-slate-400 line-through decoration-red-500/80 decoration-[1.5px] dark:text-ui-faint">
-                  {item.zh_title || item.title}
+          {results.missing.map((item) => {
+            // Only 1-star blacklisted works (deleted to Trash) get the red strike;
+            // plain missing files are shown in yellow to flag the absent video.
+            const blacklisted = isBlacklistedWork(blockedActresses, {
+              ...item,
+              actresses: String(item.actresses || '').split('、').filter(Boolean),
+            })
+            const missingStyle = blacklisted
+              ? 'line-through decoration-red-500/80 decoration-[1.5px]'
+              : 'text-amber-600 dark:text-amber-300'
+            return (
+              <Row
+                key={`missing-${item.id}`}
+                onClick={() => {
+                  // The row only carries search fields; the detail modal skips its own
+                  // request whenever it is handed an item, so fetch the full record
+                  // first or it renders without actresses, studio and tags.
+                  onClose?.()
+                  fetchJavItem(item.id)
+                    .then((full) => onOpenJav?.(full || item))
+                    .catch(() => onOpenJav?.(item))
+                }}
+              >
+                <span className="flex min-w-0 flex-1 items-baseline gap-1.5">
+                  <JavHoverCard
+                    javId={item.id}
+                    code={item.code}
+                    onOpenItem={pick(onOpenJav)}
+                    onOpenIdol={pick(onOpenIdol)}
+                    onOpenStudio={pick(onOpenStudio)}
+                    onOpenSeries={pick(onOpenSeries)}
+                    onOpenTag={pick(onOpenTag)}
+                    cardActions={cardActions}
+                    zIndex={1400}
+                    className={`shrink-0 text-xs font-medium text-slate-700 dark:text-ui-text ${missingStyle}`}
+                  >
+                    {item.code}
+                  </JavHoverCard>
+                  <span className={`truncate text-[11px] text-slate-400 dark:text-ui-faint ${missingStyle}`}>
+                    {item.zh_title || item.title}
+                  </span>
                 </span>
-              </span>
-              <span className="shrink-0 text-[11px] text-slate-400 dark:text-ui-faint">
-                {item.favorite_rating ? zh(`${item.favorite_rating} 星`, `${item.favorite_rating}★`) : ''}
-              </span>
-            </Row>
-          ))}
+                <span className="shrink-0 text-[11px] text-slate-400 dark:text-ui-faint">
+                  {item.favorite_rating ? zh(`${item.favorite_rating} 星`, `${item.favorite_rating}★`) : ''}
+                </span>
+              </Row>
+            )
+          })}
         </Section>
       </div>
 
