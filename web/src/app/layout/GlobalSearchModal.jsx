@@ -490,6 +490,8 @@ export default function GlobalSearchModal({
             const missingStyle = blacklisted
               ? 'line-through decoration-red-500/80 decoration-[1.5px]'
               : 'text-amber-600 dark:text-amber-300'
+            const codeColorClass = blacklisted ? 'text-slate-700 dark:text-ui-text' : ''
+            const titleColorClass = blacklisted ? 'text-slate-400 dark:text-ui-faint' : ''
             return (
               <Row
                 key={`missing-${item.id}`}
@@ -514,11 +516,11 @@ export default function GlobalSearchModal({
                     onOpenTag={pick(onOpenTag)}
                     cardActions={cardActions}
                     zIndex={1400}
-                    className={`shrink-0 text-xs font-medium text-slate-700 dark:text-ui-text ${missingStyle}`}
+                    className={`shrink-0 text-xs font-medium ${codeColorClass} ${missingStyle}`}
                   >
                     {item.code}
                   </JavHoverCard>
-                  <span className={`truncate text-[11px] text-slate-400 dark:text-ui-faint ${missingStyle}`}>
+                  <span className={`truncate text-[11px] ${titleColorClass} ${missingStyle}`}>
                     {item.zh_title || item.title}
                   </span>
                 </span>
