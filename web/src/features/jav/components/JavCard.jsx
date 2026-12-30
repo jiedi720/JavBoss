@@ -36,47 +36,11 @@ import { IdolCard } from '@/features/jav/components/JavIdolGrid'
 import { MovieEdit } from '@mui/icons-material'
 import { JavItemEditors } from '@/features/jav/components/JavItemEditors'
 import WatchTimeIcons from '@/features/playback/components/WatchTimeIcons'
-import ContentCopyRoundedIcon from '@mui/icons-material/ContentCopyRounded'
-import CheckRoundedIcon from '@mui/icons-material/CheckRounded'
-
-async function copyCodeToClipboard(value) {
-  if (!value) return false
-  if (navigator.clipboard?.writeText) {
-    try {
-      await navigator.clipboard.writeText(value)
-      return true
-    } catch {
-      // HTTP 局域网访问时 clipboard API 可能被拒，走 textarea 降级。
-    }
-  }
-  const input = document.createElement('textarea')
-  input.value = value
-  input.setAttribute('readonly', '')
-  input.style.position = 'fixed'
-  input.style.opacity = '0'
-  document.body.appendChild(input)
-  input.select()
-  let copied = false
-  try {
-    copied = document.execCommand('copy')
-  } catch {
-    copied = false
-  }
-  input.remove()
-  return copied
-}
+import CopyInlineButton from '@/features/jav/CopyInlineButton'
 
 export default function JavCard(props) {
   const { portrait = false, highSaturationTags = true } = props
   const [coverCropEditorOpen, setCoverCropEditorOpen] = useState(false)
-  const [codeCopied, setCodeCopied] = useState(false)
-  const codeCopyTimer = useRef(null)
-  useEffect(
-    () => () => {
-      if (codeCopyTimer.current) window.clearTimeout(codeCopyTimer.current)
-    },
-    []
-  )
   const [rescrapeOpen, setRescrapeOpen] = useState(false)
   const [externalLinksOpen, setExternalLinksOpen] = useState(false)
   const externalLinksCloseTimer = useRef(null)
@@ -783,38 +747,13 @@ export default function JavCard(props) {
                       <span className="font-semibold text-gray-800 [text-box:trim-both_cap_alphabetic] dark:text-ui-text">
                         {codeText}
                       </span>
-                      <button
-                        type="button"
-                        title={codeCopied ? zh('已复制', 'Copied') : zh('复制番号', 'Copy code')}
-                        aria-label={codeCopied ? zh('已复制番号', 'Code copied') : zh(`复制番号 ${codeText}`, `Copy code ${codeText}`)}
-                        onMouseDown={(event) => {
-                          event.preventDefault()
-                          event.stopPropagation()
-                        }}
-                        onClick={async (event) => {
-                          event.preventDefault()
-                          event.stopPropagation()
-                          const ok = await copyCodeToClipboard(codeText)
-                          if (!ok) return
-                          setCodeCopied(true)
-                          if (codeCopyTimer.current) window.clearTimeout(codeCopyTimer.current)
-                          codeCopyTimer.current = window.setTimeout(() => setCodeCopied(false), 1600)
-                        }}
-                        onDoubleClick={(event) => event.stopPropagation()}
-                        className={`inline-flex h-4 shrink-0 items-center justify-center overflow-hidden rounded p-0 transition-all duration-200 ease-out hover:text-blue-600 dark:hover:text-blue-300 ${
-                          codeCopied
-                            ? 'pointer-events-auto ml-0.5 w-4 text-emerald-600 opacity-100 dark:text-emerald-400'
-                            : 'pointer-events-none ml-0 w-0 opacity-0 group-hover/code:pointer-events-auto group-hover/code:ml-0.5 group-hover/code:w-4 group-hover/code:opacity-100 focus-visible:pointer-events-auto focus-visible:ml-0.5 focus-visible:w-4 focus-visible:opacity-100'
-                        }`}
-                      >
-                        <span className="inline-flex h-4 w-4 shrink-0 items-center justify-center">
-                          {codeCopied ? (
-                            <CheckRoundedIcon sx={{ fontSize: 13 }} />
-                          ) : (
-                            <ContentCopyRoundedIcon sx={{ fontSize: 12 }} />
-                          )}
-                        </span>
-                      </button>
+                      <CopyInlineButton
+                        value={codeText}
+                        title={zh('复制番号', 'Copy code')}
+                        copiedTitle={zh('已复制', 'Copied')}
+                        ariaLabel={zh(`复制番号 ${codeText}`, `Copy code ${codeText}`)}
+                        copiedAriaLabel={zh('已复制番号', 'Code copied')}
+                      />
                     </span>
                   ) : null}
                   {item?.is_uncensored === true ? <UncensoredBadge portrait={portrait} /> : null}

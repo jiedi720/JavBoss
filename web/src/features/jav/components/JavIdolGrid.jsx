@@ -15,6 +15,7 @@ import {
 import { actorGenderOf, actorTerms } from '@/utils/actorTabs'
 import AppModal from '@/shared/ui/AppModal'
 import Tooltip from '@/shared/ui/Tooltip'
+import CopyInlineButton from '@/features/jav/CopyInlineButton'
 import {
   IDOL_COVER_DEFAULT_CROP_LEFT,
   IDOL_COVER_DEFAULT_CROP_TOP_RATIO,
@@ -303,6 +304,8 @@ export function IdolCard({
     ? `https://javdb.com/search?f=actor&q=${encodeURIComponent(javDBSearchName)}`
     : ''
   const { primaryName, secondaryName } = getIdolDisplayNames(item, preferChineseName)
+  const originalName = String(item?.name || '').trim()
+  const primaryIsOriginal = Boolean(originalName) && primaryName === originalName
   const blockedActresses = useActressBlacklist()
   const blacklisted = [item?.name, item?.chinese_name, ...aliases].some((name) =>
     isBlacklistedActress(blockedActresses, name)
@@ -584,19 +587,41 @@ export function IdolCard({
         ) : null}
         <div className="flex min-w-0 items-baseline gap-1.5 leading-tight">
           <span
-            className={`min-w-0 max-w-[70%] truncate text-sm font-semibold text-gray-950 dark:text-ui-text ${
+            className={`group/code inline-flex min-w-0 max-w-[70%] items-baseline ${
               blacklisted ? 'line-through decoration-red-500/80 decoration-[1.5px]' : ''
             }`}
             title={blacklisted ? zh(`${primaryName}（已拉黑）`, `${primaryName} (blacklisted)`) : primaryName}
           >
-            {primaryName}
+            <span className="truncate text-sm font-semibold text-gray-950 dark:text-ui-text">
+              {primaryName}
+            </span>
+            {primaryIsOriginal ? (
+              <CopyInlineButton
+                value={originalName}
+                title={zh('复制日文原名', 'Copy Japanese name')}
+                copiedTitle={zh('已复制', 'Copied')}
+                ariaLabel={zh(`复制日文原名 ${originalName}`, `Copy Japanese name ${originalName}`)}
+                copiedAriaLabel={zh('已复制名称', 'Name copied')}
+              />
+            ) : null}
           </span>
           {secondaryName ? (
-            <span
-              className="min-w-0 flex-1 truncate text-[11px] font-normal text-gray-500 dark:text-ui-faint"
-              title={secondaryName}
-            >
-              {secondaryName}
+            <span className="group/code inline-flex min-w-0 flex-1 items-baseline">
+              <span
+                className="min-w-0 truncate text-[11px] font-normal text-gray-500 dark:text-ui-faint"
+                title={secondaryName}
+              >
+                {secondaryName}
+              </span>
+              {!primaryIsOriginal && secondaryName === originalName ? (
+                <CopyInlineButton
+                  value={originalName}
+                  title={zh('复制日文原名', 'Copy Japanese name')}
+                  copiedTitle={zh('已复制', 'Copied')}
+                  ariaLabel={zh(`复制日文原名 ${originalName}`, `Copy Japanese name ${originalName}`)}
+                  copiedAriaLabel={zh('已复制名称', 'Name copied')}
+                />
+              ) : null}
             </span>
           ) : null}
         </div>
