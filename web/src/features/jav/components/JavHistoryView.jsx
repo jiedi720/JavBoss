@@ -394,11 +394,17 @@ export default function JavHistoryView({
               {group.items.map((entry) => {
                 const code = entry.code || entry.full_code || ''
                 const playable = Array.isArray(entry.videos) && entry.videos.length > 0
-                const blacklistedWork = Number(entry?.favorite_rating) === 1
-                const missingOnly = !playable && !blacklistedWork
                 const actresses = (Array.isArray(entry.idols) ? entry.idols : []).filter(
                   (idol) => String(idol?.gender || '').toLowerCase() !== 'male'
                 )
+                // 1★ 清理进 Trash 的作品，或含黑名单女优的拉黑作品，都保留灰封面+红叉+红线；
+                // 其余只是视频文件缺失的，仅用黄色边框提示。
+                const hasBlockedActress = actresses.some((idol) =>
+                  isBlacklistedActress(blockedActresses, idol?.name)
+                )
+                const blacklistedWork = Number(entry?.favorite_rating) === 1 || hasBlockedActress
+                const deletedBlacklistedWork = !playable && blacklistedWork
+                const missingOnly = !playable && !blacklistedWork
                 return (
                   <button
                     key={entry.id}
@@ -438,7 +444,7 @@ export default function JavHistoryView({
                         src={`/jav/${encodeURIComponent(code)}/cover`}
                         alt=""
                         loading="lazy"
-                        className={`h-full w-full object-cover ${blacklistedWork ? 'grayscale' : ''}`}
+                        className={`h-full w-full object-cover ${deletedBlacklistedWork ? 'grayscale' : ''}`}
                         onError={(event) => {
                           event.currentTarget.style.visibility = 'hidden'
                         }}
@@ -447,7 +453,7 @@ export default function JavHistoryView({
                         <span className="absolute inset-0 flex items-center justify-center bg-black/0 text-white opacity-0 transition group-hover:bg-black/35 group-hover:opacity-100">
                           <PlayArrowRoundedIcon fontSize="medium" />
                         </span>
-                      ) : blacklistedWork ? (
+                      ) : deletedBlacklistedWork ? (
                         <>
                           <span className="absolute inset-0 bg-black/15" aria-hidden="true" />
                           <svg
@@ -490,7 +496,7 @@ export default function JavHistoryView({
                           onOpenTag={onOpenTag}
                           cardActions={cardActions}
                           className={`shrink-0 text-sm font-semibold text-slate-800 dark:text-ui-text ${
-                            blacklistedWork ? 'line-through decoration-red-500/80 decoration-[1.5px]' : ''
+                            deletedBlacklistedWork ? 'line-through decoration-red-500/80 decoration-[1.5px]' : ''
                           }`}
                         >
                           {code}
@@ -498,7 +504,7 @@ export default function JavHistoryView({
                         {entry.zh_title || entry.title ? (
                           <span
                             className={`truncate text-[13px] text-slate-500 dark:text-ui-faint ${
-                              blacklistedWork ? 'line-through decoration-red-500/80 decoration-[1.5px]' : ''
+                              deletedBlacklistedWork ? 'line-through decoration-red-500/80 decoration-[1.5px]' : ''
                             }`}
                             title={missingOnly ? zh('视频文件缺失', 'Video file missing') : undefined}
                           >

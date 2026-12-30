@@ -481,9 +481,12 @@ export default function GlobalSearchModal({
 
         <Section title={zh('已删文件的记录', 'Removed titles')} count={results.missing.length}>
           {results.missing.map((item) => {
-            // Only 1-star deleted works (moved to Trash) get the red strike;
-            // plain missing files are shown in yellow to flag the absent video.
-            const blacklisted = Number(item?.favorite_rating) === 1
+            // 1★ 清理进 Trash 的作品，或含黑名单女优的拉黑作品，都划红线；
+            // 其余只是视频文件缺失的，用黄色字体提示。
+            const hasBlockedActress = String(item.actresses || '')
+              .split('、')
+              .some((name) => isBlacklistedActress(blockedActresses, name))
+            const blacklisted = Number(item?.favorite_rating) === 1 || hasBlockedActress
             const missingStyle = blacklisted
               ? 'line-through decoration-red-500/80 decoration-[1.5px]'
               : 'text-amber-600 dark:text-amber-300'
