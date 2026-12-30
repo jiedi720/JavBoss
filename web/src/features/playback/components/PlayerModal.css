@@ -290,10 +290,11 @@
   text-align: center;
 }
 
-/* 章节名称悬浮窗固定在进度条上方，避免挡住进度条和章节标记 */
-.player-shell .video-js .vjs-mouse-display .vjs-time-tooltip {
-  top: -42px !important;
-  bottom: auto !important;
+/* 章节按钮弹出的章节列表上移到进度条上方，避免压住进度条 */
+.player-shell .vjs-chapters-button .vjs-menu .vjs-menu-content {
+  bottom: 36px !important;
+  min-width: 140px;
+  max-width: min(320px, calc(100vw - 24px));
 }
 
 .player-shell .player-seek-chapters {
