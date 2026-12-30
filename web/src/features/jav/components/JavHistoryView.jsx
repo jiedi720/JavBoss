@@ -415,7 +415,7 @@ export default function JavHistoryView({
                     <span
                       className={`group relative h-20 w-32 shrink-0 overflow-hidden rounded bg-slate-100 dark:bg-ui-muted ${
                         playable ? 'cursor-pointer' : ''
-                      } ${missingOnly ? 'border-2 border-yellow-400' : ''}`}
+                      } ${missingOnly ? 'jav-history-missing-cover' : ''}`}
                       role={playable ? 'button' : undefined}
                       tabIndex={playable ? 0 : undefined}
                       title={
@@ -495,7 +495,9 @@ export default function JavHistoryView({
                           onOpenSeries={onOpenSeries}
                           onOpenTag={onOpenTag}
                           cardActions={cardActions}
-                          className={`shrink-0 text-sm font-semibold text-slate-800 dark:text-ui-text ${
+                          className={`shrink-0 text-sm font-semibold ${
+                            missingOnly ? 'text-amber-600 dark:text-amber-300' : 'text-slate-800 dark:text-ui-text'
+                          } ${
                             deletedBlacklistedWork ? 'line-through decoration-red-500/80 decoration-[1.5px]' : ''
                           }`}
                         >
@@ -503,7 +505,9 @@ export default function JavHistoryView({
                         </JavHoverCard>
                         {entry.zh_title || entry.title ? (
                           <span
-                            className={`truncate text-[13px] text-slate-500 dark:text-ui-faint ${
+                            className={`truncate text-[13px] ${
+                              missingOnly ? 'text-amber-600 dark:text-amber-300' : 'text-slate-500 dark:text-ui-faint'
+                            } ${
                               deletedBlacklistedWork ? 'line-through decoration-red-500/80 decoration-[1.5px]' : ''
                             }`}
                             title={missingOnly ? zh('视频文件缺失', 'Video file missing') : undefined}

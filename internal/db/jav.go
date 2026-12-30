@@ -6317,7 +6317,9 @@ func (store *Store) refreshDeadDirectories(ctx context.Context) {
 	}
 	dead := make([]int64, 0, 4)
 	for _, row := range rows {
-		if !pathRespondsWithin(row.Path, 2*time.Second) {
+		// Only a definite stat failure marks a directory dead. A slow mount that
+		// times out is left alone so a busy LTX share cannot hide its whole library.
+		if isDeadDirectoryPath(row.Path, 2*time.Second) {
 			dead = append(dead, row.ID)
 		}
 	}
@@ -6327,7 +6329,7 @@ func (store *Store) refreshDeadDirectories(ctx context.Context) {
 	deadDirMu.Unlock()
 }
 
-func pathRespondsWithin(path string, timeout time.Duration) bool {
+func isDeadDirectoryPath(path string, timeout time.Duration) bool {
 	result := make(chan error, 1)
 	go func() {
 		_, err := os.Stat(path)
@@ -6335,9 +6337,10 @@ func pathRespondsWithin(path string, timeout time.Duration) bool {
 	}()
 	select {
 	case err := <-result:
-		return err == nil
+		return err != nil
 	case <-time.After(timeout):
-		// A mount that hangs on stat is effectively dead.
+		// Timed out on a slow/busy mount: treat as alive rather than hiding
+		// a healthy library directory for five minutes.
 		return false
 	}
 }
