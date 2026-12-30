@@ -2400,15 +2400,23 @@ html.jb-cover-blur [data-jb-cover] {
   }
 }
 
-/* 精选卡片番号：悬停发光、微抬与流动下划线 */
+/* 精选卡片番号：悬停手指光标、高亮底色、发光与流动下划线 */
 .featured-moment-code {
   width: fit-content;
-  transition: color 0.2s ease, transform 0.2s ease, text-shadow 0.2s ease;
+  cursor: pointer;
+  user-select: none;
+  padding: 1px 4px;
+  margin: -1px -4px;
+  border-radius: 4px;
+  transition: color 0.2s ease, background-color 0.2s ease, transform 0.2s ease,
+    text-shadow 0.2s ease, box-shadow 0.2s ease;
 }
 
 .featured-moment-code:hover,
 .featured-moment-code:focus-visible {
   color: #2563eb;
+  background-color: rgb(37 99 235 / 10%);
+  box-shadow: 0 0 0 1px rgb(37 99 235 / 30%);
   transform: translateY(-1px);
   text-shadow: 0 0 10px rgb(37 99 235 / 45%);
 }
@@ -2416,8 +2424,8 @@ html.jb-cover-blur [data-jb-cover] {
 .featured-moment-code::after {
   content: '';
   position: absolute;
-  left: 0;
-  right: 0;
+  left: 4px;
+  right: 4px;
   bottom: -2px;
   height: 2px;
   border-radius: 999px;
@@ -2437,6 +2445,8 @@ html.jb-cover-blur [data-jb-cover] {
 .dark .featured-moment-code:hover,
 .dark .featured-moment-code:focus-visible {
   color: #93c5fd;
+  background-color: rgb(147 197 253 / 12%);
+  box-shadow: 0 0 0 1px rgb(147 197 253 / 35%);
   text-shadow: 0 0 12px rgb(147 197 253 / 55%);
 }
 
