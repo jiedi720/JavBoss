@@ -121,8 +121,9 @@ export default function FeaturedMomentsView({ query = '', onPlayAtTime, onOpenIt
                     javId={item.jav_id}
                     code={item.code}
                     onOpenItem={onOpenItem}
+                    followCursor
                     zIndex={2200}
-                    className="block truncate text-xs font-semibold text-gray-900 dark:text-ui-text"
+                    className="featured-moment-code relative block truncate text-xs font-semibold text-gray-900 dark:text-ui-text"
                   >
                     {item.code}
                   </JavHoverCard>

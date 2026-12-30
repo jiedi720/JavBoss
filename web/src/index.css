@@ -2399,3 +2399,52 @@ html.jb-cover-blur [data-jb-cover] {
     animation: none;
   }
 }
+
+/* 精选卡片番号：悬停发光、微抬与流动下划线 */
+.featured-moment-code {
+  width: fit-content;
+  transition: color 0.2s ease, transform 0.2s ease, text-shadow 0.2s ease;
+}
+
+.featured-moment-code:hover,
+.featured-moment-code:focus-visible {
+  color: #2563eb;
+  transform: translateY(-1px);
+  text-shadow: 0 0 10px rgb(37 99 235 / 45%);
+}
+
+.featured-moment-code::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -2px;
+  height: 2px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #60a5fa, #2563eb, #60a5fa);
+  background-size: 200% 100%;
+  transform: scaleX(0);
+  transform-origin: left center;
+  transition: transform 0.25s ease;
+}
+
+.featured-moment-code:hover::after,
+.featured-moment-code:focus-visible::after {
+  transform: scaleX(1);
+  animation: jb-featured-code-shine 1.4s linear infinite;
+}
+
+.dark .featured-moment-code:hover,
+.dark .featured-moment-code:focus-visible {
+  color: #93c5fd;
+  text-shadow: 0 0 12px rgb(147 197 253 / 55%);
+}
+
+@keyframes jb-featured-code-shine {
+  0% {
+    background-position: 0% 0;
+  }
+  100% {
+    background-position: 200% 0;
+  }
+}

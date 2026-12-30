@@ -17,6 +17,7 @@ export default function JavHoverCard({
   children,
   className = '',
   title,
+  followCursor = false,
   onOpenItem,
   onOpenIdol,
   onOpenStudio,
@@ -52,17 +53,28 @@ export default function JavHoverCard({
 
   useEffect(() => () => clearTimers(), [])
 
-  const place = useCallback(() => {
-    const node = anchorRef.current
-    if (!node) return
-    const rect = node.getBoundingClientRect()
-    const vw = window.innerWidth
-    const vh = window.innerHeight
-    let left = rect.right + 12
-    if (left + CARD_WIDTH > vw - 8) left = Math.max(8, rect.left - CARD_WIDTH - 12)
-    const top = Math.min(Math.max(8, rect.top - 24), Math.max(8, vh - 320))
-    setPos({ left, top })
-  }, [])
+  const place = useCallback(
+    (point) => {
+      const node = anchorRef.current
+      if (!node) return
+      const rect = node.getBoundingClientRect()
+      const vw = window.innerWidth
+      const vh = window.innerHeight
+      let left
+      let top
+      if (followCursor && point) {
+        left = point.x + 16
+        if (left + CARD_WIDTH > vw - 8) left = Math.max(8, point.x - CARD_WIDTH - 16)
+        top = Math.min(Math.max(8, point.y - 24), Math.max(8, vh - 320))
+      } else {
+        left = rect.right + 12
+        if (left + CARD_WIDTH > vw - 8) left = Math.max(8, rect.left - CARD_WIDTH - 12)
+        top = Math.min(Math.max(8, rect.top - 24), Math.max(8, vh - 320))
+      }
+      setPos({ left, top })
+    },
+    [followCursor]
+  )
 
   const load = useCallback(async () => {
     const id = Number(javId)
@@ -80,13 +92,22 @@ export default function JavHoverCard({
     }
   }, [javId])
 
-  const handleEnter = () => {
+  const handleEnter = (event) => {
     clearTimers()
-    place()
+    const point =
+      followCursor && event && Number.isFinite(event.clientX)
+        ? { x: event.clientX, y: event.clientY }
+        : null
+    place(point)
     openTimer.current = setTimeout(() => {
       setOpen(true)
       void load()
     }, OPEN_DELAY)
+  }
+
+  const handleMove = (event) => {
+    if (!followCursor || !open) return
+    place({ x: event.clientX, y: event.clientY })
   }
 
   const handleItemUpdated = useCallback(
@@ -239,6 +260,7 @@ export default function JavHoverCard({
         className={className}
         title={title}
         onMouseEnter={handleEnter}
+        onMouseMove={handleMove}
         onMouseLeave={handleLeave}
         onFocus={handleEnter}
         onBlur={handleLeave}
