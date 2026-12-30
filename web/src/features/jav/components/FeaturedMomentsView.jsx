@@ -1,15 +1,45 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import PlayArrowRoundedIcon from '@mui/icons-material/PlayArrowRounded'
+import AddRoundedIcon from '@mui/icons-material/AddRounded'
+import CloseRoundedIcon from '@mui/icons-material/CloseRounded'
+import EditOutlinedIcon from '@mui/icons-material/EditOutlined'
 import { Tooltip } from '@mui/material'
 import { fetchFeaturedMoments } from '@/features/jav/api'
 import JavHoverCard from '@/features/jav/components/JavHoverCard'
 import { getErrorMessage } from '@/utils/errors'
 import { zh } from '@/utils/i18n'
 
+const STORAGE_KEY = 'javboss.featured.groups'
+
+function loadGroups() {
+  try {
+    const raw = window.localStorage.getItem(STORAGE_KEY)
+    const parsed = raw ? JSON.parse(raw) : null
+    return {
+      groups: Array.isArray(parsed?.groups) ? parsed.groups : [],
+      assignments:
+        parsed?.assignments && typeof parsed.assignments === 'object' ? parsed.assignments : {},
+    }
+  } catch {
+    return { groups: [], assignments: {} }
+  }
+}
+
+function momentKey(item) {
+  return `${item.video_id}:${item.screenshot_name}`
+}
+
 export default function FeaturedMomentsView({ query = '', onPlayAtTime, onOpenItem }) {
   const [items, setItems] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
+  const [state, setState] = useState(loadGroups)
+  const [activeGroup, setActiveGroup] = useState('all')
+  const [creating, setCreating] = useState(false)
+  const [newName, setNewName] = useState('')
+  const [editingId, setEditingId] = useState(null)
+  const [editName, setEditName] = useState('')
+  const createInputRef = useRef(null)
 
   useEffect(() => {
     let cancelled = false
@@ -30,30 +60,222 @@ export default function FeaturedMomentsView({ query = '', onPlayAtTime, onOpenIt
     }
   }, [])
 
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state))
+    } catch {
+      // 存储不可用时仍允许本次会话内分组
+    }
+  }, [state])
+
+  useEffect(() => {
+    if (creating) createInputRef.current?.focus()
+  }, [creating])
+
+  const { groups, assignments } = state
+
+  const createGroup = () => {
+    const name = newName.trim()
+    if (!name) {
+      setCreating(false)
+      setNewName('')
+      return
+    }
+    const id = `g-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`
+    setState((current) => ({
+      ...current,
+      groups: [...current.groups, { id, name }],
+    }))
+    setNewName('')
+    setCreating(false)
+    setActiveGroup(id)
+  }
+
+  const renameGroup = (id) => {
+    const name = editName.trim()
+    if (name) {
+      setState((current) => ({
+        ...current,
+        groups: current.groups.map((group) => (group.id === id ? { ...group, name } : group)),
+      }))
+    }
+    setEditingId(null)
+    setEditName('')
+  }
+
+  const deleteGroup = (id) => {
+    setState((current) => {
+      const nextAssignments = { ...current.assignments }
+      Object.keys(nextAssignments).forEach((key) => {
+        if (nextAssignments[key] === id) delete nextAssignments[key]
+      })
+      return {
+        groups: current.groups.filter((group) => group.id !== id),
+        assignments: nextAssignments,
+      }
+    })
+    setActiveGroup((current) => (current === id ? 'all' : current))
+  }
+
+  const assign = (key, groupId) => {
+    setState((current) => {
+      const nextAssignments = { ...current.assignments }
+      if (groupId) nextAssignments[key] = groupId
+      else delete nextAssignments[key]
+      return { ...current, assignments: nextAssignments }
+    })
+  }
+
   const filtered = useMemo(() => {
     const needle = String(query || '').trim().toLowerCase()
-    if (!needle) return items
-    return items.filter((item) =>
-      [item.code, item.title, item.zh_title, item.filename, item.timestamp]
+    return items.filter((item) => {
+      const key = momentKey(item)
+      if (activeGroup === 'ungrouped' && assignments[key]) return false
+      if (activeGroup !== 'all' && activeGroup !== 'ungrouped' && assignments[key] !== activeGroup) {
+        return false
+      }
+      if (!needle) return true
+      return [item.code, item.title, item.zh_title, item.filename, item.timestamp]
         .filter(Boolean)
         .some((value) => String(value).toLowerCase().includes(needle))
-    )
-  }, [items, query])
+    })
+  }, [items, query, activeGroup, assignments])
+
+  const groupCounts = useMemo(() => {
+    const counts = { all: items.length, ungrouped: 0 }
+    groups.forEach((group) => {
+      counts[group.id] = 0
+    })
+    items.forEach((item) => {
+      const id = assignments[momentKey(item)]
+      if (id && counts[id] !== undefined) counts[id] += 1
+      else counts.ungrouped += 1
+    })
+    return counts
+  }, [items, groups, assignments])
 
   const play = (item) => {
     if (!item?.video) return
     onPlayAtTime?.(item.video, item.second)
   }
 
+  const chipClass = (active) =>
+    `inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs transition ${
+      active
+        ? 'bg-blue-600 text-white shadow-sm'
+        : 'border border-gray-200 bg-white text-gray-700 hover:border-gray-300 hover:bg-gray-50 dark:border-ui-border dark:bg-ui-surface dark:text-ui-secondary dark:hover:bg-ui-hover'
+    }`
+
   return (
     <section className="mx-auto w-full max-w-[1600px] px-4 py-5 sm:px-6">
-      <div className="mb-4 flex flex-wrap items-baseline gap-2">
+      <div className="mb-3 flex flex-wrap items-baseline gap-2">
         <h2 className="text-lg font-semibold text-gray-950 dark:text-ui-text">
           {zh('精选', 'Featured')}
         </h2>
         <span className="text-xs text-gray-500 dark:text-ui-faint">
           {zh(`${filtered.length} 个时刻`, `${filtered.length} moments`)}
         </span>
+      </div>
+
+      <div className="mb-4 flex flex-wrap items-center gap-1.5">
+        <button
+          type="button"
+          onClick={() => setActiveGroup('all')}
+          className={chipClass(activeGroup === 'all')}
+        >
+          <span>{zh('全部', 'All')}</span>
+          <span className={activeGroup === 'all' ? 'text-blue-100' : 'text-gray-400 dark:text-ui-faint'}>
+            {groupCounts.all}
+          </span>
+        </button>
+        <button
+          type="button"
+          onClick={() => setActiveGroup('ungrouped')}
+          className={chipClass(activeGroup === 'ungrouped')}
+        >
+          <span>{zh('未分组', 'Ungrouped')}</span>
+          <span className={activeGroup === 'ungrouped' ? 'text-blue-100' : 'text-gray-400 dark:text-ui-faint'}>
+            {groupCounts.ungrouped}
+          </span>
+        </button>
+        {groups.map((group) =>
+          editingId === group.id ? (
+            <input
+              key={group.id}
+              autoFocus
+              value={editName}
+              onChange={(event) => setEditName(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key === 'Enter') renameGroup(group.id)
+                if (event.key === 'Escape') setEditingId(null)
+              }}
+              onBlur={() => renameGroup(group.id)}
+              className="w-28 rounded-full border border-blue-400 bg-white px-2 py-1 text-xs outline-none dark:bg-ui-surface"
+            />
+          ) : (
+            <span key={group.id} className="inline-flex items-center gap-0.5">
+              <button
+                type="button"
+                onClick={() => setActiveGroup(group.id)}
+                className={chipClass(activeGroup === group.id)}
+              >
+                <span>{group.name}</span>
+                <span className={activeGroup === group.id ? 'text-blue-100' : 'text-gray-400 dark:text-ui-faint'}>
+                  {groupCounts[group.id] || 0}
+                </span>
+              </button>
+              <Tooltip title={zh('重命名分组', 'Rename group')}>
+                <button
+                  type="button"
+                  aria-label={zh('重命名分组', 'Rename group')}
+                  onClick={() => {
+                    setEditingId(group.id)
+                    setEditName(group.name)
+                  }}
+                  className="rounded-full p-0.5 text-gray-400 hover:bg-gray-100 hover:text-gray-700 dark:hover:bg-ui-hover dark:hover:text-ui-text"
+                >
+                  <EditOutlinedIcon sx={{ fontSize: 12 }} />
+                </button>
+              </Tooltip>
+              <Tooltip title={zh('删除分组', 'Delete group')}>
+                <button
+                  type="button"
+                  aria-label={zh('删除分组', 'Delete group')}
+                  onClick={() => deleteGroup(group.id)}
+                  className="rounded-full p-0.5 text-gray-400 hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-950 dark:hover:text-red-300"
+                >
+                  <CloseRoundedIcon sx={{ fontSize: 12 }} />
+                </button>
+              </Tooltip>
+            </span>
+          )
+        )}
+        {creating ? (
+          <input
+            ref={createInputRef}
+            value={newName}
+            onChange={(event) => setNewName(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === 'Enter') createGroup()
+              if (event.key === 'Escape') {
+                setCreating(false)
+                setNewName('')
+              }
+            }}
+            onBlur={createGroup}
+            placeholder={zh('输入分组名', 'Group name')}
+            className="w-28 rounded-full border border-blue-400 bg-white px-2.5 py-1 text-xs outline-none dark:bg-ui-surface"
+          />
+        ) : (
+          <button
+            type="button"
+            onClick={() => setCreating(true)}
+            className="inline-flex items-center gap-1 rounded-full border border-dashed border-gray-300 px-2.5 py-1 text-xs text-gray-600 hover:border-blue-400 hover:text-blue-600 dark:border-ui-border dark:text-ui-secondary dark:hover:text-blue-300"
+          >
+            <AddRoundedIcon sx={{ fontSize: 14 }} />
+            {zh('新建分组', 'New group')}
+          </button>
+        )}
       </div>
 
       {error ? (
@@ -76,8 +298,9 @@ export default function FeaturedMomentsView({ query = '', onPlayAtTime, onOpenIt
       ) : (
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
           {filtered.map((item) => {
-            const key = `${item.video_id}-${item.screenshot_name}`
+            const key = momentKey(item)
             const title = item.zh_title || item.title || item.code
+            const groupId = assignments[key] || ''
             return (
               <div
                 key={key}
@@ -117,16 +340,36 @@ export default function FeaturedMomentsView({ query = '', onPlayAtTime, onOpenIt
                   </div>
                 </div>
                 <div className="px-2 py-1.5">
-                  <JavHoverCard
-                    javId={item.jav_id}
-                    code={item.code}
-                    onOpenItem={onOpenItem}
-                    followCursor
-                    zIndex={2200}
-                    className="featured-moment-code relative block truncate text-xs font-semibold text-gray-900 dark:text-ui-text"
-                  >
-                    {item.code}
-                  </JavHoverCard>
+                  <div className="flex items-center justify-between gap-1">
+                    <JavHoverCard
+                      javId={item.jav_id}
+                      code={item.code}
+                      onOpenItem={onOpenItem}
+                      followCursor
+                      zIndex={2200}
+                      className="featured-moment-code relative block truncate text-xs font-semibold text-gray-900 dark:text-ui-text"
+                    >
+                      {item.code}
+                    </JavHoverCard>
+                    <select
+                      aria-label={zh('选择分组', 'Assign group')}
+                      value={groupId}
+                      onChange={(event) => assign(key, event.target.value)}
+                      onClick={(event) => event.stopPropagation()}
+                      className={`max-w-[5.5rem] shrink-0 rounded border px-1 py-0.5 text-[10px] outline-none ${
+                        groupId
+                          ? 'border-blue-300 bg-blue-50 text-blue-700 dark:border-blue-800 dark:bg-blue-950 dark:text-blue-300'
+                          : 'border-gray-200 bg-gray-50 text-gray-400 dark:border-ui-border dark:bg-ui-muted dark:text-ui-faint'
+                      }`}
+                    >
+                      <option value="">{zh('分组', 'Group')}</option>
+                      {groups.map((group) => (
+                        <option key={group.id} value={group.id}>
+                          {group.name}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
                   <div
                     className="truncate text-[11px] text-gray-500 dark:text-ui-faint"
                     title={title}

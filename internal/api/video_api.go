@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"math"
 	"net/http"
 	"net/url"
@@ -508,13 +509,74 @@ func resolveVideoPrimaryPath(ctx context.Context, video *models.Video) (string, 
 	return "", errors.New("video location missing")
 }
 
+// maxDirectStreamChunk caps a single HTTP Range response so open-ended browser
+// requests (bytes=0-) deliver small chunks instead of tens of megabytes at once.
+// Short explicit ranges are returned verbatim.
+const maxDirectStreamChunk = 4 << 20
+
+func parseDirectByteRange(header string, size int64) (int64, int64, error) {
+	if size <= 0 {
+		return 0, 0, errors.New("empty file")
+	}
+	spec := strings.TrimSpace(header)
+	if !strings.HasPrefix(spec, "bytes=") || strings.Contains(spec, ",") {
+		return 0, 0, errors.New("unsupported range")
+	}
+	spec = strings.TrimPrefix(spec, "bytes=")
+	startText, endText, ok := strings.Cut(spec, "-")
+	if !ok {
+		return 0, 0, errors.New("invalid range")
+	}
+	startText = strings.TrimSpace(startText)
+	endText = strings.TrimSpace(endText)
+	if startText == "" {
+		if endText == "" {
+			return 0, 0, errors.New("invalid range")
+		}
+		suffix, err := strconv.ParseInt(endText, 10, 64)
+		if err != nil || suffix <= 0 {
+			return 0, 0, errors.New("invalid suffix range")
+		}
+		start := size - suffix
+		if start < 0 {
+			start = 0
+		}
+		if start < size-maxDirectStreamChunk {
+			start = size - maxDirectStreamChunk
+		}
+		return start, size - 1, nil
+	}
+	start, err := strconv.ParseInt(startText, 10, 64)
+	if err != nil || start < 0 || start >= size {
+		return 0, 0, errors.New("invalid start")
+	}
+	end := size - 1
+	if endText != "" {
+		end, err = strconv.ParseInt(endText, 10, 64)
+		if err != nil || end < start || end >= size {
+			return 0, 0, errors.New("invalid end")
+		}
+	}
+	if end-start+1 > maxDirectStreamChunk {
+		end = start + maxDirectStreamChunk - 1
+	}
+	return start, end, nil
+}
+
 func serveVideoFile(c *gin.Context, fullPath string) {
-	if _, err := os.Stat(fullPath); err != nil {
+	file, err := os.Open(fullPath)
+	if err != nil {
 		if errors.Is(err, os.ErrNotExist) {
 			respondLocalizedError(c, http.StatusNotFound, "视频文件不存在", "Video file does not exist")
 			return
 		}
-		logging.Error("stat stream file error: %v", err)
+		logging.Error("open stream file error: %v", err)
+		respondLocalizedError(c, http.StatusInternalServerError, "读取视频文件失败", "Failed to read video file")
+		return
+	}
+	defer file.Close()
+	info, err := file.Stat()
+	if err != nil {
 		respondLocalizedError(c, http.StatusInternalServerError, "读取视频文件失败", "Failed to inspect video file")
 		return
 	}
@@ -525,7 +587,35 @@ func serveVideoFile(c *gin.Context, fullPath string) {
 	if mimeType := directMimeType(c.Query("container")); mimeType != "" {
 		c.Header("Content-Type", mimeType)
 	}
-	c.File(fullPath)
+	c.Header("Accept-Ranges", "bytes")
+	c.Header("Last-Modified", info.ModTime().UTC().Format(http.TimeFormat))
+
+	size := info.Size()
+	start, end := int64(0), size-1
+	if header := c.GetHeader("Range"); header != "" {
+		start, end, err = parseDirectByteRange(header, size)
+		if err != nil {
+			c.Header("Content-Range", fmt.Sprintf("bytes */%d", size))
+			c.Status(http.StatusRequestedRangeNotSatisfiable)
+			return
+		}
+		c.Header("Content-Range", fmt.Sprintf("bytes %d-%d/%d", start, end, size))
+		c.Status(http.StatusPartialContent)
+	} else {
+		c.Status(http.StatusOK)
+	}
+	length := end - start + 1
+	c.Header("Content-Length", strconv.FormatInt(length, 10))
+	if c.Request.Method == http.MethodHead || length <= 0 {
+		return
+	}
+	if _, err := file.Seek(start, io.SeekStart); err != nil {
+		logging.Error("seek stream file error: %v", err)
+		return
+	}
+	if _, err := io.CopyN(c.Writer, file, length); err != nil {
+		logging.Error("copy stream file error: %v", err)
+	}
 }
 
 func openVideoFile(c *gin.Context) {
