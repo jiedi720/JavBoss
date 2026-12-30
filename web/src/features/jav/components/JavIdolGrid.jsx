@@ -587,7 +587,7 @@ export function IdolCard({
         ) : null}
         <div className="flex min-w-0 items-baseline gap-1.5 leading-tight">
           <span
-            className={`group/code inline-flex min-w-0 max-w-[70%] items-baseline ${
+            className={`group/code inline-flex min-w-0 max-w-[70%] items-center ${
               blacklisted ? 'line-through decoration-red-500/80 decoration-[1.5px]' : ''
             }`}
             title={blacklisted ? zh(`${primaryName}（已拉黑）`, `${primaryName} (blacklisted)`) : primaryName}
@@ -606,7 +606,7 @@ export function IdolCard({
             ) : null}
           </span>
           {secondaryName ? (
-            <span className="group/code inline-flex min-w-0 flex-1 items-baseline">
+            <span className="group/code inline-flex min-w-0 flex-1 items-center">
               <span
                 className="min-w-0 truncate text-[11px] font-normal text-gray-500 dark:text-ui-faint"
                 title={secondaryName}
