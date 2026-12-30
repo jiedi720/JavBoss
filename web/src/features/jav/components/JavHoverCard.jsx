@@ -211,7 +211,8 @@ export default function JavHoverCard({
               top: pos.top,
               width: CARD_WIDTH,
               maxHeight: 'calc(100vh - 16px)',
-              overflow: 'hidden',
+              overflowX: 'hidden',
+              overflowY: 'auto',
               // 要低于 MUI 弹层/对话框（1300），否则编辑 JAV、视频管理会被卡片挡住；
               // 卡片里女优/片商悬浮卡是 1400，仍在本卡片之上。
               zIndex,

@@ -29,7 +29,16 @@ function momentKey(item) {
   return `${item.video_id}:${item.screenshot_name}`
 }
 
-export default function FeaturedMomentsView({ query = '', onPlayAtTime, onOpenItem }) {
+export default function FeaturedMomentsView({
+  query = '',
+  onPlayAtTime,
+  onOpenItem,
+  onOpenIdol,
+  onOpenStudio,
+  onOpenSeries,
+  onOpenTag,
+  cardActions,
+}) {
   const [items, setItems] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
@@ -345,6 +354,11 @@ export default function FeaturedMomentsView({ query = '', onPlayAtTime, onOpenIt
                       javId={item.jav_id}
                       code={item.code}
                       onOpenItem={onOpenItem}
+                      onOpenIdol={onOpenIdol}
+                      onOpenStudio={onOpenStudio}
+                      onOpenSeries={onOpenSeries}
+                      onOpenTag={onOpenTag}
+                      cardActions={cardActions}
                       followCursor
                       zIndex={2200}
                       className="featured-moment-code relative block truncate text-xs font-semibold text-gray-900 dark:text-ui-text"

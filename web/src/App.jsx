@@ -984,6 +984,13 @@ export default function App() {
                 query={featuredQuery}
                 onPlayAtTime={playVideoFromTime}
                 onOpenItem={openJavDetail}
+                onOpenIdol={(idol) => handleSelectIdol(idol)}
+                onOpenStudio={(studio) => handleSelectStudio(studio)}
+                onOpenSeries={(series) => handleSelectSeries(series)}
+                onOpenTag={(tag) => {
+                  handleJavTagClick(tag)
+                }}
+                cardActions={javCardActions}
               />
             ) : historyOpen ? (
               <JavHistoryView
