@@ -1422,3 +1422,10 @@ export async function scrapeRequest(path, options = {}) {
   if (!res.ok) throw await apiError(res)
   return res.status === 204 ? null : res.json()
 }
+
+export async function fetchFeaturedMoments(options = {}) {
+  const res = await apiFetch('/jav/featured-moments', { cache: 'no-store', ...options })
+  if (!res.ok) throw await apiError(res)
+  const data = await res.json()
+  return Array.isArray(data?.items) ? data.items : []
+}

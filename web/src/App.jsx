@@ -33,6 +33,7 @@ import BackToTopButton from '@/shared/ui/BackToTopButton'
 import JavTagFilter from '@/features/jav/components/JavTagFilter'
 import GlobalSearchModal from '@/app/layout/GlobalSearchModal'
 import JavHistoryView from '@/features/jav/components/JavHistoryView'
+import FeaturedMomentsView from '@/features/jav/components/FeaturedMomentsView'
 import JavStatsPage from '@/features/jav/components/JavStatsPage'
 import { IdolDetailNavigationContext } from '@/navigation/idolDetailNavigation'
 import {
@@ -208,6 +209,8 @@ export default function App() {
   const [globalSearchOpen, setGlobalSearchOpen] = useState(false)
   const [historyOpen, setHistoryOpen] = useState(false)
   const [historyQuery, setHistoryQuery] = useState('')
+  const [featuredOpen, setFeaturedOpen] = useState(false)
+  const [featuredQuery, setFeaturedQuery] = useState('')
   const [statsOpen, setStatsOpen] = useState(false)
   const [statsQuery, setStatsQuery] = useState('')
   const [javFilterPresets, setJavFilterPresets] = useState(() => readFilterPresets())
@@ -337,8 +340,14 @@ export default function App() {
 
   const isJavMode = viewMode === 'jav'
   // 统计页与历史页的顶栏搜索框驱动各自页内的过滤条件，而不是 JAV 列表的搜索
-  const standalonePageOpen = statsOpen || historyOpen
-  const topBarSearchInput = statsOpen ? statsQuery : historyOpen ? historyQuery : javSearchInput
+  const standalonePageOpen = statsOpen || historyOpen || featuredOpen
+  const topBarSearchInput = statsOpen
+    ? statsQuery
+    : historyOpen
+      ? historyQuery
+      : featuredOpen
+        ? featuredQuery
+        : javSearchInput
   useWebHotkeys({ isJavMode, waterfallModes, setJavQueryEditorOpen })
 
   useEffect(() => {
@@ -729,7 +738,9 @@ export default function App() {
   return (
     <div className="app-shell min-h-screen">
       <SideTabs
-        activeTab={historyOpen ? 'history' : statsOpen ? 'stats' : isJavMode ? javTab : 'video'}
+        activeTab={
+          historyOpen ? 'history' : featuredOpen ? 'featured' : statsOpen ? 'stats' : isJavMode ? javTab : 'video'
+        }
         buildJavPrefixUrl={(item) =>
           buildJavUrl({
             page: 1,
@@ -760,10 +771,17 @@ export default function App() {
         onOpenGlobalSearch={() => setGlobalSearchOpen(true)}
         onOpenHistory={() => {
           setStatsOpen(false)
+          setFeaturedOpen(false)
           setHistoryOpen(true)
+        }}
+        onOpenFeatured={() => {
+          setStatsOpen(false)
+          setHistoryOpen(false)
+          setFeaturedOpen(true)
         }}
         onOpenStats={() => {
           setHistoryOpen(false)
+          setFeaturedOpen(false)
           setStatsOpen(true)
         }}
         onOpenGlobalSettings={() => setGlobalSettingsOpen(true)}
@@ -773,6 +791,7 @@ export default function App() {
         onSelectTab={(tab) => {
           setHistoryOpen(false)
           setStatsOpen(false)
+          setFeaturedOpen(false)
           handleSelectSideTab(tab)
         }}
         showDirectorySetupHint={showDirectorySetupHint}
@@ -911,9 +930,11 @@ export default function App() {
             ? setStatsQuery
             : historyOpen
               ? setHistoryQuery
-              : isJavMode
-                ? setJavSearchInput
-                : setSearchInput
+              : featuredOpen
+                ? setFeaturedQuery
+                : isJavMode
+                  ? setJavSearchInput
+                  : setSearchInput
         }
         onSubmitSearch={
           standalonePageOpen
@@ -974,7 +995,12 @@ export default function App() {
               </div>
             )}
 
-            {historyOpen ? (
+            {featuredOpen ? (
+              <FeaturedMomentsView
+                query={featuredQuery}
+                onPlayAtTime={playVideoFromTime}
+              />
+            ) : historyOpen ? (
               <JavHistoryView
                 query={historyQuery}
                 cardActions={javCardActions}

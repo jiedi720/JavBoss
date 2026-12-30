@@ -11,6 +11,10 @@ type Store struct {
 	conn *gorm.DB
 }
 
+func (s *Store) DB() *gorm.DB {
+	return s.conn
+}
+
 func NewStore(conn *gorm.DB) *Store {
 	return &Store{conn: conn}
 }

@@ -15,6 +15,7 @@ import VideoLibraryOutlinedIcon from '@mui/icons-material/VideoLibraryOutlined'
 import { fetchJavPrefixes } from '@/features/jav/api'
 import JavPrefixModal from '@/features/jav/components/JavPrefixModal'
 import InsertChartOutlinedIcon from '@mui/icons-material/InsertChartOutlined'
+import AutoAwesomeRoundedIcon from '@mui/icons-material/AutoAwesomeRounded'
 import HistoryRoundedIcon from '@mui/icons-material/HistoryRounded'
 import SearchRoundedIcon from '@mui/icons-material/SearchRounded'
 
@@ -69,6 +70,7 @@ export default function SideTabs({
   onOpenDownload,
   onOpenStats,
   onOpenHistory,
+  onOpenFeatured,
   onOpenGlobalSettings,
   onOpenDisplaySettings,
   onOpenJavTagModal,
@@ -144,6 +146,12 @@ export default function SideTabs({
           icon={HistoryRoundedIcon}
           label={zh('历史', 'History')}
           onClick={() => onOpenHistory?.()}
+        />
+        <RailButton
+          active={activeTab === 'featured'}
+          icon={AutoAwesomeRoundedIcon}
+          label={zh('精选', 'Featured')}
+          onClick={() => onOpenFeatured?.()}
         />
         <div className="side-tabs__nav-tools">
           <RailButton

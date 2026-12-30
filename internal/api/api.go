@@ -117,6 +117,7 @@ func RegisterRoutes(router gin.IRoutes) {
 	router.GET("/jav/dmm-redirect", redirectJavDMM)
 	router.POST("/jav/javdb-cookie/test", testJavDBCookie)
 	router.GET("/jav/mgstage-redirect", redirectJavMgstage)
+	router.GET("/jav/featured-moments", handleJavFeaturedMoments)
 	router.GET("/jav/javdb-url", getJavJavDBURL)
 	router.GET("/jav/prefixes", listJavPrefixes)
 	router.GET("/jav/tags", listJavTags)
