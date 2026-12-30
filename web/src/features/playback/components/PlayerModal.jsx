@@ -103,6 +103,7 @@ export default function PlayerModal({
   const onCloseRef = useRef(onClose)
   const hotkeyMapRef = useRef(new Map())
   const screenshotInFlightRef = useRef(false)
+  const lastScreenshotAtRef = useRef(0)
   const screenshotNoticeTimerRef = useRef(null)
   const [playbackInfo, setPlaybackInfo] = useState(null)
   const [playbackError, setPlaybackError] = useState('')
@@ -416,6 +417,10 @@ export default function PlayerModal({
     const captureScreenshot = () => {
       const playback = activePlaybackRef.current
       if (!playback || screenshotInFlightRef.current) return
+      // Throttle bursts from rapid hotkey presses or automated seeks.
+      const now = Date.now()
+      if (now - lastScreenshotAtRef.current < 800) return
+      lastScreenshotAtRef.current = now
       const { video, locationId } = playback
       const second = Math.max(0, Number(player.currentTime()) || 0)
       const showNotice = (message, duration = 1600) => {
@@ -480,7 +485,7 @@ export default function PlayerModal({
         } else if (configured.action === PLAYER_HOTKEY_ACTIONS.VOLUME) {
           adjustVolume(configured.amount / 100)
         } else if (configured.action === PLAYER_HOTKEY_ACTIONS.SCREENSHOT) {
-          captureScreenshot()
+          if (!event.repeat) captureScreenshot()
         }
         return
       }
