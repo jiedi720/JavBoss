@@ -15,12 +15,20 @@ import { zh } from '@/utils/i18n'
 const STORAGE_KEY = 'javboss.featured.groups'
 const RANDOM_ORDER_KEY = 'javboss.featured.randomOrder'
 
-function loadRandomOrder() {
+function loadRandomOrders() {
   try {
     const parsed = JSON.parse(window.localStorage.getItem(RANDOM_ORDER_KEY) || 'null')
-    return Array.isArray(parsed) && parsed.length ? parsed : null
+    if (Array.isArray(parsed)) return parsed.length ? { all: parsed } : {}
+    if (parsed && typeof parsed === 'object') {
+      const result = {}
+      Object.entries(parsed).forEach(([key, value]) => {
+        if (Array.isArray(value) && value.length) result[key] = value
+      })
+      return result
+    }
+    return {}
   } catch {
-    return null
+    return {}
   }
 }
 
@@ -62,7 +70,7 @@ export default function FeaturedMomentsView({
   const [editingId, setEditingId] = useState(null)
   const [editName, setEditName] = useState('')
   const [selectedKeys, setSelectedKeys] = useState([])
-  const [randomOrder, setRandomOrder] = useState(loadRandomOrder)
+  const [randomOrders, setRandomOrders] = useState(loadRandomOrders)
   const createInputRef = useRef(null)
 
   useEffect(() => {
@@ -94,15 +102,18 @@ export default function FeaturedMomentsView({
 
   useEffect(() => {
     try {
-      if (randomOrder) {
-        window.localStorage.setItem(RANDOM_ORDER_KEY, JSON.stringify(randomOrder))
+      const entries = Object.entries(randomOrders).filter(
+        ([, value]) => Array.isArray(value) && value.length
+      )
+      if (entries.length) {
+        window.localStorage.setItem(RANDOM_ORDER_KEY, JSON.stringify(Object.fromEntries(entries)))
       } else {
         window.localStorage.removeItem(RANDOM_ORDER_KEY)
       }
     } catch {
       // 存储不可用时随机顺序仅在当前挂载内有效
     }
-  }, [randomOrder])
+  }, [randomOrders])
 
   useEffect(() => {
     if (creating) createInputRef.current?.focus()
@@ -150,6 +161,12 @@ export default function FeaturedMomentsView({
         assignments: nextAssignments,
       }
     })
+    setRandomOrders((current) => {
+      if (!(id in current)) return current
+      const next = { ...current }
+      delete next[id]
+      return next
+    })
     setActiveGroup((current) => (current === id ? 'all' : current))
   }
 
@@ -195,22 +212,35 @@ export default function FeaturedMomentsView({
     })
   }, [items, query, activeGroup, assignments])
 
+  const groupRandomOrder = randomOrders[activeGroup] || null
+
   const shuffleItems = () => {
-    const keys = items.map(momentKey)
+    const keys = filtered.map(momentKey)
     for (let i = keys.length - 1; i > 0; i -= 1) {
       const j = Math.floor(Math.random() * (i + 1))
       ;[keys[i], keys[j]] = [keys[j], keys[i]]
     }
-    setRandomOrder(keys)
+    setRandomOrders((current) => ({ ...current, [activeGroup]: keys }))
+  }
+
+  const restoreDefaultOrder = () => {
+    setRandomOrders((current) => {
+      if (!(activeGroup in current)) return current
+      const next = { ...current }
+      delete next[activeGroup]
+      return next
+    })
   }
 
   const displayItems = useMemo(() => {
-    if (!randomOrder) return filtered
-    const rank = new Map(randomOrder.map((key, index) => [key, index]))
+    if (!groupRandomOrder) return filtered
+    const rank = new Map(groupRandomOrder.map((key, index) => [key, index]))
     return [...filtered].sort(
-      (a, b) => (rank.get(momentKey(a)) ?? Number.MAX_SAFE_INTEGER) - (rank.get(momentKey(b)) ?? Number.MAX_SAFE_INTEGER)
+      (a, b) =>
+        (rank.get(momentKey(a)) ?? Number.MAX_SAFE_INTEGER) -
+        (rank.get(momentKey(b)) ?? Number.MAX_SAFE_INTEGER)
     )
-  }, [filtered, randomOrder])
+  }, [filtered, groupRandomOrder])
 
   const allFilteredSelected =
     filtered.length > 0 && filtered.every((item) => selectedKeys.includes(momentKey(item)))
@@ -271,7 +301,7 @@ export default function FeaturedMomentsView({
             type="button"
             onClick={shuffleItems}
             className={`inline-flex h-7 items-center gap-1 rounded-full px-2.5 text-xs font-medium transition ${
-              randomOrder
+              groupRandomOrder
                 ? 'bg-blue-600 text-white shadow-sm shadow-blue-500/25'
                 : 'border border-gray-200 bg-white text-gray-600 hover:border-blue-300 hover:bg-blue-50 hover:text-blue-600 dark:border-ui-border dark:bg-ui-surface dark:text-ui-secondary dark:hover:text-blue-300'
             }`}
@@ -281,9 +311,9 @@ export default function FeaturedMomentsView({
           </button>
           <button
             type="button"
-            onClick={() => setRandomOrder(null)}
+            onClick={restoreDefaultOrder}
             className={`inline-flex h-7 items-center gap-1 rounded-full px-2.5 text-xs font-medium transition ${
-              !randomOrder
+              !groupRandomOrder
                 ? 'bg-blue-600 text-white shadow-sm shadow-blue-500/25'
                 : 'border border-gray-200 bg-white text-gray-600 hover:border-blue-300 hover:bg-blue-50 hover:text-blue-600 dark:border-ui-border dark:bg-ui-surface dark:text-ui-secondary dark:hover:text-blue-300'
             }`}
