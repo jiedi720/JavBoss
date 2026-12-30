@@ -2381,7 +2381,7 @@ html.jb-cover-blur [data-jb-cover] {
   -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
   -webkit-mask-composite: xor;
   mask-composite: exclude;
-  animation: jb-history-missing-flow 4.5s ease-in-out infinite alternate;
+  animation: jb-history-missing-flow 2.2s ease-in-out infinite alternate;
   pointer-events: none;
 }
 
