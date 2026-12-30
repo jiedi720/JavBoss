@@ -602,6 +602,7 @@ export function IdolCard({
                 copiedTitle={zh('已复制', 'Copied')}
                 ariaLabel={zh(`复制日文原名 ${originalName}`, `Copy Japanese name ${originalName}`)}
                 copiedAriaLabel={zh('已复制名称', 'Name copied')}
+                extraClassName="translate-y-[3px]"
               />
             ) : null}
           </span>
@@ -620,6 +621,7 @@ export function IdolCard({
                   copiedTitle={zh('已复制', 'Copied')}
                   ariaLabel={zh(`复制日文原名 ${originalName}`, `Copy Japanese name ${originalName}`)}
                   copiedAriaLabel={zh('已复制名称', 'Name copied')}
+                  extraClassName="translate-y-[3px]"
                 />
               ) : null}
             </span>
