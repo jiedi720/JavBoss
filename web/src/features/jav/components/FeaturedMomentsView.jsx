@@ -47,7 +47,10 @@ function loadGroups() {
 }
 
 function momentKey(item) {
-  return `${item.video_id}:${item.screenshot_name}`
+  // 归类绑定到番号 + 截图文件：番号不变，换视频版本/换 video_id 后分组仍能对上
+  const code = String(item?.code || '').trim().toUpperCase()
+  const identity = code || String(item?.video_id || '')
+  return `${identity}:${item?.screenshot_name || item?.timestamp || ''}`
 }
 
 export default function FeaturedMomentsView({
@@ -79,7 +82,37 @@ export default function FeaturedMomentsView({
     setError('')
     fetchFeaturedMoments()
       .then((data) => {
-        if (!cancelled) setItems(data)
+        if (cancelled) return
+        setItems(data)
+        // 旧版按 video_id 存的归类/随机顺序迁移到「番号:截图」键
+        const keyMap = new Map()
+        data.forEach((item) => {
+          const legacy = `${item.video_id}:${item.screenshot_name}`
+          const next = momentKey(item)
+          if (legacy !== next) keyMap.set(legacy, next)
+        })
+        if (keyMap.size) {
+          setState((current) => {
+            let changed = false
+            const assignments = {}
+            Object.entries(current.assignments).forEach(([key, value]) => {
+              const next = keyMap.get(key) || key
+              if (next !== key) changed = true
+              assignments[next] = value
+            })
+            return changed ? { ...current, assignments } : current
+          })
+          setRandomOrders((current) => {
+            let changed = false
+            const next = {}
+            Object.entries(current).forEach(([groupKey, keys]) => {
+              const remapped = keys.map((key) => keyMap.get(key) || key)
+              if (remapped.some((key, index) => key !== keys[index])) changed = true
+              next[groupKey] = Array.from(new Set(remapped))
+            })
+            return changed ? next : current
+          })
+        }
       })
       .catch((err) => {
         if (!cancelled) setError(getErrorMessage(err))
