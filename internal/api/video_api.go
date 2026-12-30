@@ -272,8 +272,25 @@ func getVideoStreams(c *gin.Context) {
 
 	probe := util.AssessPlaybackSupport(mediaInfo)
 	info := buildPlaybackInfo(video, locationID, &probe)
+	if info.PreferredKind == "direct" && prefersHLSTranscodeForSdNtsc(mediaInfo, video.DurationSec) {
+		info.PreferredKind = "hls"
+	}
 	info.Chapters = mediaInfo.Chapters
 	c.JSON(http.StatusOK, info)
+}
+
+// prefersHLSTranscodeForSdNtsc routes older SD NTSC rips (640x480 @ 29.97fps,
+// H.264 Main with B-frame reordering) through the clean HLS transcode: Chrome's
+// native decoder judders on these while MPV plays them smoothly, and the HLS
+// segments preserve the exact 29.97fps frame pacing.
+func prefersHLSTranscodeForSdNtsc(mediaInfo *util.VideoMetadata, duration int64) bool {
+	if mediaInfo == nil || duration <= 300 {
+		return false
+	}
+	return strings.EqualFold(mediaInfo.VideoCodec, "h264") &&
+		mediaInfo.Width > 0 && mediaInfo.Width <= 640 &&
+		mediaInfo.Height > 0 && mediaInfo.Height <= 480 &&
+		mediaInfo.FPS > 29.9 && mediaInfo.FPS < 30.05
 }
 
 func buildPlaybackInfo(video *models.Video, locationID int64, probe *util.PlaybackProbeResult) playbackInfo {
