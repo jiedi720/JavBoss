@@ -1,7 +1,9 @@
 package screenshot
 
 import (
+	"bytes"
 	"context"
+	"encoding/binary"
 	"errors"
 	"fmt"
 	"math"
@@ -529,7 +531,42 @@ func captureFile(ctx context.Context, videoPath string, second float64, outputPa
 			return errors.New("mpv produced no screenshot image")
 		}
 	}
-	return moveScreenshot(shotPath, outputPath)
+	if err := moveScreenshot(shotPath, outputPath); err != nil {
+		return err
+	}
+	if !preview {
+		if err := writeScreenshotTimeComment(outputPath, second); err != nil {
+			logging.Error("write screenshot time comment error: %v", err)
+		}
+	}
+	return nil
+}
+
+// writeScreenshotTimeComment embeds the video timestamp and wall-clock capture
+// time into the JPEG COM marker so the time survives file copies or renames.
+func writeScreenshotTimeComment(path string, second float64) error {
+	if !strings.EqualFold(filepath.Ext(path), ".jpg") && !strings.EqualFold(filepath.Ext(path), ".jpeg") {
+		return nil
+	}
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return err
+	}
+	if len(data) < 4 || data[0] != 0xff || data[1] != 0xd8 {
+		return errors.New("not a JPEG image")
+	}
+	comment := fmt.Sprintf(
+		"JavBoss|video_time=%s|captured_at=%s",
+		formatScreenshotTimestamp(second),
+		time.Now().Format(time.RFC3339),
+	)
+	payload := append([]byte(comment), 0)
+	marker := make([]byte, 4+len(payload))
+	marker[0], marker[1] = 0xff, 0xfe
+	binary.BigEndian.PutUint16(marker[2:4], uint16(len(payload)+2))
+	copy(marker[4:], payload)
+	out := bytes.Join([][]byte{data[:2], marker, data[2:]}, nil)
+	return os.WriteFile(path, out, 0o644)
 }
 
 func runFFmpegScreenshotArgs(ctx context.Context, ffmpegPath string, args []string, outputPath string) error {
@@ -584,6 +621,22 @@ func buildMPVScreenshotArgs(second float64, tempDir string, videoPath string, pr
 func previewDecodeThreads() string {
 	// Share the CPU budget between the two possible preview jobs.
 	return strconv.Itoa(max(1, min(4, runtime.GOMAXPROCS(0)/2)))
+}
+
+func formatScreenshotTimestamp(second float64) string {
+	totalMillis := int64(second*1000 + 0.5)
+	if totalMillis < 0 {
+		totalMillis = 0
+	}
+	totalSeconds := totalMillis / 1000
+	millis := totalMillis % 1000
+	hours := totalSeconds / 3600
+	minutes := (totalSeconds % 3600) / 60
+	seconds := totalSeconds % 60
+	if millis > 0 {
+		return fmt.Sprintf("%02d:%02d:%02d.%03d", hours, minutes, seconds, millis)
+	}
+	return fmt.Sprintf("%02d:%02d:%02d", hours, minutes, seconds)
 }
 
 func formatScreenshotSecond(second float64) string {

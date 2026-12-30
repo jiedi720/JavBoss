@@ -199,6 +199,7 @@ type videoScreenshotInfo struct {
 	Name       string    `json:"name"`
 	URL        string    `json:"url"`
 	Size       int64     `json:"size"`
+	Second     float64   `json:"second"`
 	ModifiedAt time.Time `json:"modified_at"`
 	IsCover    bool      `json:"is_cover"`
 }
@@ -2029,6 +2030,7 @@ func createVideoScreenshot(c *gin.Context) {
 		Name:       name,
 		URL:        imageURL,
 		Size:       info.Size(),
+		Second:     req.Second,
 		ModifiedAt: info.ModTime(),
 	})
 }

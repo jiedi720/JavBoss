@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import PlayArrowRoundedIcon from '@mui/icons-material/PlayArrowRounded'
 import AddRoundedIcon from '@mui/icons-material/AddRounded'
+import FolderRoundedIcon from '@mui/icons-material/FolderRounded'
 import CloseRoundedIcon from '@mui/icons-material/CloseRounded'
 import EditOutlinedIcon from '@mui/icons-material/EditOutlined'
 import { Tooltip } from '@mui/material'
@@ -169,10 +170,15 @@ export default function FeaturedMomentsView({
   }
 
   const chipClass = (active) =>
-    `inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs transition ${
+    `inline-flex h-7 items-center gap-1.5 rounded-full px-3 text-xs font-medium transition-all duration-200 ${
       active
-        ? 'bg-blue-600 text-white shadow-sm'
-        : 'border border-gray-200 bg-white text-gray-700 hover:border-gray-300 hover:bg-gray-50 dark:border-ui-border dark:bg-ui-surface dark:text-ui-secondary dark:hover:bg-ui-hover'
+        ? 'bg-gradient-to-r from-blue-600 to-indigo-500 text-white shadow-sm shadow-blue-500/25'
+        : 'border border-gray-200/90 bg-white/90 text-gray-700 hover:border-blue-300 hover:bg-blue-50/70 hover:text-blue-700 dark:border-ui-border dark:bg-ui-surface dark:text-ui-secondary dark:hover:border-blue-800 dark:hover:bg-blue-950/40 dark:hover:text-blue-300'
+    }`
+
+  const countClass = (active) =>
+    `rounded-full px-1.5 py-0.5 text-[10px] font-semibold leading-none tabular-nums transition-opacity duration-200 ${
+      active ? 'bg-white/20 text-white' : 'bg-gray-100 text-gray-500 dark:bg-ui-muted dark:text-ui-faint'
     }`
 
   return (
@@ -186,16 +192,14 @@ export default function FeaturedMomentsView({
         </span>
       </div>
 
-      <div className="mb-4 flex flex-wrap items-center gap-1.5">
+      <div className="mb-4 flex flex-wrap items-center gap-2 rounded-xl border border-gray-200/80 bg-gray-50/70 px-2.5 py-2 dark:border-ui-border dark:bg-ui-surface/60">
         <button
           type="button"
           onClick={() => setActiveGroup('all')}
           className={chipClass(activeGroup === 'all')}
         >
           <span>{zh('全部', 'All')}</span>
-          <span className={activeGroup === 'all' ? 'text-blue-100' : 'text-gray-400 dark:text-ui-faint'}>
-            {groupCounts.all}
-          </span>
+          <span className={countClass(activeGroup === 'all')}>{groupCounts.all}</span>
         </button>
         <button
           type="button"
@@ -203,9 +207,7 @@ export default function FeaturedMomentsView({
           className={chipClass(activeGroup === 'ungrouped')}
         >
           <span>{zh('未分组', 'Ungrouped')}</span>
-          <span className={activeGroup === 'ungrouped' ? 'text-blue-100' : 'text-gray-400 dark:text-ui-faint'}>
-            {groupCounts.ungrouped}
-          </span>
+          <span className={countClass(activeGroup === 'ungrouped')}>{groupCounts.ungrouped}</span>
         </button>
         {groups.map((group) =>
           editingId === group.id ? (
@@ -219,44 +221,57 @@ export default function FeaturedMomentsView({
                 if (event.key === 'Escape') setEditingId(null)
               }}
               onBlur={() => renameGroup(group.id)}
-              className="w-28 rounded-full border border-blue-400 bg-white px-2 py-1 text-xs outline-none dark:bg-ui-surface"
+              className="h-7 w-28 rounded-full border border-blue-400 bg-white px-3 text-xs outline-none ring-2 ring-blue-500/15 dark:bg-ui-surface"
             />
           ) : (
-            <span key={group.id} className="inline-flex items-center gap-0.5">
+            <div key={group.id} className="group/grp relative inline-flex items-center">
               <button
                 type="button"
                 onClick={() => setActiveGroup(group.id)}
-                className={chipClass(activeGroup === group.id)}
+                className={`${chipClass(activeGroup === group.id)} pr-7`}
               >
-                <span>{group.name}</span>
-                <span className={activeGroup === group.id ? 'text-blue-100' : 'text-gray-400 dark:text-ui-faint'}>
+                <FolderRoundedIcon sx={{ fontSize: 13 }} />
+                <span className="max-w-[9rem] truncate">{group.name}</span>
+                <span
+                  className={`${countClass(activeGroup === group.id)} group-hover/grp:opacity-0`}
+                >
                   {groupCounts[group.id] || 0}
                 </span>
               </button>
-              <Tooltip title={zh('重命名分组', 'Rename group')}>
-                <button
-                  type="button"
-                  aria-label={zh('重命名分组', 'Rename group')}
-                  onClick={() => {
-                    setEditingId(group.id)
-                    setEditName(group.name)
-                  }}
-                  className="rounded-full p-0.5 text-gray-400 hover:bg-gray-100 hover:text-gray-700 dark:hover:bg-ui-hover dark:hover:text-ui-text"
-                >
-                  <EditOutlinedIcon sx={{ fontSize: 12 }} />
-                </button>
-              </Tooltip>
-              <Tooltip title={zh('删除分组', 'Delete group')}>
-                <button
-                  type="button"
-                  aria-label={zh('删除分组', 'Delete group')}
-                  onClick={() => deleteGroup(group.id)}
-                  className="rounded-full p-0.5 text-gray-400 hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-950 dark:hover:text-red-300"
-                >
-                  <CloseRoundedIcon sx={{ fontSize: 12 }} />
-                </button>
-              </Tooltip>
-            </span>
+              <div className="pointer-events-none absolute right-1 top-1/2 flex -translate-y-1/2 items-center gap-0.5 opacity-0 transition-opacity duration-200 group-hover/grp:pointer-events-auto group-hover/grp:opacity-100 focus-within:pointer-events-auto focus-within:opacity-100">
+                <Tooltip title={zh('重命名分组', 'Rename group')}>
+                  <button
+                    type="button"
+                    aria-label={zh('重命名分组', 'Rename group')}
+                    onClick={() => {
+                      setEditingId(group.id)
+                      setEditName(group.name)
+                    }}
+                    className={`flex h-5 w-5 items-center justify-center rounded-full transition ${
+                      activeGroup === group.id
+                        ? 'text-white/90 hover:bg-white/20 hover:text-white'
+                        : 'text-gray-400 hover:bg-blue-100 hover:text-blue-600 dark:hover:bg-blue-950 dark:hover:text-blue-300'
+                    }`}
+                  >
+                    <EditOutlinedIcon sx={{ fontSize: 12 }} />
+                  </button>
+                </Tooltip>
+                <Tooltip title={zh('删除分组', 'Delete group')}>
+                  <button
+                    type="button"
+                    aria-label={zh('删除分组', 'Delete group')}
+                    onClick={() => deleteGroup(group.id)}
+                    className={`flex h-5 w-5 items-center justify-center rounded-full transition ${
+                      activeGroup === group.id
+                        ? 'text-white/90 hover:bg-red-400/30 hover:text-white'
+                        : 'text-gray-400 hover:bg-red-100 hover:text-red-600 dark:hover:bg-red-950 dark:hover:text-red-300'
+                    }`}
+                  >
+                    <CloseRoundedIcon sx={{ fontSize: 12 }} />
+                  </button>
+                </Tooltip>
+              </div>
+            </div>
           )
         )}
         {creating ? (
@@ -273,13 +288,13 @@ export default function FeaturedMomentsView({
             }}
             onBlur={createGroup}
             placeholder={zh('输入分组名', 'Group name')}
-            className="w-28 rounded-full border border-blue-400 bg-white px-2.5 py-1 text-xs outline-none dark:bg-ui-surface"
+            className="h-7 w-28 rounded-full border border-blue-400 bg-white px-3 text-xs outline-none ring-2 ring-blue-500/15 dark:bg-ui-surface"
           />
         ) : (
           <button
             type="button"
             onClick={() => setCreating(true)}
-            className="inline-flex items-center gap-1 rounded-full border border-dashed border-gray-300 px-2.5 py-1 text-xs text-gray-600 hover:border-blue-400 hover:text-blue-600 dark:border-ui-border dark:text-ui-secondary dark:hover:text-blue-300"
+            className="inline-flex h-7 items-center gap-1 rounded-full border border-dashed border-gray-300 px-3 text-xs font-medium text-gray-500 transition hover:border-blue-400 hover:bg-blue-50/60 hover:text-blue-600 dark:border-ui-border dark:text-ui-secondary dark:hover:border-blue-700 dark:hover:bg-blue-950/40 dark:hover:text-blue-300"
           >
             <AddRoundedIcon sx={{ fontSize: 14 }} />
             {zh('新建分组', 'New group')}
