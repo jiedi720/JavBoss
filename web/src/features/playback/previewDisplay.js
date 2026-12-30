@@ -178,6 +178,13 @@ export function registerPreviewDisplay(videojs) {
       const left = `${Math.max(0, Math.min(position - width / 2, rect.width - width)) - position}px`
       this.image.style.width = `${width}px`
       this.image.style.left = left
+      // 章节名提示与预览图同宽、同左对齐，放在预览图上方不重叠
+      const tooltip = this.el()?.querySelector('.vjs-time-tooltip')
+      if (tooltip) {
+        tooltip.style.width = `${width}px`
+        tooltip.style.left = left
+        tooltip.style.transform = 'none'
+      }
       if (this.placeholder) {
         this.placeholder.style.width = `${width}px`
         this.placeholder.style.left = left

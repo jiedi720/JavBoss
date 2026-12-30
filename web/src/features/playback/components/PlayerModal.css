@@ -290,11 +290,13 @@
   text-align: center;
 }
 
-/* 章节/进度条悬停提示按底边固定在进度条上方，多行章节名也不压住进度条 */
+/* 章节/进度条悬停提示：与预览图同宽并位于预览图上方，不再压住进度条或预览图 */
 .player-shell .video-js .vjs-mouse-display .vjs-time-tooltip {
   top: auto !important;
-  bottom: 24px !important;
-  max-width: min(320px, calc(100vw - 24px));
+  bottom: 142px !important;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.3;
 }
 
 .player-shell .player-seek-chapters {
