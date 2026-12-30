@@ -27,6 +27,7 @@ var lookupJavCacheKeyVersionByProvider = map[Provider]string{
 	ProviderThePornDB:   "v2",
 	ProviderJPHoo:       "v3", // Use original actor names from the English work page.
 	ProviderMachoAV:     "v1",
+	ProviderAVChecker:   "v1",
 	ProviderAirAV:       "v1", // Skip stale detail links before caching a miss.
 	ProviderR18Dev:      "v1", // Only metadata from the DVD detail endpoint.
 	ProviderAVBase:      "v2", // Resolve prefixed work ids through search; split male cast.

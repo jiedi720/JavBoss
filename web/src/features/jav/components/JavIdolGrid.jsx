@@ -103,6 +103,14 @@ export function buildIdolExternalLinks(item, gender) {
     newRow: true,
   }
 
+  const avcheckerLink = {
+    key: 'avchecker',
+    name: 'AV共演チェッカー',
+    href: `https://av-checker.com/?s=${encodedName}`,
+    icon: '/ico/avchecker.svg',
+    newRow: true,
+  }
+
   // Male actors: avdanyuwiki first (it states the male cast), then JavDB, then
   // AVBase — the order the profile lookups are meant to run in.
   if (isMale) {
@@ -124,6 +132,7 @@ export function buildIdolExternalLinks(item, gender) {
       },
       wikipediaLink,
       googleLink,
+      avcheckerLink,
     ]
   }
 
@@ -167,6 +176,7 @@ export function buildIdolExternalLinks(item, gender) {
     },
     wikipediaLink,
     googleLink,
+    avcheckerLink,
     ltxlibLink,
     mteamLink,
   ]
@@ -963,14 +973,24 @@ export function JavIdolEditModal({
                 </>
               )}
               {terms.male ? (
-                <TextField
-                  className="min-w-0 flex-1"
-                  label={zh('身高', 'Height')}
-                  value={form.height_cm}
-                  type="number"
-                  min="1"
-                  onChange={(value) => setField('height_cm', value)}
-                />
+                <>
+                  <TextField
+                    className="min-w-0 flex-1"
+                    label={zh('身高', 'Height')}
+                    value={form.height_cm}
+                    type="number"
+                    min="1"
+                    onChange={(value) => setField('height_cm', value)}
+                  />
+                  <TextField
+                    className="min-w-0 flex-1"
+                    label={zh('体重', 'Weight')}
+                    value={form.weight_kg}
+                    type="number"
+                    min="1"
+                    onChange={(value) => setField('weight_kg', value)}
+                  />
+                </>
               ) : null}
             </div>
             {!terms.male && (
@@ -1389,6 +1409,7 @@ function buildIdolEditForm(item) {
     roman_name: String(item?.roman_name || ''),
     chinese_name: String(item?.chinese_name || ''),
     height_cm: valueToInput(item?.height_cm),
+    weight_kg: valueToInput(item?.weight_kg),
     birth_date: formatBirthDate(item?.birth_date),
     bust: valueToInput(item?.bust),
     waist: valueToInput(item?.waist),
@@ -1408,6 +1429,7 @@ function buildIdolEditPayload(form) {
     roman_name: String(form.roman_name || '').trim(),
     chinese_name: String(form.chinese_name || '').trim(),
     height_cm: parseNullableInt(form.height_cm),
+    weight_kg: parseNullableInt(form.weight_kg),
     birth_date: String(form.birth_date || '').trim() || null,
     bust: parseNullableInt(form.bust),
     waist: parseNullableInt(form.waist),

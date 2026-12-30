@@ -18,6 +18,7 @@ import (
 	dbpkg "javboss/internal/db"
 	"javboss/internal/jav/enrichment"
 	"javboss/internal/jav/scrape"
+	"javboss/internal/jav/scrape/avchecker"
 	"javboss/internal/jav/scrape/cover"
 	"javboss/internal/jav/scrape/machoav"
 	"javboss/internal/models"
@@ -248,6 +249,13 @@ func buildRescrapeResponse(ctx context.Context, item *models.Jav, info *scrape.J
 			maleActors = names
 			sources["male_actors"] = "machoav"
 		}
+		// macho-av 没有结果时，用 av-checker.com 明确标注的男优名单补全。
+		if len(maleActors) == 0 {
+			if names := avcheckerMaleActors(ctx, code, femaleActors); len(names) > 0 {
+				maleActors = names
+				sources["male_actors"] = "avchecker"
+			}
+		}
 	}
 	if info != nil && prefersAvWikiCast(code) {
 		names := avWikiCastNames(ctx, code)
@@ -351,6 +359,36 @@ func machoAVMaleActors(ctx context.Context, code string, femaleActors []string) 
 		return nil
 	}
 	names := scrape.FilterActorNames(info.Actors)
+	if len(names) == 0 {
+		return nil
+	}
+	known, err := dbpkg.Default().KnownFemaleIdolNames(ctx, names)
+	if err != nil {
+		return nil
+	}
+	for _, name := range femaleActors {
+		if strings.TrimSpace(name) != "" {
+			known[name] = true
+		}
+	}
+	male := make([]string, 0, len(names))
+	for _, name := range names {
+		if !known[name] {
+			male = append(male, name)
+		}
+	}
+	return male
+}
+
+// avcheckerMaleActors reads the explicitly labelled male cast from av-checker.com.
+func avcheckerMaleActors(ctx context.Context, code string, femaleActors []string) []string {
+	lookupCtx, cancel := context.WithTimeout(ctx, 30*time.Second)
+	defer cancel()
+	info, err := avchecker.New(nil).LookupJavByCode(lookupCtx, code)
+	if err != nil || info == nil || len(info.MaleActors) == 0 {
+		return nil
+	}
+	names := scrape.FilterActorNames(info.MaleActors)
 	if len(names) == 0 {
 		return nil
 	}

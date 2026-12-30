@@ -277,6 +277,7 @@ func updateJavIdol(c *gin.Context) {
 		RomanName   string   `json:"roman_name"`
 		ChineseName string   `json:"chinese_name"`
 		HeightCM    *int     `json:"height_cm"`
+		WeightKG    *int     `json:"weight_kg"`
 		BirthDate   *string  `json:"birth_date"`
 		Bust        *int     `json:"bust"`
 		Waist       *int     `json:"waist"`
@@ -313,6 +314,7 @@ func updateJavIdol(c *gin.Context) {
 		RomanName:      req.RomanName,
 		ChineseName:    req.ChineseName,
 		HeightCM:       req.HeightCM,
+		WeightKG:       req.WeightKG,
 		BirthDate:      birthDate,
 		Bust:           req.Bust,
 		Waist:          req.Waist,

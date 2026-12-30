@@ -303,6 +303,8 @@ func availabilitySample(provider Provider) string {
 		return "BF-557"
 	case ProviderR18Dev:
 		return "IPX-398"
+	case ProviderAVChecker:
+		return "ABP-551"
 	default:
 		return "SSIS-001"
 	}
@@ -337,6 +339,8 @@ func availabilitySampleURL(provider Provider, sample string) string {
 		return "https://www.10musume.com/moviepages/" + sample + "/index.html"
 	case ProviderMachoAV:
 		return "https://macho-av.net/" + strings.ToLower(sample) + "/"
+	case ProviderAVChecker:
+		return "https://av-checker.com/work/" + strings.ToLower(sample) + "/"
 	case ProviderFaleno:
 		slug := strings.ToLower(strings.NewReplacer("-", "", "_", "", " ", "").Replace(sample))
 		return "https://faleno.jp/top/works/" + slug + "/"

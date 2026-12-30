@@ -210,6 +210,7 @@ type JavIdol struct {
 	RomanName     string     `json:"roman_name"`
 	ChineseName   string     `json:"chinese_name"`
 	HeightCM      *int       `json:"height_cm"`
+	WeightKG      *int       `json:"weight_kg"`
 	BirthDate     *time.Time `json:"birth_date"`
 	Bust          *int       `json:"bust"`
 	Waist         *int       `json:"waist"`

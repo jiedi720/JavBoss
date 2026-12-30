@@ -40,6 +40,7 @@ const providerNames = {
   freejavbt: 'FreeJavBT',
   r18dev: 'R18.dev',
   machoav: 'マッチョAV図鑑',
+  avchecker: 'AV共演チェッカー',
   javranking: 'JavRanking',
 }
 

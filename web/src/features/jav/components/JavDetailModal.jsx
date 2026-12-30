@@ -1108,6 +1108,7 @@ export default function JavDetailModal({
         backdropColor="rgba(2, 6, 23, 0.7)"
         className="p-3 sm:p-6"
         contentClassName="flex max-h-[92vh] w-full max-w-[90rem] flex-col overflow-hidden rounded-xl bg-white dark:bg-ui-surface shadow-2xl"
+        contentProps={{ onClick: (event) => event.stopPropagation() }}
         onClose={onClose}
         zIndex={1300}
       >

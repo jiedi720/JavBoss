@@ -32,12 +32,18 @@ func TestPersistedProviderIdentities(t *testing.T) {
 		{Provider10Musume, 21, "10musume"},
 		{ProviderHeyzo, 22, "heyzo"},
 		{ProviderFaleno, 23, "faleno"},
+		{ProviderAVDanyu, 24, "avdanyuwiki"},
+		{ProviderJPHoo, 25, "jphoo"},
+		{ProviderMachoAV, 26, "machoav"},
+		{ProviderAirAV, 27, "airav"},
+		{ProviderR18Dev, 28, "r18dev"},
+		{ProviderAVChecker, 29, "avchecker"},
 	} {
 		if int(tc.provider) != tc.id || tc.provider.String() != tc.name || ParseProvider(tc.id) != tc.provider {
 			t.Errorf("provider %s no longer matches persisted identity %d/%s", tc.provider, tc.id, tc.name)
 		}
 	}
-	for _, id := range []int{-1, 24, 100} {
+	for _, id := range []int{-1, 100} {
 		if ParseProvider(id) != ProviderUnknown {
 			t.Errorf("unknown id %d accepted", id)
 		}

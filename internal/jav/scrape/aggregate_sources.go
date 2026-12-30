@@ -174,6 +174,7 @@ var sourceToProvider = map[string]Provider{
 	SourceAirav:       ProviderAirAV,
 	SourceR18Dev:      ProviderR18Dev,
 	"machoav":         ProviderMachoAV,
+	"avchecker":       ProviderAVChecker,
 }
 
 // ProviderForSource resolves a configured source to a usable provider.

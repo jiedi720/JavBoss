@@ -139,6 +139,7 @@ type JavIdolUpdateInput struct {
 	RomanName   string
 	ChineseName string
 	HeightCM    *int
+	WeightKG    *int
 	BirthDate   *time.Time
 	Bust        *int
 	Waist       *int
@@ -2827,6 +2828,7 @@ type JavIdolSummary struct {
 	RomanName     string     `json:"roman_name"`
 	ChineseName   string     `json:"chinese_name"`
 	HeightCM      *int       `json:"height_cm"`
+	WeightKG      *int       `json:"weight_kg"`
 	BirthDate     *time.Time `json:"birth_date"`
 	Bust          *int       `json:"bust"`
 	Waist         *int       `json:"waist"`
@@ -3048,7 +3050,7 @@ func (store *Store) GetJavIdolSummary(ctx context.Context, idolID int64, directo
 	}
 	tx := store.conn.WithContext(ctx).
 		Table("jav_idol ji").
-		Select("ji.id, ji.gender, ji.name, ji.roman_name, ji.chinese_name, ji.height_cm, ji.birth_date, ji.bust, ji.waist, ji.hips, ji.cup, ji.debut_year, ji.retire_year, COALESCE(idol_work_counts.work_count, 0) AS work_count, ji.cover_jav_id, ji.cover_image, COALESCE(NULLIF(cover_jav.code, ''), solo_idols.cover_code) AS cover_code, COALESCE(ji.cover_crop_left, 0.53) AS cover_crop_left, ji.cover_crop_top, COALESCE(favorite_counts.favorite_count, 0) AS favorite_count").
+		Select("ji.id, ji.gender, ji.name, ji.roman_name, ji.chinese_name, ji.height_cm, ji.weight_kg, ji.birth_date, ji.bust, ji.waist, ji.hips, ji.cup, ji.debut_year, ji.retire_year, COALESCE(idol_work_counts.work_count, 0) AS work_count, ji.cover_jav_id, ji.cover_image, COALESCE(NULLIF(cover_jav.code, ''), solo_idols.cover_code) AS cover_code, COALESCE(ji.cover_crop_left, 0.53) AS cover_crop_left, ji.cover_crop_top, COALESCE(favorite_counts.favorite_count, 0) AS favorite_count").
 		Joins("LEFT JOIN (?) idol_work_counts ON idol_work_counts.jav_idol_id = ji.id", store.buildVisibleIdolWorkCountQuery(ctx, directoryIDs)).
 		Joins("LEFT JOIN (?) solo_idols ON solo_idols.jav_idol_id = ji.id", store.buildVisibleIdolCoverQuery(ctx, directoryIDs, actorGender)).
 		Joins("LEFT JOIN jav cover_jav ON cover_jav.id = ji.cover_jav_id").
@@ -3141,7 +3143,7 @@ func (store *Store) ListJavIdolOptions(ctx context.Context, search string, limit
 	if requestedGender == models.ActorGenderMale {
 		optionsOrder = "COALESCE(idol_work_counts.work_count, 0) DESC, ji.name ASC, ji.id ASC"
 	}
-	itemQuery := base.Select("ji.id, ji.gender, ji.name, ji.roman_name, ji.chinese_name, ji.height_cm, ji.birth_date, ji.bust, ji.waist, ji.hips, ji.cup, ji.debut_year, ji.retire_year, COALESCE(idol_work_counts.work_count, 0) AS work_count, COALESCE(ji.cover_crop_left, 0.53) AS cover_crop_left, ji.cover_crop_top")
+	itemQuery := base.Select("ji.id, ji.gender, ji.name, ji.roman_name, ji.chinese_name, ji.height_cm, ji.weight_kg, ji.birth_date, ji.bust, ji.waist, ji.hips, ji.cup, ji.debut_year, ji.retire_year, COALESCE(idol_work_counts.work_count, 0) AS work_count, COALESCE(ji.cover_crop_left, 0.53) AS cover_crop_left, ji.cover_crop_top")
 	if requestedGender != models.ActorGenderMale {
 		itemQuery = itemQuery.Joins("LEFT JOIN (?) idol_work_counts ON idol_work_counts.jav_idol_id = ji.id", store.buildVisibleIdolWorkCountQuery(ctx, directoryIDs))
 	}
@@ -3222,8 +3224,8 @@ func (store *Store) ListJavIdols(ctx context.Context, search, sort string, limit
 	base = applyJavIdolFilters(base, filters, filterDate)
 	if err := base.
 		Joins("LEFT JOIN jav cover_jav ON cover_jav.id = ji.cover_jav_id").
-		Select("ji.id, ji.gender, ji.name, ji.roman_name, ji.chinese_name, ji.height_cm, ji.birth_date, ji.bust, ji.waist, ji.hips, ji.cup, ji.debut_year, ji.retire_year, COUNT(DISTINCT j.id) AS work_count, ji.cover_jav_id, ji.cover_image, COALESCE(NULLIF(cover_jav.code, ''), solo_idols.cover_code) AS cover_code, COALESCE(ji.cover_crop_left, 0.53) AS cover_crop_left, ji.cover_crop_top, COALESCE(favorite_counts.favorite_count, 0) AS favorite_count").
-		Group("ji.id, ji.gender, ji.name, ji.roman_name, ji.chinese_name, ji.height_cm, ji.birth_date, ji.bust, ji.waist, ji.hips, ji.cup, ji.debut_year, ji.retire_year, ji.cover_jav_id, ji.cover_image, cover_jav.code, ji.cover_crop_left, ji.cover_crop_top, solo_idols.cover_code, favorite_counts.favorite_count").
+		Select("ji.id, ji.gender, ji.name, ji.roman_name, ji.chinese_name, ji.height_cm, ji.weight_kg, ji.birth_date, ji.bust, ji.waist, ji.hips, ji.cup, ji.debut_year, ji.retire_year, COUNT(DISTINCT j.id) AS work_count, ji.cover_jav_id, ji.cover_image, COALESCE(NULLIF(cover_jav.code, ''), solo_idols.cover_code) AS cover_code, COALESCE(ji.cover_crop_left, 0.53) AS cover_crop_left, ji.cover_crop_top, COALESCE(favorite_counts.favorite_count, 0) AS favorite_count").
+		Group("ji.id, ji.gender, ji.name, ji.roman_name, ji.chinese_name, ji.height_cm, ji.weight_kg, ji.birth_date, ji.bust, ji.waist, ji.hips, ji.cup, ji.debut_year, ji.retire_year, ji.cover_jav_id, ji.cover_image, cover_jav.code, ji.cover_crop_left, ji.cover_crop_top, solo_idols.cover_code, favorite_counts.favorite_count").
 		Order(order).
 		Limit(limit).
 		Offset(offset).
@@ -3336,7 +3338,7 @@ func (store *Store) listMaleJavIdols(ctx context.Context, search, sort string, l
 
 	var items []JavIdolSummary
 	if err := base.
-		Select("ji.id, ji.gender, ji.name, ji.roman_name, ji.chinese_name, ji.height_cm, ji.birth_date, ji.bust, ji.waist, ji.hips, ji.cup, ji.debut_year, ji.retire_year, COALESCE(work_counts.work_count, 0) AS work_count, ji.cover_jav_id, ji.cover_image, COALESCE(NULLIF(cover_jav.code, ''), solo_idols.cover_code) AS cover_code, COALESCE(ji.cover_crop_left, 0.53) AS cover_crop_left, ji.cover_crop_top, COALESCE(favorite_counts.favorite_count, 0) AS favorite_count").
+		Select("ji.id, ji.gender, ji.name, ji.roman_name, ji.chinese_name, ji.height_cm, ji.weight_kg, ji.birth_date, ji.bust, ji.waist, ji.hips, ji.cup, ji.debut_year, ji.retire_year, COALESCE(work_counts.work_count, 0) AS work_count, ji.cover_jav_id, ji.cover_image, COALESCE(NULLIF(cover_jav.code, ''), solo_idols.cover_code) AS cover_code, COALESCE(ji.cover_crop_left, 0.53) AS cover_crop_left, ji.cover_crop_top, COALESCE(favorite_counts.favorite_count, 0) AS favorite_count").
 		Order(order).
 		Limit(limit).
 		Offset(offset).
@@ -3535,6 +3537,7 @@ func (store *Store) UpdateJavIdol(ctx context.Context, idolID int64, input JavId
 			"roman_name":   strings.TrimSpace(input.RomanName),
 			"chinese_name": strings.TrimSpace(input.ChineseName),
 			"height_cm":    input.HeightCM,
+			"weight_kg":    input.WeightKG,
 			"birth_date":   input.BirthDate,
 			"bust":         input.Bust,
 			"waist":        input.Waist,

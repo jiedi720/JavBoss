@@ -92,14 +92,21 @@ const sites = {
     path: '/{code}',
     icon: '/ico/machoav.png',
   },
+  avchecker: {
+    name: 'AV共演チェッカー',
+    preview: 'https://av-checker.com/work/{code}/',
+    icon: '/ico/avchecker.svg',
+    build: (code) =>
+      `https://av-checker.com/work/${encodeURIComponent(String(code).toLowerCase())}/`,
+  },
 }
 
 export const DEFAULT_LINK_LAYOUT = { rows: 0, cols: 6 }
 
 export function defaultSiteReferences(group) {
   return group === 'uncensored'
-    ? ['javbus', 'javdb', 'avsox', 'avbase', 'dmm', 'mgstage', 'njavtv', 'avwiki', 'mteam', 'ltxlib', 'javranking', 'jphoo', 'machoav']
-    : ['javlibrary', 'javbus', 'javdb', 'javmenu', 'avbase', 'missav', 'dmm', 'mgstage', 'njavtv', 'avwiki', 'mteam', 'ltxlib', 'javranking', 'jphoo', 'machoav']
+    ? ['javbus', 'javdb', 'avsox', 'avbase', 'dmm', 'mgstage', 'njavtv', 'avwiki', 'mteam', 'ltxlib', 'javranking', 'jphoo', 'machoav', 'avchecker']
+    : ['javlibrary', 'javbus', 'javdb', 'javmenu', 'avbase', 'missav', 'dmm', 'mgstage', 'njavtv', 'avwiki', 'mteam', 'ltxlib', 'javranking', 'jphoo', 'machoav', 'avchecker']
 }
 
 export function externalSiteDetails(site) {
@@ -143,6 +150,8 @@ export function parseExternalLinks(raw) {
     const builtinByName = new Map(
       Object.entries(sites).map(([id, site]) => [String(site.name).trim().toLowerCase(), id])
     )
+    // 老配置里后来新增的内置站点：默认补到该分组末尾，不动用户已有排序或隐藏项。
+    const newlyAddedBuiltins = ['avchecker']
     const remap = new Map()
     for (const site of saved) {
       if (site.builtin) continue
@@ -164,6 +173,9 @@ export function parseExternalLinks(raw) {
             ? [...value.groups[group]]
             : defaultSiteReferences(group)
           const mapped = refs.map((ref) => remap.get(ref) || ref)
+          for (const id of newlyAddedBuiltins) {
+            if (!mapped.includes(id) && defaultSiteReferences(group).includes(id)) mapped.push(id)
+          }
           // 空字符串是「换行/留白」：保留它的位置，去掉重复的真实站点 id。
           const seenIds = new Set()
           return [

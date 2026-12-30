@@ -28,6 +28,7 @@ const (
 	ProviderMachoAV      = metadata.ProviderMachoAV
 	ProviderAirAV        = metadata.ProviderAirAV
 	ProviderR18Dev       = metadata.ProviderR18Dev
+	ProviderAVChecker    = metadata.ProviderAVChecker
 	ProviderJavDBAPI     = metadata.ProviderJavDBAPI
 	ProviderAVWiki       = metadata.ProviderAVWiki
 	ProviderAVDanyu      = metadata.ProviderAVDanyu
