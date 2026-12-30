@@ -13,6 +13,16 @@ import { getErrorMessage } from '@/utils/errors'
 import { zh } from '@/utils/i18n'
 
 const STORAGE_KEY = 'javboss.featured.groups'
+const RANDOM_ORDER_KEY = 'javboss.featured.randomOrder'
+
+function loadRandomOrder() {
+  try {
+    const parsed = JSON.parse(window.localStorage.getItem(RANDOM_ORDER_KEY) || 'null')
+    return Array.isArray(parsed) && parsed.length ? parsed : null
+  } catch {
+    return null
+  }
+}
 
 function loadGroups() {
   try {
@@ -52,7 +62,7 @@ export default function FeaturedMomentsView({
   const [editingId, setEditingId] = useState(null)
   const [editName, setEditName] = useState('')
   const [selectedKeys, setSelectedKeys] = useState([])
-  const [randomOrder, setRandomOrder] = useState(null)
+  const [randomOrder, setRandomOrder] = useState(loadRandomOrder)
   const createInputRef = useRef(null)
 
   useEffect(() => {
@@ -81,6 +91,18 @@ export default function FeaturedMomentsView({
       // 存储不可用时仍允许本次会话内分组
     }
   }, [state])
+
+  useEffect(() => {
+    try {
+      if (randomOrder) {
+        window.localStorage.setItem(RANDOM_ORDER_KEY, JSON.stringify(randomOrder))
+      } else {
+        window.localStorage.removeItem(RANDOM_ORDER_KEY)
+      }
+    } catch {
+      // 存储不可用时随机顺序仅在当前挂载内有效
+    }
+  }, [randomOrder])
 
   useEffect(() => {
     if (creating) createInputRef.current?.focus()
