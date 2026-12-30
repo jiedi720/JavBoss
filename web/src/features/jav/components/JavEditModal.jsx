@@ -590,7 +590,9 @@ function JavEditForm({
     let cancelled = false
     setOptionsError('')
     const applyOptions = (data) => {
-      setActorOptions(data?.actors || [])
+      setActorOptions(
+        (data?.actors || []).filter((actor) => Number(actor?.work_count || 0) > 0)
+      )
       setIdolOptions(data?.idols || [])
       setStudioOptions(data?.studios || [])
       setSeriesOptions(data?.series || [])

@@ -19,7 +19,7 @@ import {
 import { zh } from '@/utils/i18n'
 import { getErrorMessage } from '@/utils/errors'
 import { javTagMatchedAlias, javTagMatchesQuery } from '@/utils/javTag'
-import { isBlacklistedActress, isBlacklistedWork, useActressBlacklist } from '@/features/jav/actressBlacklist'
+import { isBlacklistedActress, useActressBlacklist } from '@/features/jav/actressBlacklist'
 
 const EMPTY = { jav: [], idols: [], studios: [], series: [], tags: [], missing: [], removedIdols: [] }
 // Same hover timing and portal semantics as JavHoverCard.
@@ -481,12 +481,9 @@ export default function GlobalSearchModal({
 
         <Section title={zh('已删文件的记录', 'Removed titles')} count={results.missing.length}>
           {results.missing.map((item) => {
-            // Only 1-star blacklisted works (deleted to Trash) get the red strike;
+            // Only 1-star deleted works (moved to Trash) get the red strike;
             // plain missing files are shown in yellow to flag the absent video.
-            const blacklisted = isBlacklistedWork(blockedActresses, {
-              ...item,
-              actresses: String(item.actresses || '').split('、').filter(Boolean),
-            })
+            const blacklisted = Number(item?.favorite_rating) === 1
             const missingStyle = blacklisted
               ? 'line-through decoration-red-500/80 decoration-[1.5px]'
               : 'text-amber-600 dark:text-amber-300'

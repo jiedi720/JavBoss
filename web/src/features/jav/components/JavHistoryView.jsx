@@ -8,7 +8,7 @@ import { apiFetch, apiError } from '@/api/client'
 import JavHoverCard from '@/features/jav/components/JavHoverCard'
 import { IdolCard, getIdolCardLayoutProps } from '@/features/jav/components/JavIdolGrid'
 import useJavPreviews from '@/features/jav/hooks/useJavPreviews'
-import { isBlacklistedActress, isBlacklistedWork, loadActressBlacklist } from '@/features/jav/actressBlacklist'
+import { isBlacklistedActress, loadActressBlacklist } from '@/features/jav/actressBlacklist'
 
 const TZ = 'Asia/Shanghai'
 
@@ -394,7 +394,7 @@ export default function JavHistoryView({
               {group.items.map((entry) => {
                 const code = entry.code || entry.full_code || ''
                 const playable = Array.isArray(entry.videos) && entry.videos.length > 0
-                const blacklistedWork = isBlacklistedWork(blockedActresses, entry)
+                const blacklistedWork = Number(entry?.favorite_rating) === 1
                 const missingOnly = !playable && !blacklistedWork
                 const actresses = (Array.isArray(entry.idols) ? entry.idols : []).filter(
                   (idol) => String(idol?.gender || '').toLowerCase() !== 'male'

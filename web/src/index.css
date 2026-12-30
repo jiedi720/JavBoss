@@ -2332,3 +2332,27 @@ html.jb-cover-blur [data-jb-cover] {
 .dark .idol-card-info-glass .text-fuchsia-600 {
   color: #f9a8d4 !important;
 }
+
+/* 自定义颜色的标签在被选中/激活时仍保持自身颜色（不被默认的绿色选中态覆盖） */
+.skeuo-tag--custom-color.skeuo-tag--user:is(.skeuo-tag--selected, .skeuo-tag--active),
+.dark .skeuo-tag--custom-color.skeuo-tag--user:is(.skeuo-tag--selected, .skeuo-tag--active),
+.skeuo-tag--custom-color.skeuo-tag--selected,
+.skeuo-tag--custom-color.skeuo-tag--active,
+.dark .skeuo-tag--custom-color.skeuo-tag--selected,
+.dark .skeuo-tag--custom-color.skeuo-tag--active {
+  background: var(--tag-color);
+  border-color: var(--tag-color);
+  color: #fff;
+}
+
+.skeuo-tag--custom-color.skeuo-tag--user:is(.skeuo-tag--selected, .skeuo-tag--active) .skeuo-tag-label,
+.skeuo-tag--custom-color.skeuo-tag--user:is(.skeuo-tag--selected, .skeuo-tag--active) .skeuo-tag-count,
+.dark .skeuo-tag--custom-color.skeuo-tag--user:is(.skeuo-tag--selected, .skeuo-tag--active) .skeuo-tag-label,
+.dark .skeuo-tag--custom-color.skeuo-tag--user:is(.skeuo-tag--selected, .skeuo-tag--active) .skeuo-tag-count {
+  color: #fff;
+}
+
+.skeuo-tag--custom-color.skeuo-tag--user:is(.skeuo-tag--selected, .skeuo-tag--active) .skeuo-tag-count,
+.dark .skeuo-tag--custom-color.skeuo-tag--user:is(.skeuo-tag--selected, .skeuo-tag--active) .skeuo-tag-count {
+  background: rgb(255 255 255 / 22%);
+}

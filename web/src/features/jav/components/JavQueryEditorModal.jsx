@@ -435,7 +435,11 @@ export default function JavQueryEditorModal({
       fetchJavIdols({ limit: 20, search: maleSearch.trim(), gender: 'male', signal: controller.signal })
         .then((payload) => {
           if (controller.signal.aborted) return
-          setMaleOptions(Array.isArray(payload?.items) ? payload.items : [])
+          setMaleOptions(
+            (Array.isArray(payload?.items) ? payload.items : []).filter(
+              (actor) => Number(actor?.work_count || 0) > 0
+            )
+          )
         })
         .catch(() => {})
         .finally(() => {
