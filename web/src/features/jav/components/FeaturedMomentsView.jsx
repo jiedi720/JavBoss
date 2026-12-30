@@ -4,6 +4,8 @@ import AddRoundedIcon from '@mui/icons-material/AddRounded'
 import CheckRoundedIcon from '@mui/icons-material/CheckRounded'
 import CloseRoundedIcon from '@mui/icons-material/CloseRounded'
 import EditOutlinedIcon from '@mui/icons-material/EditOutlined'
+import FormatListBulletedRoundedIcon from '@mui/icons-material/FormatListBulletedRounded'
+import ShuffleRoundedIcon from '@mui/icons-material/ShuffleRounded'
 import { Tooltip } from '@mui/material'
 import { fetchFeaturedMoments } from '@/features/jav/api'
 import JavHoverCard from '@/features/jav/components/JavHoverCard'
@@ -50,6 +52,7 @@ export default function FeaturedMomentsView({
   const [editingId, setEditingId] = useState(null)
   const [editName, setEditName] = useState('')
   const [selectedKeys, setSelectedKeys] = useState([])
+  const [randomOrder, setRandomOrder] = useState(null)
   const createInputRef = useRef(null)
 
   useEffect(() => {
@@ -170,6 +173,23 @@ export default function FeaturedMomentsView({
     })
   }, [items, query, activeGroup, assignments])
 
+  const shuffleItems = () => {
+    const keys = items.map(momentKey)
+    for (let i = keys.length - 1; i > 0; i -= 1) {
+      const j = Math.floor(Math.random() * (i + 1))
+      ;[keys[i], keys[j]] = [keys[j], keys[i]]
+    }
+    setRandomOrder(keys)
+  }
+
+  const displayItems = useMemo(() => {
+    if (!randomOrder) return filtered
+    const rank = new Map(randomOrder.map((key, index) => [key, index]))
+    return [...filtered].sort(
+      (a, b) => (rank.get(momentKey(a)) ?? Number.MAX_SAFE_INTEGER) - (rank.get(momentKey(b)) ?? Number.MAX_SAFE_INTEGER)
+    )
+  }, [filtered, randomOrder])
+
   const allFilteredSelected =
     filtered.length > 0 && filtered.every((item) => selectedKeys.includes(momentKey(item)))
 
@@ -185,6 +205,16 @@ export default function FeaturedMomentsView({
     })
     return counts
   }, [items, groups, assignments])
+
+  const orderedGroups = useMemo(
+    () =>
+      [...groups].sort(
+        (a, b) =>
+          (groupCounts[b.id] || 0) - (groupCounts[a.id] || 0) ||
+          String(a.name).localeCompare(String(b.name), 'zh')
+      ),
+    [groups, groupCounts]
+  )
 
   const play = (item) => {
     if (!item?.video) return
@@ -205,13 +235,41 @@ export default function FeaturedMomentsView({
 
   return (
     <section className="mx-auto w-full max-w-[1600px] px-4 py-5 sm:px-6">
-      <div className="mb-3 flex flex-wrap items-baseline gap-2">
-        <h2 className="text-lg font-semibold text-gray-950 dark:text-ui-text">
-          {zh('精选', 'Featured')}
-        </h2>
-        <span className="text-xs text-gray-500 dark:text-ui-faint">
-          {zh(`${filtered.length} 个时刻`, `${filtered.length} moments`)}
-        </span>
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-wrap items-baseline gap-2">
+          <h2 className="text-lg font-semibold text-gray-950 dark:text-ui-text">
+            {zh('精选', 'Featured')}
+          </h2>
+          <span className="text-xs text-gray-500 dark:text-ui-faint">
+            {zh(`${filtered.length} 个时刻`, `${filtered.length} moments`)}
+          </span>
+        </div>
+        <div className="flex items-center gap-1.5">
+          <button
+            type="button"
+            onClick={shuffleItems}
+            className={`inline-flex h-7 items-center gap-1 rounded-full px-2.5 text-xs font-medium transition ${
+              randomOrder
+                ? 'bg-blue-600 text-white shadow-sm shadow-blue-500/25'
+                : 'border border-gray-200 bg-white text-gray-600 hover:border-blue-300 hover:bg-blue-50 hover:text-blue-600 dark:border-ui-border dark:bg-ui-surface dark:text-ui-secondary dark:hover:text-blue-300'
+            }`}
+          >
+            <ShuffleRoundedIcon sx={{ fontSize: 15 }} />
+            {zh('随机', 'Shuffle')}
+          </button>
+          <button
+            type="button"
+            onClick={() => setRandomOrder(null)}
+            className={`inline-flex h-7 items-center gap-1 rounded-full px-2.5 text-xs font-medium transition ${
+              !randomOrder
+                ? 'bg-blue-600 text-white shadow-sm shadow-blue-500/25'
+                : 'border border-gray-200 bg-white text-gray-600 hover:border-blue-300 hover:bg-blue-50 hover:text-blue-600 dark:border-ui-border dark:bg-ui-surface dark:text-ui-secondary dark:hover:text-blue-300'
+            }`}
+          >
+            <FormatListBulletedRoundedIcon sx={{ fontSize: 15 }} />
+            {zh('恢复默认顺序', 'Default order')}
+          </button>
+        </div>
       </div>
 
       <div className="mb-4 flex flex-wrap items-center gap-2 rounded-xl border border-gray-200/80 bg-gray-50/70 px-2.5 py-2 dark:border-ui-border dark:bg-ui-surface/60">
@@ -231,7 +289,7 @@ export default function FeaturedMomentsView({
           <span>{zh('未分组', 'Ungrouped')}</span>
           <span className={countClass(activeGroup === 'ungrouped')}>{groupCounts.ungrouped}</span>
         </button>
-        {groups.map((group) =>
+        {orderedGroups.map((group) =>
           editingId === group.id ? (
             <input
               key={group.id}
@@ -383,13 +441,13 @@ export default function FeaturedMomentsView({
         <div className="py-12 text-center text-sm text-gray-500 dark:text-ui-faint">
           {zh('正在加载精选时刻…', 'Loading featured moments...')}
         </div>
-      ) : filtered.length === 0 ? (
+      ) : displayItems.length === 0 ? (
         <div className="py-12 text-center text-sm text-gray-500 dark:text-ui-faint">
           {zh('暂无视频截图时刻', 'No screenshot moments yet')}
         </div>
       ) : (
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
-          {filtered.map((item) => {
+          {displayItems.map((item) => {
             const key = momentKey(item)
             const title = item.zh_title || item.title || item.code
             const groupId = assignments[key] || ''
