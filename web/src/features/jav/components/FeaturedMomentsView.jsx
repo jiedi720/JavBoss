@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import PlayArrowRoundedIcon from '@mui/icons-material/PlayArrowRounded'
 import AddRoundedIcon from '@mui/icons-material/AddRounded'
+import CheckRoundedIcon from '@mui/icons-material/CheckRounded'
 import CloseRoundedIcon from '@mui/icons-material/CloseRounded'
 import EditOutlinedIcon from '@mui/icons-material/EditOutlined'
 import { Tooltip } from '@mui/material'
@@ -48,6 +49,7 @@ export default function FeaturedMomentsView({
   const [newName, setNewName] = useState('')
   const [editingId, setEditingId] = useState(null)
   const [editName, setEditName] = useState('')
+  const [selectedKeys, setSelectedKeys] = useState([])
   const createInputRef = useRef(null)
 
   useEffect(() => {
@@ -135,6 +137,24 @@ export default function FeaturedMomentsView({
     })
   }
 
+  const toggleSelect = (key) => {
+    setSelectedKeys((current) =>
+      current.includes(key) ? current.filter((item) => item !== key) : [...current, key]
+    )
+  }
+
+  const batchAssign = (groupId) => {
+    if (!selectedKeys.length) return
+    setState((current) => {
+      const nextAssignments = { ...current.assignments }
+      selectedKeys.forEach((key) => {
+        if (groupId) nextAssignments[key] = groupId
+        else delete nextAssignments[key]
+      })
+      return { ...current, assignments: nextAssignments }
+    })
+  }
+
   const filtered = useMemo(() => {
     const needle = String(query || '').trim().toLowerCase()
     return items.filter((item) => {
@@ -149,6 +169,9 @@ export default function FeaturedMomentsView({
         .some((value) => String(value).toLowerCase().includes(needle))
     })
   }, [items, query, activeGroup, assignments])
+
+  const allFilteredSelected =
+    filtered.length > 0 && filtered.every((item) => selectedKeys.includes(momentKey(item)))
 
   const groupCounts = useMemo(() => {
     const counts = { all: items.length, ungrouped: 0 }
@@ -300,6 +323,53 @@ export default function FeaturedMomentsView({
         )}
       </div>
 
+      {selectedKeys.length > 0 ? (
+        <div className="mb-4 flex flex-wrap items-center gap-2 rounded-xl border border-blue-200 bg-blue-50/80 px-3 py-2 text-xs text-blue-800 dark:border-blue-800 dark:bg-blue-950/50 dark:text-blue-200">
+          <span className="font-semibold">
+            {zh(`已选 ${selectedKeys.length} 个片段`, `${selectedKeys.length} selected`)}
+          </span>
+          <button
+            type="button"
+            onClick={() => {
+              const filteredKeys = filtered.map(momentKey)
+              setSelectedKeys((current) =>
+                allFilteredSelected
+                  ? current.filter((key) => !filteredKeys.includes(key))
+                  : Array.from(new Set([...current, ...filteredKeys]))
+              )
+            }}
+            className="rounded-full border border-blue-300 px-2.5 py-1 transition hover:bg-blue-100 dark:border-blue-700 dark:hover:bg-blue-900/50"
+          >
+            {allFilteredSelected
+              ? zh('取消全选当前', 'Deselect current')
+              : zh('全选当前', 'Select current')}
+          </button>
+          <select
+            aria-label={zh('批量修改分组', 'Batch assign group')}
+            value=""
+            onChange={(event) =>
+              batchAssign(event.target.value === '__ungrouped__' ? '' : event.target.value)
+            }
+            className="h-7 rounded-full border border-blue-300 bg-white px-2.5 text-xs font-medium text-blue-700 outline-none dark:border-blue-700 dark:bg-ui-surface dark:text-blue-200"
+          >
+            <option value="">{zh('批量设为分组…', 'Move to group...')}</option>
+            <option value="__ungrouped__">{zh('未分组', 'Ungrouped')}</option>
+            {groups.map((group) => (
+              <option key={group.id} value={group.id}>
+                {group.name}
+              </option>
+            ))}
+          </select>
+          <button
+            type="button"
+            onClick={() => setSelectedKeys([])}
+            className="ml-auto rounded-full px-2 py-1 text-blue-600 hover:bg-blue-100 dark:text-blue-300 dark:hover:bg-blue-900/50"
+          >
+            {zh('清空选择', 'Clear')}
+          </button>
+        </div>
+      ) : null}
+
       {error ? (
         <div
           role="alert"
@@ -323,10 +393,15 @@ export default function FeaturedMomentsView({
             const key = momentKey(item)
             const title = item.zh_title || item.title || item.code
             const groupId = assignments[key] || ''
+            const selected = selectedKeys.includes(key)
             return (
               <div
                 key={key}
-                className="group overflow-hidden rounded-md border border-gray-200 bg-white dark:border-ui-border dark:bg-ui-surface"
+                className={`group overflow-hidden rounded-md border transition ${
+                  selected
+                    ? 'border-blue-500 ring-2 ring-blue-500/30 dark:border-blue-400'
+                    : 'border-gray-200 dark:border-ui-border'
+                } bg-white dark:bg-ui-surface`}
               >
                 <div
                   className="relative aspect-video cursor-pointer overflow-hidden bg-gray-100 dark:bg-ui-muted"
@@ -350,6 +425,22 @@ export default function FeaturedMomentsView({
                     className="h-full w-full object-cover transition-transform duration-200 group-hover:scale-[1.03]"
                     loading="lazy"
                   />
+                  <button
+                    type="button"
+                    aria-label={zh('选择此片段', 'Select this moment')}
+                    aria-pressed={selected}
+                    onClick={(event) => {
+                      event.stopPropagation()
+                      toggleSelect(key)
+                    }}
+                    className={`absolute left-1.5 top-1.5 z-10 flex h-5 w-5 items-center justify-center rounded border shadow-sm transition ${
+                      selected
+                        ? 'border-blue-500 bg-blue-600 text-white opacity-100'
+                        : 'border-white/80 bg-black/45 text-transparent opacity-0 group-hover:opacity-100 focus-visible:opacity-100'
+                    } ${selectedKeys.length > 0 ? 'opacity-100' : ''}`}
+                  >
+                    <CheckRoundedIcon sx={{ fontSize: 13 }} />
+                  </button>
                   <span className="absolute bottom-1.5 right-1.5 rounded bg-black/70 px-1.5 py-0.5 text-[10px] font-medium tabular-nums text-white">
                     {item.timestamp}
                   </span>
