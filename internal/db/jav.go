@@ -6124,7 +6124,7 @@ func attachJavIdolAges(items []models.Jav) {
 		release := time.Unix(item.ReleaseUnix, 0).UTC()
 		for idolIndex := range item.Idols {
 			idol := &item.Idols[idolIndex]
-			if idol.BirthDate == nil || (idol.Gender != "" && idol.Gender != "female") {
+			if idol.BirthDate == nil {
 				continue
 			}
 			age := release.Year() - idol.BirthDate.Year()

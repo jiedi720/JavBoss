@@ -87,6 +87,22 @@ export function buildIdolExternalLinks(item, gender) {
     icon: '/ico/avbase.png',
   }
 
+  const wikipediaLink = {
+    key: 'wikipedia',
+    name: '维基百科',
+    href: `https://ja.wikipedia.org/wiki/${encodedName}`,
+    icon: '/ico/wikipedia.png',
+    newRow: true,
+  }
+
+  const googleLink = {
+    key: 'google',
+    name: 'Google',
+    href: `https://www.google.com/search?q=${encodedName}`,
+    icon: '/ico/google.svg',
+    newRow: true,
+  }
+
   // Male actors: avdanyuwiki first (it states the male cast), then JavDB, then
   // AVBase — the order the profile lookups are meant to run in.
   if (isMale) {
@@ -106,15 +122,9 @@ export function buildIdolExternalLinks(item, gender) {
         href: `https://njavtv.com/ja/search/${encodedName}`,
         icon: '/ico/njavtv.png',
       },
+      wikipediaLink,
+      googleLink,
     ]
-  }
-
-  const wikipediaLink = {
-    key: 'wikipedia',
-    name: '维基百科',
-    href: `https://ja.wikipedia.org/wiki/${encodedName}`,
-    icon: '/ico/wikipedia.png',
-    newRow: true,
   }
 
   const mteamLink = {
@@ -156,6 +166,7 @@ export function buildIdolExternalLinks(item, gender) {
       icon: '/ico/njavtv.png',
     },
     wikipediaLink,
+    googleLink,
     ltxlibLink,
     mteamLink,
   ]

@@ -9,6 +9,7 @@ import JavSeriesTranslationModal from '@/features/jav/components/JavSeriesTransl
 import StarBorderRoundedIcon from '@mui/icons-material/StarBorderRounded'
 import StarRoundedIcon from '@mui/icons-material/StarRounded'
 import VideocamOutlinedIcon from '@mui/icons-material/VideocamOutlined'
+import CollectionCoverEditor from '@/features/jav/components/CollectionCoverEditor'
 
 import Pagination from '@/shared/ui/Pagination'
 import WaterfallLoader from '@/shared/ui/WaterfallLoader'
@@ -247,19 +248,12 @@ export function SeriesCard({
           >
             <EditOutlinedIcon sx={{ fontSize: 17 }} />
           </button>
-          {cover ? (
-            <img
-              data-jb-cover=""
-              src={cover}
-              alt={name}
-              className="h-full w-full object-cover transition duration-200 group-hover:scale-[1.03]"
-              loading="lazy"
-            />
-          ) : (
-            <div className="absolute inset-0 flex h-full w-full items-center justify-center bg-gradient-to-br from-gray-100 to-gray-200 p-4 text-center text-lg font-semibold text-gray-600 dark:from-ui-muted dark:to-ui-hover dark:text-ui-secondary">
-              {name}
-            </div>
-          )}
+          <CollectionCoverEditor
+            kind="series"
+            id={item?.id}
+            sampleCode={sampleCode}
+            name={name}
+          />
           {showWorkCount ? (
             <div className="absolute left-2 top-2 rounded bg-black/70 px-2 py-1 text-xs text-white">
               {zh(`作品 ${workCount}`, `${workCount} works`)}

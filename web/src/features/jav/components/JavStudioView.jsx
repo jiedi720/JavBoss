@@ -13,6 +13,7 @@ import useJavPreviews from '@/features/jav/hooks/useJavPreviews'
 import AppModal from '@/shared/ui/AppModal'
 import Pagination from '@/shared/ui/Pagination'
 import { SeriesCard } from '@/features/jav/components/JavSeriesView'
+import CollectionCoverEditor from '@/features/jav/components/CollectionCoverEditor'
 import WaterfallLoader from '@/shared/ui/WaterfallLoader'
 import SortMenu from '@/features/jav/components/SortMenu'
 import { STUDIO_SORT_OPTIONS } from '@/constants/jav'
@@ -359,19 +360,12 @@ export function StudioCard({
         }}
       >
         <div className="relative aspect-[800/538] w-full overflow-hidden bg-gray-100 dark:bg-ui-muted">
-          {cover ? (
-            <img
-              data-jb-cover=""
-              src={cover}
-              alt={name}
-              className="h-full w-full object-cover transition duration-200 group-hover:scale-[1.03]"
-              loading="lazy"
-            />
-          ) : (
-            <div className="absolute inset-0 flex h-full w-full items-center justify-center bg-gradient-to-br from-gray-100 to-gray-200 p-4 text-center text-lg font-semibold text-gray-600 dark:from-ui-muted dark:to-ui-hover dark:text-ui-secondary">
-              {name}
-            </div>
-          )}
+          <CollectionCoverEditor
+            kind="studio"
+            id={item?.id}
+            sampleCode={sampleCode}
+            name={name}
+          />
           {showWorkCount ? (
             <div className="absolute left-2 top-2 rounded bg-black/70 px-2 py-1 text-xs text-white">
               {zh(`作品 ${workCount}`, `${workCount} works`)}

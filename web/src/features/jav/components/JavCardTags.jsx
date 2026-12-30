@@ -244,9 +244,13 @@ export function IdolTagList({
               onClick={(event) => onFilterLinkClick(event, () => onIdolClick?.(idol))}
             >
               {getIdolDisplayName(idol, preferChineseName)}
-              {idol.age_at_work && !isMaleActor(idol?.gender) ? (
+              {idol.age_at_work ? (
                 <span
-                  className="pointer-events-none absolute -right-1.5 -top-1.5 z-10 font-serif text-[13px] font-semibold leading-none text-fuchsia-600 dark:text-fuchsia-300"
+                  className={`pointer-events-none absolute -right-1.5 -top-1.5 z-10 font-serif text-[13px] font-semibold leading-none ${
+                    isMaleActor(idol?.gender)
+                      ? 'text-sky-600 dark:text-sky-300'
+                      : 'text-fuchsia-600 dark:text-fuchsia-300'
+                  }`}
                   style={{ textShadow: '0 1px 3px rgba(0, 0, 0, 0.35)' }}
                   title={zh('该作品发行时的年龄', 'Age when the work was released')}
                 >
