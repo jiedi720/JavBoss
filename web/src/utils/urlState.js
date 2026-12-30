@@ -136,17 +136,11 @@ export const parseUrlState = (searchString = window.location.search, options = {
 
   const rawJavTab = sp.get('tab')
   const javTab =
-    rawJavTab === 'download'
-      ? 'download'
-      : rawJavTab === 'idol'
-        ? 'idol'
-        : rawJavTab === 'actor'
-          ? 'actor'
-          : rawJavTab === 'studio'
-            ? 'studio'
-            : rawJavTab === 'series'
-              ? 'series'
-              : 'list'
+    ['download', 'idol', 'actor', 'studio', 'series', 'stats', 'history', 'featured'].includes(
+      rawJavTab
+    )
+      ? rawJavTab
+      : 'list'
   const rawJavTempSort = (sp.get('temp_sort') || '').trim()
   const javTempSort = isActorListTab(javTab)
     ? normalizeIdolSort(rawJavTempSort, '')
@@ -218,7 +212,10 @@ export const buildUrlFromState = (state, basePath = window.location.pathname) =>
       state.jav.tab === 'actor' ||
       state.jav.tab === 'studio' ||
       state.jav.tab === 'series' ||
-      state.jav.tab === 'download'
+      state.jav.tab === 'download' ||
+      state.jav.tab === 'stats' ||
+      state.jav.tab === 'history' ||
+      state.jav.tab === 'featured'
     ) {
       sp.set('tab', state.jav.tab)
     }

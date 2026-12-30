@@ -92,7 +92,7 @@ export default function useSectionNavigation({
     if (!switchLibraryTab(tab)) return
     // Enter the existing loading view before mounting a potentially large cached grid.
     if (tab === 'video') forceReloadVideos()
-    else forceReloadJavByTab(tab)
+    else if (!['stats', 'history', 'featured'].includes(tab)) forceReloadJavByTab(tab)
   }
 
   const handleSelectIdol = (idol, { reset = false } = {}) => {

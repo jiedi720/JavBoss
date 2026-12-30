@@ -962,6 +962,16 @@ export function JavIdolEditModal({
                   />
                 </>
               )}
+              {terms.male ? (
+                <TextField
+                  className="min-w-0 flex-1"
+                  label={zh('身高', 'Height')}
+                  value={form.height_cm}
+                  type="number"
+                  min="1"
+                  onChange={(value) => setField('height_cm', value)}
+                />
+              ) : null}
             </div>
             {!terms.male && (
               <div className="flex flex-wrap items-end gap-2 md:flex-nowrap">

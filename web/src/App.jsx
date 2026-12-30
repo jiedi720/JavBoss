@@ -1,3 +1,4 @@
+import { getErrorMessage } from '@/utils/errors'
 import { useShallow } from 'zustand/react/shallow'
 import { useStore, videoSelectionKey } from '@/store'
 import { pinnedList } from '@/state/pinnedBridge'
@@ -207,11 +208,8 @@ export default function App() {
   const [videoDuplicatesOpen, setVideoDuplicatesOpen] = useState(false)
   const [oneStarCleanupOpen, setOneStarCleanupOpen] = useState(false)
   const [globalSearchOpen, setGlobalSearchOpen] = useState(false)
-  const [historyOpen, setHistoryOpen] = useState(false)
   const [historyQuery, setHistoryQuery] = useState('')
-  const [featuredOpen, setFeaturedOpen] = useState(false)
   const [featuredQuery, setFeaturedQuery] = useState('')
-  const [statsOpen, setStatsOpen] = useState(false)
   const [statsQuery, setStatsQuery] = useState('')
   const [javFilterPresets, setJavFilterPresets] = useState(() => readFilterPresets())
   const pinnedJavItems = useStore(useShallow((state) => pinnedList(state, 'jav')))
@@ -339,6 +337,9 @@ export default function App() {
     useListDisplay({ configLoaded, hydrated })
 
   const isJavMode = viewMode === 'jav'
+  const statsOpen = isJavMode && javTab === 'stats'
+  const historyOpen = isJavMode && javTab === 'history'
+  const featuredOpen = isJavMode && javTab === 'featured'
   // 统计页与历史页的顶栏搜索框驱动各自页内的过滤条件，而不是 JAV 列表的搜索
   const standalonePageOpen = statsOpen || historyOpen || featuredOpen
   const topBarSearchInput = statsOpen
@@ -769,31 +770,14 @@ export default function App() {
         onBrowserForward={handleBrowserForward}
         onOpenDownload={() => setDownloadOpen(true)}
         onOpenGlobalSearch={() => setGlobalSearchOpen(true)}
-        onOpenHistory={() => {
-          setStatsOpen(false)
-          setFeaturedOpen(false)
-          setHistoryOpen(true)
-        }}
-        onOpenFeatured={() => {
-          setStatsOpen(false)
-          setHistoryOpen(false)
-          setFeaturedOpen(true)
-        }}
-        onOpenStats={() => {
-          setHistoryOpen(false)
-          setFeaturedOpen(false)
-          setStatsOpen(true)
-        }}
+        onOpenHistory={() => handleSelectSideTab('history')}
+        onOpenFeatured={() => handleSelectSideTab('featured')}
+        onOpenStats={() => handleSelectSideTab('stats')}
         onOpenGlobalSettings={() => setGlobalSettingsOpen(true)}
         onOpenDisplaySettings={openDisplaySettings}
         onOpenJavTagModal={handleOpenJavTagModal}
         onJavPrefixClick={(prefix) => handleSelectJavPrefix(prefix, { reset: true })}
-        onSelectTab={(tab) => {
-          setHistoryOpen(false)
-          setStatsOpen(false)
-          setFeaturedOpen(false)
-          handleSelectSideTab(tab)
-        }}
+        onSelectTab={(tab) => handleSelectSideTab(tab)}
         showDirectorySetupHint={showDirectorySetupHint}
       />
       <TopBar
@@ -999,6 +983,7 @@ export default function App() {
               <FeaturedMomentsView
                 query={featuredQuery}
                 onPlayAtTime={playVideoFromTime}
+                onOpenItem={openJavDetail}
               />
             ) : historyOpen ? (
               <JavHistoryView
@@ -1006,19 +991,15 @@ export default function App() {
                 cardActions={javCardActions}
                 onOpenItem={openJavDetail}
                 onOpenIdol={(idol) => {
-                  setHistoryOpen(false)
                   handleSelectIdol(idol)
                 }}
                 onOpenStudio={(studio) => {
-                  setHistoryOpen(false)
                   handleSelectStudio(studio)
                 }}
                 onOpenSeries={(series) => {
-                  setHistoryOpen(false)
                   handleSelectSeries(series)
                 }}
                 onOpenTag={(tag) => {
-                  setHistoryOpen(false)
                   handleJavTagClick(tag)
                 }}
                 onPlayItem={(entry) => {
@@ -1030,7 +1011,6 @@ export default function App() {
             ) : statsOpen ? (
               <IdolDetailNavigationContext.Provider
                 value={(idol) => {
-                  setStatsOpen(false)
                   handleSelectIdol(idol)
                 }}
               >
@@ -1038,15 +1018,12 @@ export default function App() {
                   query={statsQuery}
                   cardActions={javCardActions}
                   onOpenStudio={(studio) => {
-                    setStatsOpen(false)
                     handleSelectStudio(studio)
                   }}
                   onOpenSeries={(series) => {
-                    setStatsOpen(false)
                     handleSelectSeries(series)
                   }}
                   onOpenTag={(tag) => {
-                    setStatsOpen(false)
                     handleJavTagClick(tag)
                   }}
                 />

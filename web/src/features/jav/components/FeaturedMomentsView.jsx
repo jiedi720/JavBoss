@@ -2,10 +2,11 @@ import { useEffect, useMemo, useState } from 'react'
 import PlayArrowRoundedIcon from '@mui/icons-material/PlayArrowRounded'
 import { Tooltip } from '@mui/material'
 import { fetchFeaturedMoments } from '@/features/jav/api'
+import JavHoverCard from '@/features/jav/components/JavHoverCard'
 import { getErrorMessage } from '@/utils/errors'
 import { zh } from '@/utils/i18n'
 
-export default function FeaturedMomentsView({ query = '', onPlayAtTime }) {
+export default function FeaturedMomentsView({ query = '', onPlayAtTime, onOpenItem }) {
   const [items, setItems] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
@@ -116,9 +117,15 @@ export default function FeaturedMomentsView({ query = '', onPlayAtTime }) {
                   </div>
                 </div>
                 <div className="px-2 py-1.5">
-                  <div className="truncate text-xs font-semibold text-gray-900 dark:text-ui-text">
+                  <JavHoverCard
+                    javId={item.jav_id}
+                    code={item.code}
+                    onOpenItem={onOpenItem}
+                    zIndex={2200}
+                    className="block truncate text-xs font-semibold text-gray-900 dark:text-ui-text"
+                  >
                     {item.code}
-                  </div>
+                  </JavHoverCard>
                   <div
                     className="truncate text-[11px] text-gray-500 dark:text-ui-faint"
                     title={title}
