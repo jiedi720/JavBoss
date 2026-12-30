@@ -3122,6 +3122,12 @@ func (store *Store) ListJavIdolOptions(ctx context.Context, search string, limit
 	base := store.conn.WithContext(ctx).Table("jav_idol ji")
 	base = applyJavIdolGender(base, requestedGender)
 	base = applyJavIdolSearch(base, search)
+	if requestedGender == models.ActorGenderMale {
+		// Hide male actors with zero visible works everywhere, including counts.
+		base = base.
+			Joins("LEFT JOIN (?) idol_work_counts ON idol_work_counts.jav_idol_id = ji.id", store.buildVisibleIdolWorkCountQuery(ctx, directoryIDs)).
+			Where("COALESCE(idol_work_counts.work_count, 0) > 0")
+	}
 
 	var total int64
 	if err := base.Count(&total).Error; err != nil {
@@ -3135,9 +3141,11 @@ func (store *Store) ListJavIdolOptions(ctx context.Context, search string, limit
 	if requestedGender == models.ActorGenderMale {
 		optionsOrder = "COALESCE(idol_work_counts.work_count, 0) DESC, ji.name ASC, ji.id ASC"
 	}
-	if err := base.
-		Select("ji.id, ji.gender, ji.name, ji.roman_name, ji.chinese_name, ji.height_cm, ji.birth_date, ji.bust, ji.waist, ji.hips, ji.cup, ji.debut_year, ji.retire_year, COALESCE(idol_work_counts.work_count, 0) AS work_count, COALESCE(ji.cover_crop_left, 0.53) AS cover_crop_left, ji.cover_crop_top").
-		Joins("LEFT JOIN (?) idol_work_counts ON idol_work_counts.jav_idol_id = ji.id", store.buildVisibleIdolWorkCountQuery(ctx, directoryIDs)).
+	itemQuery := base.Select("ji.id, ji.gender, ji.name, ji.roman_name, ji.chinese_name, ji.height_cm, ji.birth_date, ji.bust, ji.waist, ji.hips, ji.cup, ji.debut_year, ji.retire_year, COALESCE(idol_work_counts.work_count, 0) AS work_count, COALESCE(ji.cover_crop_left, 0.53) AS cover_crop_left, ji.cover_crop_top")
+	if requestedGender != models.ActorGenderMale {
+		itemQuery = itemQuery.Joins("LEFT JOIN (?) idol_work_counts ON idol_work_counts.jav_idol_id = ji.id", store.buildVisibleIdolWorkCountQuery(ctx, directoryIDs))
+	}
+	if err := itemQuery.
 		Order(optionsOrder).
 		Limit(limit).
 		Offset(offset).
@@ -3289,13 +3297,16 @@ func javIdolSortOrder(sort string, useFavoriteOrder bool) string {
 	return order
 }
 
-// listMaleJavIdols lists manually managed male actors. Unlike the actress list
-// it uses LEFT JOINs so a freshly created actor with no linked work is visible.
+// listMaleJavIdols lists manually managed male actors who have at least one
+// visible work. Actors with zero works are hidden from the male actor UI.
 func (store *Store) listMaleJavIdols(ctx context.Context, search, sort string, limit, offset int, directoryIDs []int64, favoriteGroupID int64, filters JavIdolFilters) ([]JavIdolSummary, int64, error) {
 	filterDate := time.Now().UTC()
+	workCountQuery := store.buildVisibleIdolWorkCountQuery(ctx, directoryIDs)
 	countBase := store.conn.WithContext(ctx).
 		Table("jav_idol ji").
-		Where("ji.gender = ?", models.ActorGenderMale)
+		Joins("LEFT JOIN (?) work_counts ON work_counts.jav_idol_id = ji.id", workCountQuery).
+		Where("ji.gender = ?", models.ActorGenderMale).
+		Where("COALESCE(work_counts.work_count, 0) > 0")
 	if favoriteGroupID > 0 {
 		countBase = countBase.Joins("JOIN jav_favorite_map jifm_filter ON jifm_filter.entity_id = ji.id AND jifm_filter.entity_type = ? AND jifm_filter.jav_favorite_group_id = ?", JavFavoriteEntityIdol, favoriteGroupID)
 	}
@@ -3311,11 +3322,12 @@ func (store *Store) listMaleJavIdols(ctx context.Context, search, sort string, l
 	order := javIdolSortOrder(sort, useFavoriteOrder)
 	base := store.conn.WithContext(ctx).
 		Table("jav_idol ji").
-		Joins("LEFT JOIN (?) work_counts ON work_counts.jav_idol_id = ji.id", store.buildVisibleIdolWorkCountQuery(ctx, directoryIDs)).
+		Joins("LEFT JOIN (?) work_counts ON work_counts.jav_idol_id = ji.id", workCountQuery).
 		Joins("LEFT JOIN (?) solo_idols ON solo_idols.jav_idol_id = ji.id", store.buildVisibleIdolCoverQuery(ctx, directoryIDs, models.ActorGenderMale)).
 		Joins("LEFT JOIN (?) favorite_counts ON favorite_counts.jav_idol_id = ji.id", store.buildIdolFavoriteCountQuery(ctx)).
 		Joins("LEFT JOIN jav cover_jav ON cover_jav.id = ji.cover_jav_id").
-		Where("ji.gender = ?", models.ActorGenderMale)
+		Where("ji.gender = ?", models.ActorGenderMale).
+		Where("COALESCE(work_counts.work_count, 0) > 0")
 	if favoriteGroupID > 0 {
 		base = base.Joins("JOIN jav_favorite_map jifm_filter ON jifm_filter.entity_id = ji.id AND jifm_filter.entity_type = ? AND jifm_filter.jav_favorite_group_id = ?", JavFavoriteEntityIdol, favoriteGroupID)
 	}
