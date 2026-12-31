@@ -98,9 +98,7 @@ export default function JavView({
     <div className="jav-list-layout">
       <JavIdolSidebar buildJavUrl={buildJavUrl} />
       <div className="jav-list-content min-w-0">
-        <div className="sticky-pagination pagination-toolbar-grid mb-4 grid md:grid-cols-[1fr_auto_1fr] md:items-center">
-        <div className="hidden md:block" />
-        <div className="flex justify-center overflow-x-auto">
+        <div className="jav-pagination-toolbar sticky-pagination mb-4">
           <Pagination
             page={javRandomMode ? 1 : javPage}
             lastPage={javRandomMode ? 1 : javLastPage}
@@ -134,7 +132,6 @@ export default function JavView({
               />
             }
           />
-        </div>
         <div className="flex justify-end">
           {!javRandomMode && (
             <div className="pagination-sort-group flex items-center">
