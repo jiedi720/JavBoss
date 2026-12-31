@@ -133,11 +133,11 @@ func (c *Client) getHTMLDirect(ctx context.Context, target string) ([]byte, int,
 // the profile page.
 func avbaseLooksBlocked(body []byte) bool {
 	text := string(body)
-	if len(text) > 20000 && strings.Contains(text, "生年月日") {
-		return false
-	}
+	// Every rendered page includes Cloudflare's challenge-platform script, even
+	// after passing the challenge, so only match the visible interstitial text.
 	return strings.Contains(text, "Just a moment") ||
-		strings.Contains(text, "challenge-platform") ||
+		strings.Contains(text, "Attention Required") ||
+		strings.Contains(text, "Verifying you are human") ||
 		strings.Contains(text, "请稍候")
 }
 
