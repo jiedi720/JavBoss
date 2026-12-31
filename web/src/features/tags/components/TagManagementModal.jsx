@@ -1111,6 +1111,7 @@ export default function TagManagementModal({
               size="small"
               variant={multiSelect ? 'text' : 'outlined'}
               startIcon={multiSelect ? <ArrowBackOutlinedIcon /> : <ChecklistOutlinedIcon />}
+              disabled={batchDeleting}
               onClick={() => {
                 setMultiSelect((prev) => !prev)
                 setSelectedTagIds([])
@@ -1122,6 +1123,14 @@ export default function TagManagementModal({
             >
               {multiSelect ? zh('退出多选', 'Exit multi-select') : zh('多选', 'Multi-select')}
             </Button>
+          )}
+          {multiSelect && (
+            <span
+              role="status"
+              className="text-xs tabular-nums text-slate-600 dark:text-ui-secondary"
+            >
+              {zh(`已选 ${selectedIds.length} 个标签`, `${selectedIds.length} selected`)}
+            </span>
           )}
           {(multiSelect || editMode) &&
             (editMode ? (
@@ -1188,7 +1197,7 @@ export default function TagManagementModal({
                 </Button>
               </>
             ) : (
-              <>
+              <div className="flex w-full flex-wrap items-center gap-2 sm:ml-auto sm:w-auto">
                 <Button
                   size="small"
                   variant="contained"
@@ -1199,15 +1208,14 @@ export default function TagManagementModal({
                     onApplyTagFilter(selectedIds)
                     onClose()
                   }}
-                  disabled={selectedIds.length === 0}
+                  disabled={batchDeleting || selectedIds.length === 0}
                   sx={compactButtonSx}
                 >
                   {zh('查找视频', 'Find videos')}
                 </Button>
                 <Button
                   size="small"
-                  variant="contained"
-                  disableElevation
+                  variant="outlined"
                   startIcon={<DriveFileMoveOutlinedIcon />}
                   onClick={() => {
                     setBatchCategoryValue('')
@@ -1215,24 +1223,23 @@ export default function TagManagementModal({
                     setBatchError('')
                     setBatchCategoryOpen(true)
                   }}
-                  disabled={selectedIds.length === 0 || batchDeleting}
-                  sx={compactButtonSx}
+                  disabled={batchDeleting || selectedIds.length === 0}
+                  sx={footerButtonSx}
                 >
                   {zh('调整分类', 'Move tags')}
                 </Button>
                 <Button
                   size="small"
-                  variant="contained"
+                  variant="outlined"
                   color="error"
-                  disableElevation
                   startIcon={<DeleteOutlineIcon />}
                   onClick={() => setBatchDeleteOpen(true)}
-                  disabled={selectedIds.length === 0 || batchDeleting}
+                  disabled={batchDeleting || selectedIds.length === 0}
                   sx={compactButtonSx}
                 >
                   {batchDeleting ? zh('删除中…', 'Deleting...') : zh('批量删除', 'Delete selected')}
                 </Button>
-              </>
+              </div>
             ))}
         </div>
       </div>
