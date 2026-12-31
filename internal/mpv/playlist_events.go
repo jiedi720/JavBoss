@@ -24,6 +24,9 @@ type playlistEvent struct {
 
 type playlistEvents struct {
 	screenshotDirs          map[int64]string
+	screenshotDeleters      map[int64]func(string) error
+	singleScreenshotDir     string
+	singleDeleteScreenshot  func(string) error
 	screenshots             *screenshotSidebar
 	endpoint                string
 	entryID                 int64
@@ -44,6 +47,13 @@ type playlistEvents struct {
 	reporter                *playback.Reporter
 	finished                []*playback.Reporter
 	done                    chan struct{}
+}
+
+func (e *playlistEvents) setSingleScreenshot(dir string, deleteRemote func(name string) error) {
+	e.mu.Lock()
+	e.singleScreenshotDir = dir
+	e.singleDeleteScreenshot = deleteRemote
+	e.mu.Unlock()
 }
 
 var playlistWatchers sync.WaitGroup
@@ -242,8 +252,14 @@ func (e *playlistEvents) handleAt(event playlistEvent, now time.Time) func() {
 		e.loaded, e.counted = false, false
 	case "file-loaded":
 		e.loaded = true
-		if dir := e.screenshotDirs[e.entryID]; dir != "" && e.screenshots == nil {
-			e.screenshots = startScreenshotSidebar(e.endpoint, e.entryID, dir)
+		dir := e.screenshotDirs[e.entryID]
+		deleteRemote := e.screenshotDeleters[e.entryID]
+		if dir == "" {
+			dir = e.singleScreenshotDir
+			deleteRemote = e.singleDeleteScreenshot
+		}
+		if dir != "" && e.screenshots == nil {
+			e.screenshots = startScreenshotSidebar(e.endpoint, e.entryID, dir, deleteRemote)
 		}
 		return e.subtitleCallback()
 	case "playback-restart":

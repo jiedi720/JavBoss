@@ -270,15 +270,14 @@ func TestClientUploadsMPVScreenshotAndRetriesFailure(t *testing.T) {
 		t.Fatalf("screenshot was not uploaded after retry; attempts=%d", uploadAttempts.Load())
 	}
 	deadline := time.Now().Add(2 * time.Second)
-	for {
-		_, err := os.Stat(screenshotPath)
-		if os.IsNotExist(err) {
-			break
-		}
+	for !screenshotMarkerMatches(screenshotPath) {
 		if time.Now().After(deadline) {
-			t.Fatalf("uploaded screenshot was not removed, stat error=%v", err)
+			t.Fatal("uploaded screenshot was not retained and marked as synced")
 		}
 		time.Sleep(20 * time.Millisecond)
+	}
+	if _, err := os.Stat(screenshotPath); err != nil {
+		t.Fatalf("uploaded screenshot should stay available for MPV sidebar: %v", err)
 	}
 	select {
 	case <-playCount:

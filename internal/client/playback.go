@@ -102,6 +102,7 @@ func (c *Client) handlePlay(w http.ResponseWriter, r *http.Request) {
 		SaveSubtitleOffset:     c.subtitleOffsetSaver(request.VideoID, cookie),
 		SaveSubtitleSelection:  c.subtitleSelectionSaver(request.VideoID, cookie),
 		DataDir:                dataDir,
+		DeleteScreenshot:       c.deleteRemoteScreenshot(request.VideoID, cookie, dataDir),
 		VideoID:                request.VideoID,
 		StartTimeSec:           request.StartTimeSec,
 		EnableNetworkThumbnail: true,

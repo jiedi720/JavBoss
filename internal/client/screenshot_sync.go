@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 	"fmt"
 	"io"
 	"net/http"
@@ -37,6 +38,7 @@ type screenshotSyncJob struct {
 	cookie             string
 	credentialsChanged bool
 	lastActivated      time.Time
+	lastRemoteSync     time.Time
 	files              map[string]*screenshotFileState
 }
 
@@ -52,6 +54,28 @@ type screenshotFileState struct {
 func remoteStorageKey(remoteURL string) string {
 	digest := sha256.Sum256([]byte(strings.TrimRight(strings.TrimSpace(remoteURL), "/")))
 	return hex.EncodeToString(digest[:8])
+}
+
+const screenshotSyncedSuffix = ".javboss-synced"
+
+func screenshotMarkerPath(path string) string {
+	return path + screenshotSyncedSuffix
+}
+
+func screenshotMarkerMatches(path string) bool {
+	info, err := os.Stat(path)
+	if err != nil || !info.Mode().IsRegular() {
+		return false
+	}
+	data, err := os.ReadFile(screenshotMarkerPath(path))
+	if err != nil {
+		return false
+	}
+	return strings.TrimSpace(string(data)) == fmt.Sprintf("%d:%d", info.Size(), info.ModTime().UnixNano())
+}
+
+func writeScreenshotMarker(path string, info os.FileInfo) error {
+	return os.WriteFile(screenshotMarkerPath(path), []byte(fmt.Sprintf("%d:%d", info.Size(), info.ModTime().UnixNano())), 0o644)
 }
 
 func (c *Client) startScreenshotSync(videoID int64, cookie, dataDir string) error {
@@ -191,7 +215,9 @@ func directoryHasPendingScreenshots(dir string) bool {
 	}
 	for _, entry := range entries {
 		if !entry.IsDir() && isClientScreenshotName(entry.Name()) {
-			return true
+			if !screenshotMarkerMatches(filepath.Join(dir, entry.Name())) {
+				return true
+			}
 		}
 	}
 	return false
@@ -261,12 +287,16 @@ func (c *Client) retireScreenshotJob(job *screenshotSyncJob, now time.Time) bool
 
 func (j *screenshotSyncJob) syncOnce() bool {
 	if j.takeCredentialsChanged() {
+		j.lastRemoteSync = time.Time{}
 		for _, state := range j.files {
 			if !state.uploaded {
 				state.nextAttempt = time.Time{}
 				state.failures = 0
 			}
 		}
+	}
+	if err := j.reconcileRemote(); err != nil {
+		logging.Error("sync remote screenshots failed video_id=%d: %v", j.videoID, err)
 	}
 	entries, err := os.ReadDir(j.dir)
 	if err != nil {
@@ -278,6 +308,7 @@ func (j *screenshotSyncJob) syncOnce() bool {
 	}
 	now := time.Now()
 	seen := make(map[string]struct{}, len(entries))
+	pending := false
 	for _, entry := range entries {
 		name := entry.Name()
 		if entry.IsDir() || !isClientScreenshotName(name) {
@@ -289,31 +320,40 @@ func (j *screenshotSyncJob) syncOnce() bool {
 			continue
 		}
 		modifiedNS := info.ModTime().UnixNano()
+		path := filepath.Join(j.dir, name)
+		if screenshotMarkerMatches(path) {
+			j.files[name] = &screenshotFileState{size: info.Size(), modifiedNS: modifiedNS, uploaded: true}
+			continue
+		}
 		state := j.files[name]
 		if state == nil || state.size != info.Size() || state.modifiedNS != modifiedNS {
 			j.files[name] = &screenshotFileState{size: info.Size(), modifiedNS: modifiedNS}
+			pending = true
 			continue
 		}
-		path := filepath.Join(j.dir, name)
 		if state.uploaded {
-			if err := removeUploadedScreenshotIfUnchanged(path, state); err != nil {
-				logging.Error("remove uploaded client screenshot failed: %v", err)
+			if err := writeScreenshotMarker(path, info); err != nil {
+				logging.Error("write client screenshot marker failed: %v", err)
+				pending = true
 			}
 			continue
 		}
 		state.stableScans++
 		if state.stableScans < 1 || now.Before(state.nextAttempt) {
+			pending = true
 			continue
 		}
 		if err := j.upload(path, name, state); err != nil {
 			state.failures++
 			state.nextAttempt = now.Add(screenshotRetryBackoff(state.failures))
 			logging.Error("upload client screenshot failed video_id=%d name=%s: %v", j.videoID, name, err)
+			pending = true
 			continue
 		}
 		state.uploaded = true
-		if err := removeUploadedScreenshotIfUnchanged(path, state); err != nil {
-			logging.Error("remove uploaded client screenshot failed: %v", err)
+		if err := writeScreenshotMarker(path, info); err != nil {
+			logging.Error("write client screenshot marker failed: %v", err)
+			pending = true
 		}
 	}
 	for name := range j.files {
@@ -321,7 +361,7 @@ func (j *screenshotSyncJob) syncOnce() bool {
 			delete(j.files, name)
 		}
 	}
-	return len(seen) > 0 || len(j.files) > 0
+	return pending
 }
 
 func (j *screenshotSyncJob) takeCredentialsChanged() bool {
@@ -360,6 +400,171 @@ func (j *screenshotSyncJob) upload(path, name string, state *screenshotFileState
 		return fmt.Errorf("remote screenshot upload returned HTTP %d", response.StatusCode)
 	}
 	return nil
+}
+
+type remoteScreenshotList struct {
+	Items []struct {
+		Name string `json:"name"`
+		Size int64  `json:"size"`
+	} `json:"items"`
+}
+
+func (j *screenshotSyncJob) currentCookie() string {
+	j.mu.RLock()
+	cookie := j.cookie
+	j.mu.RUnlock()
+	if cookie == "" {
+		cookie = j.client.latestScreenshotCookie()
+	}
+	return cookie
+}
+
+func (j *screenshotSyncJob) reconcileRemote() error {
+	cookie := j.currentCookie()
+	if strings.TrimSpace(cookie) == "" {
+		return nil
+	}
+	now := time.Now()
+	if !j.lastRemoteSync.IsZero() && now.Sub(j.lastRemoteSync) < 10*time.Second {
+		return nil
+	}
+	j.lastRemoteSync = now
+	ctx, cancel := context.WithTimeout(j.ctx, 20*time.Second)
+	defer cancel()
+	headers := make(http.Header)
+	headers.Set("Cookie", cookie)
+	requestPath := "/videos/" + strconv.FormatInt(j.videoID, 10) + "/screenshots"
+	response, err := j.client.remoteRequest(ctx, http.MethodGet, requestPath, "", nil, headers)
+	if err != nil {
+		return err
+	}
+	defer response.Body.Close()
+	if response.StatusCode == http.StatusNotFound {
+		_, _ = io.Copy(io.Discard, response.Body)
+		return nil
+	}
+	if response.StatusCode < 200 || response.StatusCode >= 300 {
+		_, _ = io.Copy(io.Discard, response.Body)
+		return fmt.Errorf("remote screenshot list returned HTTP %d", response.StatusCode)
+	}
+	var list remoteScreenshotList
+	if err := json.NewDecoder(response.Body).Decode(&list); err != nil {
+		return err
+	}
+	remote := make(map[string]int64, len(list.Items))
+	for _, item := range list.Items {
+		if isClientScreenshotName(item.Name) {
+			remote[item.Name] = item.Size
+		}
+	}
+	for name, size := range remote {
+		path := filepath.Join(j.dir, name)
+		if info, err := os.Stat(path); err == nil {
+			if !screenshotMarkerMatches(path) && info.Size() == size {
+				_ = writeScreenshotMarker(path, info)
+			}
+			continue
+		}
+		if err := j.downloadRemoteScreenshot(ctx, name, cookie); err != nil {
+			logging.Error("download remote screenshot failed video_id=%d name=%s: %v", j.videoID, name, err)
+			continue
+		}
+		if info, err := os.Stat(path); err == nil {
+			_ = writeScreenshotMarker(path, info)
+		}
+	}
+	localEntries, err := os.ReadDir(j.dir)
+	if err == nil {
+		for _, entry := range localEntries {
+			name := entry.Name()
+			if entry.IsDir() || !isClientScreenshotName(name) {
+				continue
+			}
+			if _, exists := remote[name]; exists {
+				continue
+			}
+			path := filepath.Join(j.dir, name)
+			if screenshotMarkerMatches(path) {
+				_ = os.Remove(path)
+				_ = os.Remove(screenshotMarkerPath(path))
+				delete(j.files, name)
+			}
+		}
+	}
+	return nil
+}
+
+func (j *screenshotSyncJob) downloadRemoteScreenshot(ctx context.Context, name, cookie string) error {
+	target := filepath.Join(j.dir, name)
+	if err := os.MkdirAll(j.dir, 0o755); err != nil {
+		return err
+	}
+	headers := make(http.Header)
+	headers.Set("Cookie", cookie)
+	requestPath := "/videos/" + strconv.FormatInt(j.videoID, 10) + "/screenshots/" + url.PathEscape(name)
+	response, err := j.client.remoteRequest(ctx, http.MethodGet, requestPath, "", nil, headers)
+	if err != nil {
+		return err
+	}
+	defer response.Body.Close()
+	if response.StatusCode < 200 || response.StatusCode >= 300 {
+		_, _ = io.Copy(io.Discard, response.Body)
+		return fmt.Errorf("remote screenshot download returned HTTP %d", response.StatusCode)
+	}
+	temp, err := os.CreateTemp(j.dir, ".javboss-screenshot-download-*")
+	if err != nil {
+		return err
+	}
+	tempPath := temp.Name()
+	success := false
+	defer func() {
+		_ = temp.Close()
+		if !success {
+			_ = os.Remove(tempPath)
+		}
+	}()
+	if _, err := io.Copy(temp, io.LimitReader(response.Body, 25<<20+1)); err != nil {
+		return err
+	}
+	if err := temp.Close(); err != nil {
+		return err
+	}
+	if err := os.Rename(tempPath, target); err != nil {
+		return err
+	}
+	success = true
+	return nil
+}
+
+func (c *Client) deleteRemoteScreenshot(videoID int64, initialCookie, dataDir string) func(name string) error {
+	return func(name string) error {
+		if !isClientScreenshotName(name) {
+			return fmt.Errorf("invalid screenshot name %q", name)
+		}
+		cookie := c.latestScreenshotCookie()
+		if strings.TrimSpace(cookie) == "" {
+			cookie = initialCookie
+		}
+		if strings.TrimSpace(cookie) == "" {
+			return fmt.Errorf("remote authentication is unavailable")
+		}
+		ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+		defer cancel()
+		headers := make(http.Header)
+		headers.Set("Cookie", cookie)
+		requestPath := "/videos/" + strconv.FormatInt(videoID, 10) + "/screenshots/" + url.PathEscape(name)
+		response, err := c.remoteRequest(ctx, http.MethodDelete, requestPath, "", nil, headers)
+		if err != nil {
+			return err
+		}
+		defer response.Body.Close()
+		_, _ = io.Copy(io.Discard, response.Body)
+		if response.StatusCode != http.StatusNotFound && (response.StatusCode < 200 || response.StatusCode >= 300) {
+			return fmt.Errorf("remote screenshot delete returned HTTP %d", response.StatusCode)
+		}
+		_ = os.Remove(screenshotMarkerPath(filepath.Join(dataDir, "video", strconv.FormatInt(videoID, 10), "screenshot", name)))
+		return nil
+	}
 }
 
 func removeUploadedScreenshotIfUnchanged(path string, state *screenshotFileState) error {

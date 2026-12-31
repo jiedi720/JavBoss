@@ -30,10 +30,11 @@ import (
 )
 
 type screenshotSidebar struct {
-	cancel   context.CancelFunc
-	done     <-chan struct{}
-	requests chan screenshotRange
-	deletes  chan screenshotDelete
+	cancel       context.CancelFunc
+	done         <-chan struct{}
+	requests     chan screenshotRange
+	deletes      chan screenshotDelete
+	deleteRemote func(name string) error
 }
 
 type screenshotDelete struct {
@@ -198,12 +199,13 @@ func (shot sidebarShot) remove() error {
 
 var sidebarRevision atomic.Uint64
 
-func startScreenshotSidebar(endpoint string, id int64, dir string) *screenshotSidebar {
+func startScreenshotSidebar(endpoint string, id int64, dir string, deleteRemote func(name string) error) *screenshotSidebar {
 	ctx, cancel := context.WithCancel(context.Background())
 	s := &screenshotSidebar{
 		cancel: cancel, done: ctx.Done(),
-		requests: make(chan screenshotRange, 1),
-		deletes:  make(chan screenshotDelete, 1),
+		requests:     make(chan screenshotRange, 1),
+		deletes:      make(chan screenshotDelete, 1),
+		deleteRemote: deleteRemote,
 	}
 	playlistWatchers.Add(1)
 	go func() {
@@ -301,9 +303,15 @@ func (s *screenshotSidebar) watch(ctx context.Context, dir, cache string, send f
 			if ctx.Err() != nil || deletion.revision != revision || deletion.index < 1 || deletion.index > len(shots) {
 				continue
 			}
-			err := shots[deletion.index-1].remove()
+			shot := shots[deletion.index-1]
+			err := shot.remove()
 			if err != nil {
 				logging.Error("delete screenshot: %v", err)
+			} else if s.deleteRemote != nil {
+				if remoteErr := s.deleteRemote(filepath.Base(shot.path)); remoteErr != nil {
+					logging.Error("delete remote screenshot: %v", remoteErr)
+					err = remoteErr
+				}
 			}
 			send("javboss-shot-deleted", revision, err == nil)
 			refresh.Reset(refreshDelay)

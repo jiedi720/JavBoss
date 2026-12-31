@@ -37,6 +37,7 @@ type PlayOptions struct {
 	VideoID                int64
 	StartTimeSec           float64
 	EnableNetworkThumbnail bool
+	DeleteScreenshot       func(name string) error
 }
 
 // PlaylistItem describes one file in an MPV playlist.
@@ -317,6 +318,9 @@ func (s *playerSession) playVideoLocked(path string, options PlayOptions) error 
 	if err != nil {
 		return err
 	}
+	if s.events != nil {
+		s.events.setSingleScreenshot(playbackScreenshotDir(options), options.DeleteScreenshot)
+	}
 	if err := runIPCCommand(s.ipcPath, loadCommand); err != nil {
 		return err
 	}
@@ -376,6 +380,7 @@ func (s *playerSession) playPlaylistLocked(items []PlaylistItem) error {
 		return errors.New("playlist changed while loading")
 	}
 	screenshotDirs := make(map[int64]string, len(items))
+	screenshotDeleters := make(map[int64]func(string) error, len(items))
 	callbacks := make(map[int64]func(), len(items))
 	subtitles := make(map[int64]SubtitleResolver, len(items))
 	subtitleSavers := make(map[int64]SubtitleOffsetSaver, len(items))
@@ -385,6 +390,7 @@ func (s *playerSession) playPlaylistLocked(items []PlaylistItem) error {
 	titles := make(map[string]string, len(items))
 	for index, entry := range entries {
 		screenshotDirs[entry.ID] = playbackScreenshotDir(items[index].Options)
+		screenshotDeleters[entry.ID] = items[index].Options.DeleteScreenshot
 		callbacks[entry.ID] = items[index].OnStarted
 		subtitles[entry.ID] = items[index].Options.ResolveSubtitle
 		subtitleSavers[entry.ID] = items[index].Options.SaveSubtitleOffset
@@ -397,6 +403,9 @@ func (s *playerSession) playPlaylistLocked(items []PlaylistItem) error {
 	}
 	s.events.mu.Lock()
 	s.events.screenshotDirs = screenshotDirs
+	s.events.screenshotDeleters = screenshotDeleters
+	s.events.singleScreenshotDir = ""
+	s.events.singleDeleteScreenshot = nil
 	s.events.mu.Unlock()
 	s.events.setCallbacks(callbacks)
 	s.events.setSubtitles(subtitles, subtitleSavers, subtitleSelectionSavers)
