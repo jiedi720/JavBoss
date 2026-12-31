@@ -237,7 +237,7 @@ export default function GlobalSearchModal({
       }
       Promise.all([
         fetchJavs({ limit: 8, search: term }),
-        fetchJavIdols({ limit: 8, search: term }),
+        fetchJavIdols({ limit: 8, search: term, soloOnly: false }),
         fetchJavStudios({ limit: 6, search: term }),
         fetchJavSeries({ limit: 6, search: term }),
         loadTags(),

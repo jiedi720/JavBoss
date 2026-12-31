@@ -36,7 +36,7 @@ func listJavIdolSidebar(c *gin.Context) {
 	if !ok {
 		return
 	}
-	items, err := dbpkg.Default().ListJavIdolSidebar(c.Request.Context(), c.Query("search"), favoriteGroupID)
+	items, err := dbpkg.Default().ListJavIdolSidebar(c.Request.Context(), c.Query("search"), favoriteGroupID, queryBool(c, "solo", true))
 	if err != nil {
 		logging.Error("list jav idol sidebar: %v", err)
 		respondLocalizedError(c, http.StatusInternalServerError, "加载女优列表失败", "Failed to load idols")

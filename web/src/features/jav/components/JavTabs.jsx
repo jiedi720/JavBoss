@@ -32,6 +32,8 @@ function JavIdolRoute({
   setIdolTempSort,
   totalItems,
   waterfallMode,
+  soloOnly,
+  onSoloOnlyChange,
 }) {
   return (
     <JavIdolView
@@ -76,6 +78,8 @@ function JavIdolRoute({
       onLoadMore={onLoadMore}
       loadingMore={loadingMore}
       hasMore={hasMore}
+      soloOnly={soloOnly}
+      onSoloOnlyChange={onSoloOnlyChange}
     />
   )
 }

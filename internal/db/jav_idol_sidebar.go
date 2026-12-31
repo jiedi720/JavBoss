@@ -19,7 +19,7 @@ type JavIdolSidebarItem struct {
 }
 
 // ListJavIdolSidebar returns all matching idols with visible works in one query.
-func (store *Store) ListJavIdolSidebar(ctx context.Context, search string, favoriteGroupID int64) ([]JavIdolSidebarItem, error) {
+func (store *Store) ListJavIdolSidebar(ctx context.Context, search string, favoriteGroupID int64, soloOnly bool) ([]JavIdolSidebarItem, error) {
 	var rows []struct {
 		JavIdolSidebarItem
 		RomanName string
@@ -30,10 +30,15 @@ func (store *Store) ListJavIdolSidebar(ctx context.Context, search string, favor
 	// 这是「女优」侧边栏：dev 库里 jav_idol 同时存 male actor（161 人），
 	// 上游按全部性别取会把男优也列进来，与用户口径不符。
 	query = query.Where("ji.gender = ?", "female")
+	workSet := store.buildVisibleIdolCoverQuery(ctx, nil, "female")
+	if soloOnly {
+		workSet = store.buildVisibleSoloIdolCoverQuery(ctx, nil, "female")
+	}
 	if err := query.
 		Select(`ji.id, ji.name, ji.chinese_name, ji.roman_name,
 			idol_work_counts.work_count,
 			(SELECT GROUP_CONCAT(jia.alias, char(10)) FROM jav_idol_alias jia WHERE jia.jav_idol_id = ji.id) AS aliases`).
+		Joins("JOIN (?) idol_solo_works ON idol_solo_works.jav_idol_id = ji.id", workSet).
 		Joins("JOIN (?) idol_work_counts ON idol_work_counts.jav_idol_id = ji.id", store.buildVisibleIdolWorkCountQuery(ctx, nil)).
 		Order("work_count DESC, ji.name ASC, ji.id ASC").
 		Scan(&rows).Error; err != nil {

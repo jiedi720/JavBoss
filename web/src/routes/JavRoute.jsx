@@ -74,9 +74,11 @@ export default function JavRoute({
     idolSort,
     idolTempSort,
     idolFavoriteGroupId,
+    idolSoloOnly,
 
     setIdolTempSort,
     setIdolPage,
+    setIdolSoloOnly,
     config,
     loadMoreJavIdols,
     idolLoadingMore,
@@ -141,9 +143,11 @@ export default function JavRoute({
       idolSort: state.idolSort,
       idolTempSort: state.idolTempSort,
       idolFavoriteGroupId: state.idolFavoriteGroupId,
+      idolSoloOnly: state.idolSoloOnly,
 
       setIdolTempSort: state.setIdolTempSort,
       setIdolPage: state.setIdolPage,
+      setIdolSoloOnly: state.setIdolSoloOnly,
       config: state.config,
       loadMoreJavIdols: state.loadMoreJavIdols,
       idolLoadingMore: state.idolLoadingMore,
@@ -264,6 +268,8 @@ export default function JavRoute({
               javTab === 'actor' ? 'male' : 'female'
             ),
         setIdolTempSort,
+        soloOnly: idolSoloOnly !== false,
+        onSoloOnlyChange: setIdolSoloOnly,
         onFirst: () => setIdolPage(1),
         onPrev: () => idolHasPrev && setIdolPage(idolPage - 1),
         onGoToPage: (p) => setIdolPage(p),

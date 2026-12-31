@@ -946,11 +946,13 @@ export async function fetchJavIdols({
   favorite = false,
   favoriteExclude = false,
   gender = ACTOR_GENDER_FEMALE,
+  soloOnly = true,
   signal,
 } = {}) {
   const params = new URLSearchParams()
   params.set('limit', String(limit))
   params.set('offset', String(offset))
+  params.set('solo', soloOnly ? '1' : '0')
   if (search) params.set('search', search)
   if (sort) params.set('sort', sort)
 
@@ -1417,10 +1419,11 @@ export async function bulkRescrapeJav(ids, scope, { signal, onEvent } = {}) {
   }
 }
 // Upstream v2.2.0: JAV list idol sidebar data source.
-export async function fetchJavIdolSidebar({ search = '', favoriteGroupId, signal } = {}) {
+export async function fetchJavIdolSidebar({ search = '', favoriteGroupId, soloOnly = true, signal } = {}) {
   const params = new URLSearchParams()
   if (search) params.set('search', search)
   if (favoriteGroupId) params.set('favorite_group_id', String(favoriteGroupId))
+  params.set('solo', soloOnly ? '1' : '0')
   const query = params.size ? `?${params.toString()}` : ''
   const res = await apiFetch(`/jav/idols/sidebar${query}`, { signal })
   if (!res.ok) throw await apiError(res)

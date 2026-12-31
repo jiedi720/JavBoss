@@ -2898,6 +2898,9 @@ type JavIdolFilters struct {
 	FavoriteOnly bool
 	// FavoriteExclude drops idols that sit in any favourite group.
 	FavoriteExclude bool
+	// SoloOnly keeps only idols that have at least one visible solo work.
+	// The API defaults it to true; false lists every idol.
+	SoloOnly bool
 }
 
 // JavIdolCoverOption represents one visible JAV work that can be used as an idol card cover.
@@ -2948,6 +2951,30 @@ func (store *Store) buildVisibleIdolCoverQuery(ctx context.Context, directoryIDs
 	query := store.conn.WithContext(ctx).
 		Table("jav_idol_map jim_solo").
 		Select("jim_solo.jav_idol_id, MIN(j_solo.code) AS cover_code").
+		Joins("JOIN (?) solo_jav ON solo_jav.jav_id = jim_solo.jav_id", visibleJavs).
+		Joins("JOIN jav j_solo ON j_solo.id = jim_solo.jav_id").
+		Joins("JOIN video_location vl_solo ON vl_solo.jav_id = jim_solo.jav_id").
+		Joins("JOIN directory d_solo ON d_solo.id = vl_solo.directory_id").
+		Where(activeDirectoryWhereSQL("d_solo"))
+	query = applyDirectoryFilter(query, "vl_solo", directoryIDs)
+	return query.
+		Group("jim_solo.jav_idol_id")
+}
+
+func (store *Store) buildVisibleSoloIdolCoverQuery(ctx context.Context, directoryIDs []int64, gender string) *gorm.DB {
+	// A solo work has exactly one actor of the requested gender linked. Counting
+	// only female links keeps a work with a male co-star counted as a solo work.
+	visibleJavs := store.conn.WithContext(ctx).
+		Table("jav_idol_map jim_count").
+		Select("jim_count.jav_id").
+		Joins("JOIN jav_idol ji_count ON ji_count.id = jim_count.jav_idol_id AND ji_count.gender = ?", models.NormalizeActorGender(gender)).
+		Group("jim_count.jav_id").
+		Having("COUNT(DISTINCT jim_count.jav_idol_id) = 1")
+
+	query := store.conn.WithContext(ctx).
+		Table("jav_idol_map jim_solo").
+		Select("jim_solo.jav_idol_id, MIN(j_solo.code) AS cover_code").
+		Joins("JOIN jav_idol ji_solo ON ji_solo.id = jim_solo.jav_idol_id AND ji_solo.gender = ?", models.NormalizeActorGender(gender)).
 		Joins("JOIN (?) solo_jav ON solo_jav.jav_id = jim_solo.jav_id", visibleJavs).
 		Joins("JOIN jav j_solo ON j_solo.id = jim_solo.jav_id").
 		Joins("JOIN video_location vl_solo ON vl_solo.jav_id = jim_solo.jav_id").
@@ -3203,11 +3230,17 @@ func (store *Store) ListJavIdols(ctx context.Context, search, sort string, limit
 		return store.listMaleJavIdols(ctx, search, sort, limit, offset, directoryIDs, favoriteGroupID, filters)
 	}
 	filterDate := time.Now().UTC()
-	soloIdols := store.buildVisibleIdolCoverQuery(ctx, directoryIDs, filters.Gender)
+	coverSet := store.buildVisibleIdolCoverQuery(ctx, directoryIDs, filters.Gender)
+	if filters.SoloOnly {
+		coverSet = store.buildVisibleSoloIdolCoverQuery(ctx, directoryIDs, filters.Gender)
+	}
+	workCounts := store.buildVisibleIdolWorkCountQuery(ctx, directoryIDs)
 
 	countBase := store.conn.WithContext(ctx).
-		Table("jav_idol ji").
-		Joins("JOIN (?) solo_idols ON solo_idols.jav_idol_id = ji.id", soloIdols)
+		Table("jav_idol ji")
+	if filters.SoloOnly {
+		countBase = countBase.Joins("JOIN (?) solo_idols ON solo_idols.jav_idol_id = ji.id", coverSet)
+	}
 	countBase = applyJavIdolGender(countBase, filters.Gender)
 	if favoriteGroupID > 0 {
 		countBase = countBase.Joins("JOIN jav_favorite_map jifm_filter ON jifm_filter.entity_id = ji.id AND jifm_filter.entity_type = ? AND jifm_filter.jav_favorite_group_id = ?", JavFavoriteEntityIdol, favoriteGroupID)
@@ -3225,24 +3258,22 @@ func (store *Store) ListJavIdols(ctx context.Context, search, sort string, limit
 	order := javIdolSortOrder(sort, useFavoriteOrder)
 	base := store.conn.WithContext(ctx).
 		Table("jav_idol ji").
-		Joins("JOIN (?) solo_idols ON solo_idols.jav_idol_id = ji.id", soloIdols).
-		Joins("LEFT JOIN (?) favorite_counts ON favorite_counts.jav_idol_id = ji.id", store.buildIdolFavoriteCountQuery(ctx)).
-		Joins("JOIN jav_idol_map jim ON jim.jav_idol_id = ji.id").
-		Joins("JOIN jav j ON j.id = jim.jav_id").
-		Joins("JOIN video_location vl ON vl.jav_id = j.id").
-		Joins("JOIN directory d ON d.id = vl.directory_id").
-		Where(activeDirectoryWhereSQL("d"))
+		Joins("LEFT JOIN (?) solo_idols ON solo_idols.jav_idol_id = ji.id", coverSet).
+		Joins("LEFT JOIN (?) idol_work_counts ON idol_work_counts.jav_idol_id = ji.id", workCounts).
+		Joins("LEFT JOIN (?) favorite_counts ON favorite_counts.jav_idol_id = ji.id", store.buildIdolFavoriteCountQuery(ctx))
+	if filters.SoloOnly {
+		base = base.Where("solo_idols.jav_idol_id IS NOT NULL")
+	}
 	base = applyJavIdolGender(base, filters.Gender)
 	if favoriteGroupID > 0 {
 		base = base.Joins("JOIN jav_favorite_map jifm_filter ON jifm_filter.entity_id = ji.id AND jifm_filter.entity_type = ? AND jifm_filter.jav_favorite_group_id = ?", JavFavoriteEntityIdol, favoriteGroupID)
 	}
-	base = applyDirectoryFilter(base, "vl", directoryIDs)
 	base = applyJavIdolSearch(base, search)
 	base = applyJavIdolFilters(base, filters, filterDate)
 	if err := base.
 		Joins("LEFT JOIN jav cover_jav ON cover_jav.id = ji.cover_jav_id").
-		Select("ji.id, ji.gender, ji.name, ji.roman_name, ji.chinese_name, ji.height_cm, ji.weight_kg, ji.birth_date, ji.bust, ji.waist, ji.hips, ji.cup, ji.debut_year, ji.retire_year, COUNT(DISTINCT j.id) AS work_count, ji.cover_jav_id, ji.cover_image, COALESCE(NULLIF(cover_jav.code, ''), solo_idols.cover_code) AS cover_code, COALESCE(ji.cover_crop_left, 0.53) AS cover_crop_left, ji.cover_crop_top, COALESCE(favorite_counts.favorite_count, 0) AS favorite_count").
-		Group("ji.id, ji.gender, ji.name, ji.roman_name, ji.chinese_name, ji.height_cm, ji.weight_kg, ji.birth_date, ji.bust, ji.waist, ji.hips, ji.cup, ji.debut_year, ji.retire_year, ji.cover_jav_id, ji.cover_image, cover_jav.code, ji.cover_crop_left, ji.cover_crop_top, solo_idols.cover_code, favorite_counts.favorite_count").
+		Select("ji.id, ji.gender, ji.name, ji.roman_name, ji.chinese_name, ji.height_cm, ji.weight_kg, ji.birth_date, ji.bust, ji.waist, ji.hips, ji.cup, ji.debut_year, ji.retire_year, COALESCE(idol_work_counts.work_count, 0) AS work_count, ji.cover_jav_id, ji.cover_image, COALESCE(NULLIF(cover_jav.code, ''), solo_idols.cover_code) AS cover_code, COALESCE(ji.cover_crop_left, 0.53) AS cover_crop_left, ji.cover_crop_top, COALESCE(favorite_counts.favorite_count, 0) AS favorite_count").
+		Group("ji.id, ji.gender, ji.name, ji.roman_name, ji.chinese_name, ji.height_cm, ji.weight_kg, ji.birth_date, ji.bust, ji.waist, ji.hips, ji.cup, ji.debut_year, ji.retire_year, ji.cover_jav_id, ji.cover_image, cover_jav.code, ji.cover_crop_left, ji.cover_crop_top, solo_idols.cover_code, idol_work_counts.work_count, favorite_counts.favorite_count").
 		Order(order).
 		Limit(limit).
 		Offset(offset).

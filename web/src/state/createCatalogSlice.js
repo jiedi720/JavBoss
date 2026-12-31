@@ -8,6 +8,15 @@ import {
 } from '@/constants/jav'
 import { SORT_SCOPES, clearSortPreference, writeSortPreference } from '@/utils/sortPreference'
 
+function readIdolSoloOnly() {
+  try {
+    const raw = localStorage.getItem('javboss.jav.idolSoloOnly')
+    return raw === null ? true : raw === '1'
+  } catch {
+    return true
+  }
+}
+
 export function createCatalogSlice({ set, get, lists }) {
   return {
     idolPage: 1,
@@ -17,6 +26,7 @@ export function createCatalogSlice({ set, get, lists }) {
     idolProfileFilters: createDefaultIdolProfileFilters(),
     idolFavorite: false,
     idolFavoriteExclude: false,
+    idolSoloOnly: readIdolSoloOnly(),
     idolItems: [],
     idolTotal: 0,
     idolLoading: false,
@@ -69,6 +79,15 @@ export function createCatalogSlice({ set, get, lists }) {
       get().updateQuery({ idolProfileFilters: normalizeIdolProfileFilters(value), idolPage: 1 })
     },
     setIdolPage: (p) => get().updateQuery({ idolPage: p }),
+    setIdolSoloOnly: (value) => {
+      const next = Boolean(value)
+      try {
+        localStorage.setItem('javboss.jav.idolSoloOnly', next ? '1' : '0')
+      } catch {
+        // ignore storage failures
+      }
+      get().updateQuery({ idolSoloOnly: next, idolPage: 1 })
+    },
     setStudioSort: (sort) => {
       clearSortPreference(SORT_SCOPES.studio)
       get().updateQuery({ studioSort: normalizeStudioSort(sort), studioTempSort: '', studioPage: 1 })

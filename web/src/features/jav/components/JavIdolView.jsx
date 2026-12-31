@@ -54,6 +54,8 @@ export default function JavIdolView({
   onLoadMore,
   loadingMore,
   hasMore,
+  soloOnly = true,
+  onSoloOnlyChange,
 }) {
   const terms = actorTerms(gender)
   const [sortAnchorEl, setSortAnchorEl] = useState(null)
@@ -79,7 +81,18 @@ export default function JavIdolView({
   return (
     <>
       <div className="sticky-pagination pagination-toolbar-grid relative mb-2.5 grid md:grid-cols-[1fr_auto_1fr] md:items-center">
-        <div />
+        <div className="flex items-center">
+          {gender === 'female' && (
+            <label className="flex cursor-pointer select-none items-center gap-1.5 text-sm text-gray-500 dark:text-ui-faint">
+              <input
+                type="checkbox"
+                checked={Boolean(soloOnly)}
+                onChange={(event) => onSoloOnlyChange?.(event.target.checked)}
+              />
+              {zh('仅显示有单体作品的女优', 'Solo works only')}
+            </label>
+          )}
+        </div>
         <div className="flex justify-center overflow-x-auto">
           <Pagination
             page={page}

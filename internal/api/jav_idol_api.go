@@ -164,6 +164,7 @@ func parseJavIdolFilters(c *gin.Context) (dbpkg.JavIdolFilters, bool) {
 		respondLocalizedError(c, http.StatusBadRequest, "引退筛选无效", "Invalid retired filter")
 		return filters, false
 	}
+	filters.SoloOnly = queryBool(c, "solo", true)
 	return filters, true
 }
 
