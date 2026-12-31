@@ -316,6 +316,7 @@ export function javFilterParams({
   watched = '',
   actorCounts = [],
   movieType = '',
+  favoriteRatings = [],
   favoriteRatingEnabled = false,
   favoriteRatingMin = 0.5,
   favoriteRatingMax = 5,
@@ -340,7 +341,8 @@ export function javFilterParams({
   if (actorCounts.length) params.set('actor_counts', actorCounts.join(','))
   else if (soloOnly) params.set('solo', '1')
   if (watched) params.set('watched', watched)
-  if (favoriteRatingEnabled) {
+  if (favoriteRatings.length) params.set('favorite_ratings', favoriteRatings.join(','))
+  else if (favoriteRatingEnabled) {
     params.set('favorite_rating_min', String(favoriteRatingMin))
     params.set('favorite_rating_max', String(favoriteRatingMax))
   }
@@ -389,6 +391,7 @@ export async function fetchJavFilterOptions({
   watched = '',
   actorCounts = [],
   movieType = '',
+  favoriteRatings = [],
   favoriteRatingEnabled = false,
   favoriteRatingMin = 0.5,
   favoriteRatingMax = 5,
@@ -420,7 +423,8 @@ export async function fetchJavFilterOptions({
   if (actorCounts.length) params.set('actor_counts', actorCounts.join(','))
   else if (soloOnly) params.set('solo', '1')
   if (watched) params.set('watched', watched)
-  if (favoriteRatingEnabled) {
+  if (favoriteRatings.length) params.set('favorite_ratings', favoriteRatings.join(','))
+  else if (favoriteRatingEnabled) {
     params.set('favorite_rating_min', String(favoriteRatingMin))
     params.set('favorite_rating_max', String(favoriteRatingMax))
   }
@@ -500,6 +504,7 @@ export async function fetchJavTagFilterOptions({
   watched = '',
   actorCounts = [],
   movieType = '',
+  favoriteRatings = [],
   favoriteRatingEnabled = false,
   favoriteRatingMin = 0.5,
   favoriteRatingMax = 5,
@@ -520,7 +525,8 @@ export async function fetchJavTagFilterOptions({
   if (actorCounts.length) params.set('actor_counts', actorCounts.join(','))
   else if (soloOnly) params.set('solo', '1')
   if (watched) params.set('watched', watched)
-  if (favoriteRatingEnabled) {
+  if (favoriteRatings.length) params.set('favorite_ratings', favoriteRatings.join(','))
+  else if (favoriteRatingEnabled) {
     params.set('favorite_rating_min', String(favoriteRatingMin))
     params.set('favorite_rating_max', String(favoriteRatingMax))
   }

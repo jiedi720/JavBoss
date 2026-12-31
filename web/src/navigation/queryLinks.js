@@ -39,19 +39,18 @@ export function buildJavQueryLink(state, options = {}, pathname = '/') {
     'tagIds',
     'studioName',
     'seriesName',
-    'favoriteRatingMin',
-    'favoriteRatingMax',
     'seed',
   ]) {
     if (options[key] != null) jav[key] = options[key]
   }
+  if (has(options, 'favoriteRatings')) jav.favoriteRatings = Array.isArray(options.favoriteRatings) ? options.favoriteRatings : []
   if (has(options, 'studioId') && options.studioName == null) jav.studioName = ''
   if (has(options, 'seriesId') && options.seriesName == null) jav.seriesName = ''
   jav.search = String(jav.search || '').trim()
   jav.prefix = String(has(options, 'prefix') ? options.prefix || '' : state.javPrefix || '')
     .trim()
     .toUpperCase()
-  for (const key of ['soloOnly', 'favoriteRatingEnabled']) {
+  for (const key of ['soloOnly']) {
     if (has(options, key)) jav[key] = Boolean(options[key])
   }
   if (has(options, 'watched')) {

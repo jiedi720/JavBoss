@@ -14,9 +14,7 @@ export function javBulkQuery(state, sort) {
     workAgeEnabled: state.javWorkAgeEnabled,
     workAgeMin: state.javWorkAgeMin,
     workAgeMax: state.javWorkAgeMax,
-    favoriteRatingEnabled: state.javFavoriteRatingEnabled,
-    favoriteRatingMin: state.javFavoriteRatingMin,
-    favoriteRatingMax: state.javFavoriteRatingMax,
+    favoriteRatings: state.javFavoriteRatings || [],
     favoriteGroupId: state.javFavoriteGroupId,
     sort,
   }

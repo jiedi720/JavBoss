@@ -3,7 +3,7 @@ import { apiFetch } from '@/api/client'
 // Saved JAV filter presets. Filters are a purely client-side convenience, so the
 // list lives in localStorage (same approach as the sort/theme preferences) and
 // never touches the server config.
-import { normalizeJavActorCounts, normalizeJavMovieType } from '@/constants/jav'
+import { JAV_FAVORITE_RATINGS, normalizeJavActorCounts, normalizeJavMovieType } from '@/constants/jav'
 const STORAGE_KEY = 'javboss.javFilterPresets.v1'
 const MAX_PRESETS = 40
 const MAX_NAME_LENGTH = 40
@@ -29,12 +29,15 @@ export function normalizePresetQuery(raw) {
   const hasStudio = Number.isFinite(studioId) && studioId >= 0
   const seriesId = Number(query?.series?.id)
   const hasSeries = Number.isFinite(seriesId) && seriesId > 0
-  let favoriteRatingMin = toHalfStar(query?.favoriteRatingMin, 0.5)
-  let favoriteRatingMax = toHalfStar(query?.favoriteRatingMax, 5)
-  if (favoriteRatingMin > favoriteRatingMax) {
-    favoriteRatingMin = 0.5
-    favoriteRatingMax = 5
-  }
+  const favoriteRatings = Array.isArray(query?.favoriteRatings)
+    ? JAV_FAVORITE_RATINGS.filter((rating) => query.favoriteRatings.includes(rating))
+    : (() => {
+        if (!query?.favoriteRatingEnabled) return []
+        const min = toHalfStar(query?.favoriteRatingMin, 0.5)
+        const max = toHalfStar(query?.favoriteRatingMax, 5)
+        if (min > max) return []
+        return JAV_FAVORITE_RATINGS.filter((rating) => rating >= min && rating <= max)
+      })()
   return {
     search: String(query?.search || '').trim(),
     prefix: String(query?.prefix || '')
@@ -51,9 +54,7 @@ export function normalizePresetQuery(raw) {
     soloOnly: Boolean(query?.soloOnly),
     watched:
       query?.watched === 'watched' || query?.watched === 'unwatched' ? query.watched : '',
-    favoriteRatingEnabled: Boolean(query?.favoriteRatingEnabled),
-    favoriteRatingMin,
-    favoriteRatingMax,
+    favoriteRatings,
     // 作品收藏夹弹层里的筛选项：只看收藏 / 排除收藏 / 收藏女优作品 / 选中的收藏夹
     favoriteOnly: Boolean(query?.favoriteOnly),
     favoriteExclude: !query?.favoriteOnly && Boolean(query?.favoriteExclude),
@@ -83,7 +84,7 @@ export function countPresetConditions(raw) {
   if (query.series) count += 1
   if (query.soloOnly) count += 1
   if (query.watched) count += 1
-  if (query.favoriteRatingEnabled) count += 1
+  if (query.favoriteRatings.length > 0) count += 1
   if (query.favoriteOnly) count += 1
   if (query.favoriteExclude) count += 1
   if (query.favoriteActress) count += 1

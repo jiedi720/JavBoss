@@ -316,3 +316,15 @@ func parseAVBaseDate(value string) int64 {
 	}
 	return 0
 }
+// LookupActressByCode resolves the only female cast member of a work code to
+// that performer's profile. Solo work codes are what the profile job passes in.
+func (c *Client) LookupActressByCode(ctx context.Context, code string) (*metadata.ActressInfo, error) {
+	info, err := c.LookupJavByCode(ctx, code)
+	if err != nil {
+		return nil, err
+	}
+	if len(info.Actors) != 1 {
+		return nil, metadata.ErrNotFound
+	}
+	return c.LookupActressByName(ctx, info.Actors[0])
+}

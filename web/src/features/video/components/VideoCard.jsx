@@ -19,6 +19,7 @@ import {
 } from '@/utils/display'
 import { zh } from '@/utils/i18n'
 import PhotoLibraryOutlinedIcon from '@mui/icons-material/PhotoLibraryOutlined'
+import ScreenshotButton from '@/features/video/components/ScreenshotButton'
 import { MovieEdit } from '@mui/icons-material'
 import WatchTimeIcons from '@/features/playback/components/WatchTimeIcons'
 import VideoThumbnail from '@/features/video/components/VideoThumbnail'
@@ -229,10 +230,6 @@ export default function VideoCard({
     }
   }
 
-  const handleOpenScreenshots = (event) => {
-    event.stopPropagation()
-    onOpenScreenshots?.(video)
-  }
 
   const handleOpenScrapeSettings = (event) => {
     event.stopPropagation()
@@ -455,16 +452,13 @@ export default function VideoCard({
             </div>
           ) : null}
           <div className="card-hover-focus-visible absolute bottom-2 left-2 z-10 opacity-0 transition-opacity group-hover/cover:opacity-100">
-            <button
-              type="button"
-              onClick={handleOpenScreenshots}
-              title={zh('查看截图', 'View screenshots')}
-              aria-label={zh('查看截图', 'View screenshots')}
-              className={coverButtonClassName}
-            >
-              <PhotoLibraryOutlinedIcon className="h-4 w-4 text-white" fontSize="inherit" />
-            </button>
-          </div>
+          <ScreenshotButton
+            onOpen={(anchor) => onOpenScreenshots?.(video, anchor)}
+            className={coverButtonClassName}
+          >
+            <PhotoLibraryOutlinedIcon className="h-4 w-4 text-white" fontSize="inherit" />
+          </ScreenshotButton>
+        </div>
           <div className="card-hover-focus-visible absolute bottom-2 right-2 z-10 flex items-center gap-1 opacity-0 transition-opacity group-hover/cover:opacity-100">
             {canOpenFile ? (
               <Tooltip title={openFileLabel || zh('用默认程序打开', 'Open with default app')}>

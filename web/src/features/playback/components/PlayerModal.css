@@ -659,3 +659,109 @@
   background: #fbbf24;
   transform: translateX(-50%);
 }
+
+/* Upstream v2.3.0 web screenshot panel & markers (markers keep dev yellow). */
+.player-shell .player-shot-marker {
+  position: absolute;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: 3px;
+  height: 14px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background-color: #fbbf24;
+  box-shadow:
+    0 0 0 1px rgb(0 0 0 / 35%),
+    0 0 7px rgb(251 191 36 / 85%);
+  pointer-events: none;
+  z-index: 4;
+}
+.player-shell .player-shot-marker:is([data-current], [data-hovered]) {
+  width: 4px;
+  height: 16px;
+  background-color: #fff7cc;
+  box-shadow:
+    0 0 0 1px rgb(0 0 0 / 40%),
+    0 0 10px rgb(251 191 36 / 100%);
+  z-index: 5;
+}
+.player-shots {
+  background: #1f1917;
+  color: #fff;
+  font-family: inherit;
+}
+.player-shots h3 {
+  background: #2e2623;
+}
+.player-shots h3 span {
+  color: #b8aeaa;
+}
+.player-shot-grid {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-auto-rows: max-content;
+  align-content: start;
+  gap: 8px;
+  padding: 8px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: #786e69 transparent;
+}
+.player-shots .player-shot {
+  position: relative;
+  display: block;
+  width: 100%;
+  min-height: 0;
+  aspect-ratio: 16/9;
+  background: #111;
+  outline: 2px solid #3a3330;
+  cursor: pointer;
+  scroll-margin: 8px;
+}
+.player-shots .player-shot:hover {
+  outline-color: white;
+}
+.player-shots .player-shot[aria-current] {
+  outline: 4px solid #1a80ff;
+}
+.player-shot img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.player-shot span {
+  position: absolute;
+  bottom: 4px;
+  right: 4px;
+  background: rgb(0 0 0 / 68%);
+  color: white;
+  font: 500 11px/16px system-ui;
+  font-variant-numeric: tabular-nums;
+  padding: 0 3px;
+  border-radius: 3px;
+}
+.player-shell .video-js .player-panel-toggle {
+  display: grid;
+  place-items: center;
+}
+.player-panel-toggle[aria-expanded='true'] {
+  color: #60a5fa;
+}
+.player-shell .vjs-subs-caps-button ~ :not([aria-controls='browser-playlist']) {
+  order: 1;
+}
+.player-shell .player-panel-toggle[aria-controls='browser-playlist'] {
+  margin-right: auto;
+}
+.player-fullscreen-panels > :is(aside, [role='separator']) {
+  pointer-events: auto;
+}
+.player-shell .video-js.vjs-fullscreen :is(.vjs-tech, .vjs-text-track-display, .vjs-control-bar) {
+  left: var(--player-left);
+  width: calc(100% - var(--player-left) - var(--player-right));
+}

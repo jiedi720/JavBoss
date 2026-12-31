@@ -47,6 +47,7 @@ export default function usePlayback({ showCenterToast, showToast }) {
   )
 
   const [screenshotsVideo, setScreenshotsVideo] = useState(null)
+  const [screenshotsAnchor, setScreenshotsAnchor] = useState(null)
 
   const [screenshotsAllowSetCover, setScreenshotsAllowSetCover] = useState(true)
 
@@ -419,13 +420,15 @@ export default function usePlayback({ showCenterToast, showToast }) {
     [ensureRevealAvailable, handleRevealVideoFile, isVideoOpenable]
   )
 
-  const openVideoScreenshots = useCallback((video) => {
+  const openVideoScreenshots = useCallback((video, anchor = null) => {
     setScreenshotsAllowSetCover(true)
+    setScreenshotsAnchor(anchor || null)
     setScreenshotsVideo(video)
   }, [])
 
   const openJavScreenshots = useCallback((video) => {
     setScreenshotsAllowSetCover(false)
+    setScreenshotsAnchor(null)
     setScreenshotsVideo(video)
   }, [])
 
@@ -621,6 +624,8 @@ export default function usePlayback({ showCenterToast, showToast }) {
     playerStartTime,
     screenshotsVideo,
     setScreenshotsVideo,
+    screenshotsAnchor,
+    setScreenshotsAnchor,
     screenshotsAllowSetCover,
     javVideoChoices,
     locationPickerItem,

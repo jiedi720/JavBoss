@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"math"
+	"slices"
 	"net/http"
 	"net/url"
 	"strconv"
@@ -40,6 +41,7 @@ type javFilterQuery struct {
 	FavoriteGroupID        int64
 	FavoriteRatingMin      *float64
 	FavoriteRatingMax      *float64
+	FavoriteRatings        []float64
 	WorkAgeMin             *int
 	WorkAgeMax             *int
 	FavoriteOnly           bool
@@ -59,7 +61,8 @@ func (q javFilterQuery) filters() dbpkg.JavSearchFilters {
 		MovieType:              q.MovieType,
 		FavoriteGroupID:        q.FavoriteGroupID,
 		FavoriteRatingMin:      q.FavoriteRatingMin,
-		FavoriteRatingMax:      q.FavoriteRatingMax,
+			FavoriteRatingMax:      q.FavoriteRatingMax,
+			FavoriteRatings:        q.FavoriteRatings,
 		WorkAgeMin:             q.WorkAgeMin,
 		WorkAgeMax:             q.WorkAgeMax,
 		FavoriteOnly:           q.FavoriteOnly,
@@ -125,9 +128,28 @@ func parseJavFilterQuery(c *gin.Context) (javFilterQuery, bool) {
 		}
 		query.SeriesID = parsed
 	}
+	if raw, present := c.GetQuery("favorite_ratings"); present {
+		raw = strings.TrimSpace(raw)
+		if raw != "" {
+			parts := strings.Split(raw, ",")
+			seen := map[float64]bool{}
+			for _, part := range parts {
+				value, err := strconv.ParseFloat(strings.TrimSpace(part), 64)
+				if err != nil || math.IsNaN(value) || math.IsInf(value, 0) || value < 0.5 || value > 5 || math.Abs(value*2-math.Round(value*2)) > 1e-9 {
+					respondLocalizedError(c, http.StatusBadRequest, "喜爱度分值无效", "Invalid favorite rating")
+					return query, false
+				}
+				if !seen[value] {
+					seen[value] = true
+					query.FavoriteRatings = append(query.FavoriteRatings, value)
+				}
+			}
+			slices.Sort(query.FavoriteRatings)
+		}
+	}
 	favoriteRatingMinParam := strings.TrimSpace(c.Query("favorite_rating_min"))
 	favoriteRatingMaxParam := strings.TrimSpace(c.Query("favorite_rating_max"))
-	if favoriteRatingMinParam != "" || favoriteRatingMaxParam != "" {
+	if len(query.FavoriteRatings) == 0 && (favoriteRatingMinParam != "" || favoriteRatingMaxParam != "") {
 		if favoriteRatingMinParam == "" || favoriteRatingMaxParam == "" {
 			respondLocalizedError(c, http.StatusBadRequest, "喜爱度范围无效", "Invalid favorite rating range")
 			return query, false
@@ -258,6 +280,7 @@ func searchJav(c *gin.Context) {
 		FavoriteGroupID:        filterQuery.FavoriteGroupID,
 		FavoriteRatingMin:      filterQuery.FavoriteRatingMin,
 		FavoriteRatingMax:      filterQuery.FavoriteRatingMax,
+		FavoriteRatings:        filterQuery.FavoriteRatings,
 		WorkAgeMin:             filterQuery.WorkAgeMin,
 		WorkAgeMax:             filterQuery.WorkAgeMax,
 		FavoriteOnly:           filterQuery.FavoriteOnly,

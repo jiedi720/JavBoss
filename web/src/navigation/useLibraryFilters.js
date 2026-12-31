@@ -15,6 +15,7 @@ import {
   normalizeFavoriteRating,
   normalizeJavWatched,
   normalizeJavOrgasmMin,
+  JAV_FAVORITE_RATINGS,
   normalizeWorkAge,
   createDefaultIdolProfileFilters,
 } from '@/constants/jav'
@@ -77,9 +78,7 @@ export default function useLibraryFilters({
     javSoloOnly,
     javActorCounts,
     javMovieType,
-    javFavoriteRatingEnabled,
-    javFavoriteRatingMin,
-    javFavoriteRatingMax,
+    javFavoriteRatings,
     javWatched,
     javWorkAgeEnabled,
     javWorkAgeMin,
@@ -108,9 +107,7 @@ export default function useLibraryFilters({
       javSoloOnly: state.javSoloOnly,
       javActorCounts: state.javActorCounts,
       javMovieType: state.javMovieType,
-      javFavoriteRatingEnabled: state.javFavoriteRatingEnabled,
-      javFavoriteRatingMin: state.javFavoriteRatingMin,
-      javFavoriteRatingMax: state.javFavoriteRatingMax,
+      javFavoriteRatings: state.javFavoriteRatings || [],
       javWatched: state.javWatched,
       javWorkAgeEnabled: state.javWorkAgeEnabled,
       javWorkAgeMin: state.javWorkAgeMin,
@@ -205,9 +202,7 @@ export default function useLibraryFilters({
           javWorkAgeMin: 18,
           javWorkAgeMax: 60,
           javOrgasmMin: 0,
-          javFavoriteRatingEnabled: false,
-          javFavoriteRatingMin: 0.5,
-          javFavoriteRatingMax: 5,
+          javFavoriteRatings: [],
           idolFavoriteGroupId: null,
           javTags: clean,
           javSearchTerm: '',
@@ -401,22 +396,14 @@ export default function useLibraryFilters({
     if (changed) updateJavFilters({ javTags: remapped })
   }, [javMergedTags, javTags, updateJavFilters])
 
-  const handleFavoriteRatingEnabledChange = useCallback(
-    (enabled) => {
-      updateJavFilters({ javFavoriteRatingEnabled: Boolean(enabled) })
-    },
-    [updateJavFilters]
-  )
-
-  const handleFavoriteRatingRangeChange = useCallback(
-    (range) => {
-      if (!Array.isArray(range) || range.length !== 2) return
-      const min = Number(range[0])
-      const max = Number(range[1])
-      if (!Number.isFinite(min) || !Number.isFinite(max) || min > max) return
+  const handleFavoriteRatingsChange = useCallback(
+    (ratings) => {
+      const next = JAV_FAVORITE_RATINGS.filter((rating) => (ratings || []).includes(rating))
       updateJavFilters({
-        javFavoriteRatingMin: min,
-        javFavoriteRatingMax: max,
+        javFavoriteRatings: next,
+        javFavoriteRatingEnabled: false,
+        javRandomMode: false,
+        javRandomSeed: null,
       })
     },
     [updateJavFilters]
@@ -690,16 +677,12 @@ export default function useLibraryFilters({
         onRemove: () => updateJavFilters({ javOrgasmMin: 0 }),
       })
     }
-    if (javFavoriteRatingEnabled) {
-      const formatRating = (value) => {
-        const rating = Number(value)
-        return Number.isInteger(rating) ? String(rating) : rating.toFixed(1)
-      }
-      const range = `${formatRating(javFavoriteRatingMin)}–${formatRating(javFavoriteRatingMax)}`
+    if (Array.isArray(javFavoriteRatings) && javFavoriteRatings.length > 0) {
+      const label = javFavoriteRatings.join(', ')
       items.push({
         key: 'jav-favorite-rating',
-        label: zh(`喜爱度: ${range}`, `Favorite rating: ${range}`),
-        onRemove: () => updateJavFilters({ javFavoriteRatingEnabled: false }),
+        label: zh(`喜爱度: ${label}`, `Favorite rating: ${label}`),
+        onRemove: () => updateJavFilters({ javFavoriteRatings: [] }),
       })
     }
     if (javRandomMode) {
@@ -718,9 +701,7 @@ export default function useLibraryFilters({
     seriesItems,
     javItems,
     isJavMode,
-    javFavoriteRatingEnabled,
-    javFavoriteRatingMax,
-    javFavoriteRatingMin,
+    javFavoriteRatings,
     javIdolIds,
     javIdolOptionMap,
     javPrefix,
@@ -787,9 +768,7 @@ export default function useLibraryFilters({
         javWorkAgeMin: 18,
         javWorkAgeMax: 60,
         javOrgasmMin: 0,
-        javFavoriteRatingEnabled: false,
-        javFavoriteRatingMin: 0.5,
-        javFavoriteRatingMax: 5,
+        javFavoriteRatings: [],
         javRandomMode: false,
         javRandomSeed: null,
       })
@@ -882,13 +861,14 @@ export default function useLibraryFilters({
       const nextPrefix = String(query?.prefix || '')
         .trim()
         .toUpperCase()
-      const nextFavoriteRatingEnabled = Boolean(query?.favoriteRatingEnabled)
-      let nextFavoriteRatingMin = normalizeFavoriteRating(query?.favoriteRatingMin, 0.5)
-      let nextFavoriteRatingMax = normalizeFavoriteRating(query?.favoriteRatingMax, 5)
-      if (nextFavoriteRatingMin > nextFavoriteRatingMax) {
-        nextFavoriteRatingMin = 0.5
-        nextFavoriteRatingMax = 5
-      }
+      const nextFavoriteRatings = Array.isArray(query?.favoriteRatings)
+        ? JAV_FAVORITE_RATINGS.filter((rating) => query.favoriteRatings.includes(rating))
+        : (() => {
+            const min = normalizeFavoriteRating(query?.favoriteRatingMin, 0.5)
+            const max = normalizeFavoriteRating(query?.favoriteRatingMax, 5)
+            if (!query?.favoriteRatingEnabled || min > max) return []
+            return JAV_FAVORITE_RATINGS.filter((rating) => rating >= min && rating <= max)
+          })()
       // A preset saved before a filter existed must not silently clear it, so
       // fields the query does not carry keep the current value.
       const currentState = useStore.getState()
@@ -941,9 +921,8 @@ export default function useLibraryFilters({
         javOrgasmMin: hasOwn('orgasmMin')
           ? normalizeJavOrgasmMin(query.orgasmMin)
           : normalizeJavOrgasmMin(currentState.javOrgasmMin),
-        javFavoriteRatingEnabled: nextFavoriteRatingEnabled,
-        javFavoriteRatingMin: nextFavoriteRatingMin,
-        javFavoriteRatingMax: nextFavoriteRatingMax,
+        javFavoriteRatings: nextFavoriteRatings,
+        javFavoriteRatingEnabled: false,
         idolFavoriteGroupId: null,
         javPage: 1,
         idolPage: 1,
@@ -965,8 +944,7 @@ export default function useLibraryFilters({
     javSearchHref,
     handleJavRandomClick,
     handleVideoRandomClick,
-    handleFavoriteRatingEnabledChange,
-    handleFavoriteRatingRangeChange,
+    handleFavoriteRatingsChange,
     handleJavFavoriteOnlyChange,
     handleJavFavoriteExcludeChange,
     handleJavFavoriteActressChange,

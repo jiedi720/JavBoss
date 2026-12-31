@@ -232,6 +232,8 @@ type JavSearchFilters struct {
 	FavoriteGroupID   int64
 	FavoriteRatingMin *float64
 	FavoriteRatingMax *float64
+	// FavoriteRatings holds exact half-point ratings selected in the filter.
+	FavoriteRatings []float64
 	// WorkAgeMin/Max filter on how old the actress was when the work was
 	// released (release year minus birth year).
 	WorkAgeMin *int
@@ -1920,6 +1922,9 @@ func (store *Store) buildJavFilter(ctx context.Context, idolIDs []int64, tagIDs 
 	}
 	if filters.FavoriteRatingMax != nil {
 		q = q.Where("jav.favorite_rating <= ?", *filters.FavoriteRatingMax)
+	}
+	if len(filters.FavoriteRatings) > 0 {
+		q = q.Where("jav.favorite_rating IN ?", filters.FavoriteRatings)
 	}
 	if filters.OrgasmMin != nil {
 		q = q.Where("jav.orgasm_count >= ?", *filters.OrgasmMin)

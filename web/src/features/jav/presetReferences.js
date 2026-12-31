@@ -28,12 +28,9 @@ export function queryToPresetFilters(rawQuery) {
     actor_counts: query.actorCounts,
     movie_type: query.movieType,
     favorite_group_id: query.favoriteGroupId || null,
-    favorite_ratings: [],
+    favorite_ratings: Array.isArray(query.favoriteRatings) ? query.favoriteRatings : [],
     solo_only: query.soloOnly,
     watched: query.watched,
-    favorite_rating_enabled: query.favoriteRatingEnabled,
-    favorite_rating_min: query.favoriteRatingMin,
-    favorite_rating_max: query.favoriteRatingMax,
     favorite_only: query.favoriteOnly,
     favorite_exclude: query.favoriteExclude,
     favorite_actress: query.favoriteActress,
@@ -142,17 +139,18 @@ export function resolvePreset(preset, list, config = null) {
   if (filters.watched === 'watched') labels.push(zh('已观看', 'Watched'))
   else if (filters.watched === 'unwatched') labels.push(zh('未观看', 'Unwatched'))
 
-  let favoriteRatingEnabled = Boolean(filters.favorite_rating_enabled)
-  let favoriteRatingMin = Number(filters.favorite_rating_min) || 0
-  let favoriteRatingMax = Number(filters.favorite_rating_max) || 5
-  if (!favoriteRatingEnabled && Array.isArray(filters.favorite_ratings) && filters.favorite_ratings.length) {
-    favoriteRatingEnabled = true
-    favoriteRatingMin = Math.min(...filters.favorite_ratings.map(Number))
-    favoriteRatingMax = Math.max(...filters.favorite_ratings.map(Number))
+  const favoriteRatings = Array.isArray(filters.favorite_ratings)
+    ? filters.favorite_ratings.map(Number).filter((value) => Number.isFinite(value))
+    : []
+  if (!favoriteRatings.length && filters.favorite_rating_enabled) {
+    const min = Number(filters.favorite_rating_min ?? 0.5)
+    const max = Number(filters.favorite_rating_max ?? 5)
+    if (Number.isFinite(min) && Number.isFinite(max)) {
+      for (let value = Math.ceil(min * 2) / 2; value <= max; value += 0.5) favoriteRatings.push(value)
+    }
   }
-  if (favoriteRatingEnabled) {
-    const range = `${formatHalf(favoriteRatingMin)}–${formatHalf(favoriteRatingMax)}`
-    labels.push(zh(`喜爱度: ${range}`, `Favorite rating: ${range}`))
+  if (favoriteRatings.length) {
+    labels.push(zh(`喜爱度: ${favoriteRatings.join(', ')}`, `Favorite rating: ${favoriteRatings.join(', ')}`))
   }
   if (filters.favorite_only) labels.push(zh('只看收藏', 'Favorites only'))
   else if (filters.favorite_exclude) labels.push(zh('排除收藏', 'Exclude favorites'))
@@ -177,9 +175,7 @@ export function resolvePreset(preset, list, config = null) {
     series,
     soloOnly: Boolean(filters.solo_only),
     watched: filters.watched || '',
-    favoriteRatingEnabled,
-    favoriteRatingMin,
-    favoriteRatingMax,
+    favoriteRatings,
     favoriteOnly: Boolean(filters.favorite_only),
     favoriteExclude: Boolean(filters.favorite_exclude),
     favoriteActress: Boolean(filters.favorite_actress),

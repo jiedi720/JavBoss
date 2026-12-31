@@ -7,6 +7,7 @@ export function createFavoriteSlice({ set, get }) {
     javFavoriteRatingEnabled: false,
     javFavoriteRatingMin: 0.5,
     javFavoriteRatingMax: 5,
+    javFavoriteRatings: [],
     javFavoriteGroupId: null,
     idolFavoriteGroupId: null,
     videoFavoriteGroupId: null,

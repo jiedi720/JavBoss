@@ -19,6 +19,7 @@ import {
   normalizeFavoriteRating,
   normalizeJavOrgasmMin,
   normalizeWorkAge,
+  JAV_FAVORITE_RATINGS,
 } from '@/constants/jav'
 import { zh } from '@/utils/i18n'
 import { getErrorMessage } from '@/utils/errors'
@@ -120,9 +121,7 @@ export default function JavQueryEditorModal({
   favoriteExclude = false,
   favoriteActress = false,
   favoriteActressExclude = false,
-  favoriteRatingEnabled = false,
-  favoriteRatingMin = 0.5,
-  favoriteRatingMax = 5,
+  favoriteRatings = [],
   presets = [],
   onSavePreset,
   onDeletePreset,
@@ -163,7 +162,6 @@ export default function JavQueryEditorModal({
   // 女优数量（0–5，多选）与影片类型（有码/无码/未知），对应后端 actor_counts / movie_type。
   const [selectedActorCounts, setSelectedActorCounts] = useState([])
   const [selectedMovieType, setSelectedMovieType] = useState('')
-  const [selectedFavoriteRatingEnabled, setSelectedFavoriteRatingEnabled] = useState(false)
   const [selectedFavoriteOnly, setSelectedFavoriteOnly] = useState(false)
   const [selectedFavoriteExclude, setSelectedFavoriteExclude] = useState(false)
   const [selectedFavoriteActress, setSelectedFavoriteActress] = useState(false)
@@ -173,7 +171,7 @@ export default function JavQueryEditorModal({
   const [selectedWorkAgeRange, setSelectedWorkAgeRange] = useState([18, 60])
   // 高潮次数下限用字符串存草稿：空 = 不限，0 也只是「不限」而不是一个真实下限。
   const [selectedOrgasmMin, setSelectedOrgasmMin] = useState('')
-  const [selectedFavoriteRatingRange, setSelectedFavoriteRatingRange] = useState([0.5, 5])
+  const [selectedFavoriteRatings, setSelectedFavoriteRatings] = useState([])
   const [seriesSearch, setSeriesSearch] = useState('')
   const [seriesPickerOpen, setSeriesPickerOpen] = useState(false)
   const [filterOptions, setFilterOptions] = useState(EMPTY_FILTER_OPTIONS)
@@ -228,7 +226,7 @@ export default function JavQueryEditorModal({
       normalizeJavActorCounts(actorCounts?.length ? actorCounts : soloOnly ? [1] : [])
     )
     setSelectedMovieType(normalizeJavMovieType(movieType))
-    setSelectedFavoriteRatingEnabled(Boolean(favoriteRatingEnabled))
+    setSelectedFavoriteRatings(Array.isArray(favoriteRatings) ? favoriteRatings : [])
     setSelectedFavoriteOnly(Boolean(favoriteOnly))
     setSelectedFavoriteExclude(!favoriteOnly && Boolean(favoriteExclude))
     setSelectedFavoriteActress(Boolean(favoriteActress))
@@ -244,13 +242,7 @@ export default function JavQueryEditorModal({
     setSelectedOrgasmMin(
       normalizeJavOrgasmMin(orgasmMin) > 0 ? String(normalizeJavOrgasmMin(orgasmMin)) : ''
     )
-    const nextFavoriteRatingMin = normalizeFavoriteRating(favoriteRatingMin, 0.5)
-    const nextFavoriteRatingMax = normalizeFavoriteRating(favoriteRatingMax, 5)
-    setSelectedFavoriteRatingRange(
-      nextFavoriteRatingMin <= nextFavoriteRatingMax
-        ? [nextFavoriteRatingMin, nextFavoriteRatingMax]
-        : [0.5, 5]
-    )
+
     setSeriesSearch('')
     setSeriesPickerOpen(false)
     setFilterOptions(EMPTY_FILTER_OPTIONS)
@@ -267,9 +259,7 @@ export default function JavQueryEditorModal({
     favoriteActress,
     favoriteActressExclude,
     favoriteGroupId,
-    favoriteRatingEnabled,
-    favoriteRatingMax,
-    favoriteRatingMin,
+    favoriteRatings,
     idolIds,
     idolOptions,
     open,
@@ -310,9 +300,7 @@ export default function JavQueryEditorModal({
         favoriteExclude: selectedFavoriteExclude,
         favoriteActress: selectedFavoriteActress,
         favoriteActressExclude: selectedFavoriteActressExclude,
-        favoriteRatingEnabled: selectedFavoriteRatingEnabled,
-        favoriteRatingMin: selectedFavoriteRatingRange[0],
-        favoriteRatingMax: selectedFavoriteRatingRange[1],
+        favoriteRatings: selectedFavoriteRatings,
         workAgeEnabled: selectedWorkAgeEnabled,
         workAgeMin: selectedWorkAgeRange[0],
         workAgeMax: selectedWorkAgeRange[1],
@@ -369,8 +357,7 @@ export default function JavQueryEditorModal({
     prefixSearch,
     selectedIdolIds,
     selectedPrefix?.prefix,
-    selectedFavoriteRatingEnabled,
-    selectedFavoriteRatingRange,
+    selectedFavoriteRatings,
     selectedWorkAgeEnabled,
     selectedWorkAgeRange,
     selectedSeries?.id,
@@ -644,8 +631,7 @@ export default function JavQueryEditorModal({
     setSelectedOrgasmMin('')
     setSelectedFavoriteOnly(false)
     setSelectedFavoriteActress(false)
-    setSelectedFavoriteRatingEnabled(false)
-    setSelectedFavoriteRatingRange([0.5, 5])
+    setSelectedFavoriteRatings([])
     setSeriesSearch('')
     setSeriesPickerOpen(false)
     setPresetSelectedId('')
@@ -663,9 +649,7 @@ export default function JavQueryEditorModal({
     watched: selectedWatched,
     actorCounts: selectedActorCounts,
     movieType: selectedMovieType,
-    favoriteRatingEnabled: selectedFavoriteRatingEnabled,
-    favoriteRatingMin: selectedFavoriteRatingRange[0],
-    favoriteRatingMax: selectedFavoriteRatingRange[1],
+    favoriteRatings: selectedFavoriteRatings,
     workAgeEnabled: selectedWorkAgeEnabled,
     workAgeMin: selectedWorkAgeRange[0],
     workAgeMax: selectedWorkAgeRange[1],
@@ -714,7 +698,15 @@ export default function JavQueryEditorModal({
     )
     setSelectedSoloOnly(Boolean(query.soloOnly))
     setSelectedWatched(normalizeWatched(query.watched))
-    setSelectedFavoriteRatingEnabled(Boolean(query.favoriteRatingEnabled))
+    const presetFavoriteRatings = Array.isArray(query.favoriteRatings)
+      ? query.favoriteRatings
+      : (() => {
+          const min = normalizeFavoriteRating(query.favoriteRatingMin, 0.5)
+          const max = normalizeFavoriteRating(query.favoriteRatingMax, 5)
+          if (!query.favoriteRatingEnabled || min > max) return []
+          return JAV_FAVORITE_RATINGS.filter((rating) => rating >= min && rating <= max)
+        })()
+    setSelectedFavoriteRatings(presetFavoriteRatings)
     setSelectedFavoriteOnly(Boolean(query.favoriteOnly))
     setSelectedFavoriteExclude(!query.favoriteOnly && Boolean(query.favoriteExclude))
     setSelectedFavoriteActress(Boolean(query.favoriteActress))
@@ -730,9 +722,7 @@ export default function JavQueryEditorModal({
     ])
     const presetOrgasmMin = normalizeJavOrgasmMin(query.orgasmMin)
     setSelectedOrgasmMin(presetOrgasmMin > 0 ? String(presetOrgasmMin) : '')
-    const min = normalizeFavoriteRating(query.favoriteRatingMin, 0.5)
-    const max = normalizeFavoriteRating(query.favoriteRatingMax, 5)
-    setSelectedFavoriteRatingRange(min <= max ? [min, max] : [0.5, 5])
+
   }
 
   const findPresetById = (id) =>
@@ -902,11 +892,8 @@ export default function JavQueryEditorModal({
             </div>
             <FavoriteRatingFilter
               compact
-              enabled={selectedFavoriteRatingEnabled}
-              min={selectedFavoriteRatingRange[0]}
-              max={selectedFavoriteRatingRange[1]}
-              onEnabledChange={setSelectedFavoriteRatingEnabled}
-              onRangeChange={setSelectedFavoriteRatingRange}
+              ratings={selectedFavoriteRatings}
+              onChange={setSelectedFavoriteRatings}
             />
           </section>
         </div>

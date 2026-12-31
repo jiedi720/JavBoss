@@ -8,6 +8,7 @@ import {
   normalizeJavActorCounts,
   normalizeJavMovieType,
   normalizeJavOrgasmMin,
+  JAV_FAVORITE_RATINGS,
 } from '@/constants/jav'
 import { normalizeVideoSort } from '@/constants/video'
 
@@ -78,6 +79,20 @@ const parseFavoriteRating = (raw) => {
     return null
   }
   return value
+}
+
+const parseFavoriteRatings = (sp) => {
+  if (sp.has('favorite_ratings')) {
+    const values = sp
+      .get('favorite_ratings')
+      .split(',')
+      .map(Number)
+    return JAV_FAVORITE_RATINGS.filter((rating) => values.includes(rating))
+  }
+  const min = parseFavoriteRating(sp.get('favorite_rating_min'))
+  const max = parseFavoriteRating(sp.get('favorite_rating_max'))
+  if (min === null || max === null || min > max) return []
+  return JAV_FAVORITE_RATINGS.filter((rating) => rating >= min && rating <= max)
 }
 
 const parseIdolProfileFilters = (sp) => {
@@ -180,9 +195,7 @@ export const parseUrlState = (searchString = window.location.search, options = {
     })(),
     actorCounts: normalizeJavActorCounts((sp.get('actor_counts') || '').split(',')),
     movieType: movieTypeForTab(javTab, sp.get('movie_type')),
-    favoriteRatingEnabled,
-    favoriteRatingMin: favoriteRatingEnabled ? favoriteRatingMin : 0.5,
-    favoriteRatingMax: favoriteRatingEnabled ? favoriteRatingMax : 5,
+    favoriteRatings: javTab === 'list' ? parseFavoriteRatings(sp) : [],
     favoriteGroupId: parsePositiveInt(sp.get('favorite_group_id')),
     idolFavoriteGroupId: parsePositiveInt(sp.get('favorite_group_id')),
     idolFavorite: sp.get('idol_favorite') === '1',
@@ -281,9 +294,8 @@ export const buildUrlFromState = (state, basePath = window.location.pathname) =>
       if (orgasmMin > 0) sp.set('orgasm_min', String(orgasmMin))
     }
     // 0–0 = 只看没有喜爱度的作品，是正常筛选，必须保留进 URL。
-    if (state.jav.tab === 'list' && state.jav.favoriteRatingEnabled) {
-      sp.set('favorite_rating_min', String(state.jav.favoriteRatingMin))
-      sp.set('favorite_rating_max', String(state.jav.favoriteRatingMax))
+    if (state.jav.tab === 'list' && state.jav.favoriteRatings?.length) {
+      sp.set('favorite_ratings', state.jav.favoriteRatings.join(','))
     }
     if (
       (state.jav.tab === 'list' ||
@@ -421,9 +433,7 @@ export const normalizeUrlStateFromStore = (store, tagsByName) => {
         store.javTab === 'studio'
           ? normalizeJavMovieType(store.studioMovieType)
           : normalizeJavMovieType(store.javMovieType),
-      favoriteRatingEnabled: Boolean(store.javFavoriteRatingEnabled),
-      favoriteRatingMin: store.javFavoriteRatingMin ?? 0.5,
-      favoriteRatingMax: store.javFavoriteRatingMax ?? 5,
+      favoriteRatings: Array.isArray(store.javFavoriteRatings) ? store.javFavoriteRatings : [],
       favoriteGroupId: isActorListTab(store.javTab)
         ? store.idolFavoriteGroupId || null
         : store.javTab === 'studio'

@@ -25,6 +25,8 @@ import StarRoundedIcon from '@mui/icons-material/StarRounded'
 import StarBorderRoundedIcon from '@mui/icons-material/StarBorderRounded'
 import SearchIcon from '@mui/icons-material/Search'
 import PhotoLibraryOutlinedIcon from '@mui/icons-material/PhotoLibraryOutlined'
+import ScreenshotButton from '@/features/video/components/ScreenshotButton'
+import JavScreenshotsModal from '@/features/jav/components/JavScreenshotsModal'
 import { ReleaseIcon, DurationIcon } from '@/features/jav/components/JavMetadataIcons'
 import VideocamOutlinedIcon from '@mui/icons-material/VideocamOutlined'
 import VideoLibraryOutlinedIcon from '@mui/icons-material/VideoLibraryOutlined'
@@ -41,6 +43,7 @@ import CopyInlineButton from '@/features/jav/CopyInlineButton'
 export default function JavCard(props) {
   const { portrait = false, highSaturationTags = true } = props
   const [coverCropEditorOpen, setCoverCropEditorOpen] = useState(false)
+  const [screenshots, setScreenshots] = useState(null)
   const [rescrapeOpen, setRescrapeOpen] = useState(false)
   const [externalLinksOpen, setExternalLinksOpen] = useState(false)
   const externalLinksCloseTimer = useRef(null)
@@ -120,7 +123,6 @@ export default function JavCard(props) {
     handleOpenJavFavorites,
     canOpen,
     handleOpenCoverPreview,
-    handleOpenScreenshots,
     titleText,
     titleClampStyle,
     codeText,
@@ -692,21 +694,20 @@ export default function JavCard(props) {
                   />
                 </button>
               ) : null}
-              <button
-                type="button"
-                onClick={handleOpenScreenshots}
-                disabled={!canOpen}
-                title={zh('查看截图', 'View screenshots')}
-                aria-label={zh('查看截图', 'View screenshots')}
+              <ScreenshotButton
+                onOpen={(anchor) => setScreenshots({ anchor })}
+                disabled={!(item?.videos || []).some((video) => video?.id > 0)}
                 className={`card-modal-trigger flex ${coverButtonSizeClassName} items-center justify-center rounded-full text-white shadow-lg shadow-black/60 ${
-                  canOpen ? 'bg-black/70 hover:bg-black/85' : 'cursor-not-allowed bg-black/30'
+                  (item?.videos || []).some((video) => video?.id > 0)
+                    ? 'bg-black/70 hover:bg-black/85'
+                    : 'cursor-not-allowed bg-black/30'
                 }`}
               >
                 <PhotoLibraryOutlinedIcon
                   className={`text-white ${portrait ? 'h-4 w-4' : 'h-5 w-5'}`}
                   fontSize="inherit"
                 />
-              </button>
+              </ScreenshotButton>
             </div>
           ) : null}
           {totalVideoBytes > 0 ? (
@@ -978,6 +979,15 @@ export default function JavCard(props) {
         </div>
       </div>
       <JavItemEditors {...model} />
+      {screenshots ? (
+        <JavScreenshotsModal
+          anchor={screenshots.anchor}
+          videos={item?.videos || []}
+          title={titleText}
+          onClose={() => setScreenshots(null)}
+          onPlayAtTime={props.onManageVideoPlayAtTime}
+        />
+      ) : null}
       <JavRescrapeModal
         open={rescrapeOpen}
         item={item}

@@ -554,9 +554,7 @@ export default function TopBar({
   favoriteGroupsLoading = false,
   favoriteManagerOpen = false,
   onSyncFavoriteLtxlib = null,
-  favoriteRatingEnabled = false,
-  favoriteRatingMin = 0.5,
-  favoriteRatingMax = 5,
+  favoriteRatings = [],
   idolProfileFilters = {},
   studioMovieType = '',
   onStudioMovieTypeChange,
@@ -597,8 +595,7 @@ export default function TopBar({
   onUpdateJavFilterPreset = null,
   onDeleteJavFilterPreset = null,
   onFavoriteGroupSelect,
-  onFavoriteRatingEnabledChange,
-  onFavoriteRatingRangeChange,
+  onFavoriteRatingsChange,
   onIdolProfileFilterChange,
   onIdolRetiredChange,
   onHome,
@@ -880,11 +877,8 @@ export default function TopBar({
 
           {!isStandalonePage && (!isJavMode || javTab === 'list') ? (
             <FavoriteRatingFilter
-              enabled={favoriteRatingEnabled}
-              min={favoriteRatingMin}
-              max={favoriteRatingMax}
-              onEnabledChange={onFavoriteRatingEnabledChange}
-              onRangeChange={onFavoriteRatingRangeChange}
+              ratings={favoriteRatings}
+              onChange={onFavoriteRatingsChange}
             />
           ) : null}
 

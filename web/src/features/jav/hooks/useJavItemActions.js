@@ -432,7 +432,7 @@ export default function useJavItemActions({
         soloOnly: false,
         actorCounts: [],
         movieType: '',
-        favoriteRatingEnabled: false,
+        favoriteRatings: [],
         random: false,
         tempSort: '',
       }) || '#'
@@ -457,7 +457,7 @@ export default function useJavItemActions({
         soloOnly: false,
         actorCounts: [],
         movieType: '',
-        favoriteRatingEnabled: false,
+        favoriteRatings: [],
         random: false,
         tempSort: '',
       }) || '#'
@@ -482,7 +482,7 @@ export default function useJavItemActions({
         soloOnly: false,
         actorCounts: [],
         movieType: '',
-        favoriteRatingEnabled: false,
+        favoriteRatings: [],
         random: false,
         tempSort: '',
       }) || '#'
@@ -507,7 +507,7 @@ export default function useJavItemActions({
         soloOnly: false,
         actorCounts: [],
         movieType: '',
-        favoriteRatingEnabled: false,
+        favoriteRatings: [],
         random: false,
         tempSort: '',
       }) || '#'

@@ -59,7 +59,7 @@ function JavIdolRoute({
           idolIds: [idol.id],
           tagIds: [],
           prefix: '',
-          favoriteRatingEnabled: false,
+          favoriteRatings: [],
           tempSort: '',
         })
       }
@@ -130,7 +130,7 @@ function JavStudioRoute({
           studioId: studio.id,
           studioName: studio.name,
           prefix: '',
-          favoriteRatingEnabled: false,
+          favoriteRatings: [],
           tempSort: '',
         })
       }
@@ -146,7 +146,7 @@ function JavStudioRoute({
           seriesId: series.id,
           seriesName: getSeriesDisplayName(series, preferChineseSeries(useStore.getState().config)),
           prefix: '',
-          favoriteRatingEnabled: false,
+          favoriteRatings: [],
           tempSort: '',
         })
       }
@@ -215,7 +215,7 @@ function JavSeriesRoute({
           seriesId: series.id,
           seriesName: getSeriesDisplayName(series, preferChineseSeries(useStore.getState().config)),
           prefix: '',
-          favoriteRatingEnabled: false,
+          favoriteRatings: [],
           tempSort: '',
         })
       }
