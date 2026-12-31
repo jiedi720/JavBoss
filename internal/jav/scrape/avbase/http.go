@@ -2,6 +2,7 @@ package avbase
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -84,6 +85,17 @@ func (c *Client) getHTML(ctx context.Context, target string) ([]byte, int, error
 			firstErr = err
 		} else if err == nil && firstErr == nil {
 			firstErr = fmt.Errorf("avbase: http %d", status)
+		}
+	}
+	if avbaseFlareURL() != "" {
+		body, err := fetchAVBaseViaFlareSolverr(ctx, target)
+		if err == nil && !avbaseLooksBlocked(body) {
+			return body, http.StatusOK, nil
+		}
+		if err != nil && !errors.Is(err, errFlareSolverrUnavailable) && firstErr == nil {
+			firstErr = err
+		} else if err == nil && firstErr == nil {
+			firstErr = fmt.Errorf("avbase: blocked by cloudflare")
 		}
 	}
 	if firstErr == nil {
