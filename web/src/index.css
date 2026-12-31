@@ -691,9 +691,7 @@ body.has-page-scroll .sticky-pagination {
 }
 
 .pagination-waterfall-switch .MuiSwitch-track {
-  height: 11px !important;
   border-radius: 11px !important;
-  transform: translateY(0.5px) !important;
 }
 
 .pagination-controls {
