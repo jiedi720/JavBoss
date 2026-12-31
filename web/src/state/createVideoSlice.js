@@ -1,5 +1,6 @@
 import { VIDEO_PAGE_SIZE, videoSelectionKey, normalizeSeed, generateSeed } from '@/state/model'
 import { normalizeVideoSort } from '@/constants/video'
+import { deleteVideoScreenshot as apiDeleteVideoScreenshot } from '@/features/video/api'
 import { videoQueryKey } from '@/query/listQueries'
 import { SORT_SCOPES, clearSortPreference, writeSortPreference } from '@/utils/sortPreference'
 
@@ -177,5 +178,15 @@ export function createVideoSlice({ set, get, lists }) {
       const nextPage = 1
       get().updateQuery({ videoTempSort: '', randomMode: true, randomSeed: nextSeed, page: nextPage })
     },
+    deleteVideoScreenshot: async (id, screenshot) => {
+      const name = typeof screenshot === 'string' ? screenshot : screenshot?.name
+      if (!name) return
+      await apiDeleteVideoScreenshot(id, name)
+      const state = get()
+      if (screenshot?.is_cover && typeof state.reloadVideos === 'function') {
+        state.reloadVideos({ force: true })
+      }
+    },
+
   }
 }
