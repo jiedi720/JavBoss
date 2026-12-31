@@ -40,6 +40,7 @@ export default function PlaybackScreenshots({ shots, resize, captureKey, onSeek,
   const { items, active, loading, error, refresh, setHoveredName } = shots
   const selected = useRef(null)
   const timer = useRef(null)
+  const [pendingDelete, setPendingDelete] = useState(null)
   const columns = resize.width < 208 ? 1 : Math.max(2, Math.floor((resize.width - 24) / 108))
   const follow = () => selected.current?.scrollIntoView({ block: 'nearest' })
   // Let the user browse other rows without playback immediately pulling the grid back.
@@ -69,6 +70,18 @@ export default function PlaybackScreenshots({ shots, resize, captureKey, onSeek,
       if (!player.isDisposed()) player.off('seeked', resume)
     }
   }, [shots.player])
+
+  useEffect(() => {
+    if (!pendingDelete) return undefined
+    const onKeyDown = (event) => {
+      if (event.key !== 'Escape' || event.isComposing || event.keyCode === 229) return
+      event.preventDefault()
+      event.stopPropagation()
+      setPendingDelete(null)
+    }
+    window.addEventListener('keydown', onKeyDown, true)
+    return () => window.removeEventListener('keydown', onKeyDown, true)
+  }, [pendingDelete])
 
   const title = zh('视频截图', 'Video screenshots')
   return (
@@ -110,7 +123,7 @@ export default function PlaybackScreenshots({ shots, resize, captureKey, onSeek,
                 onMouseLeave={() => setHoveredName(null)}
                 onContextMenu={(event) => {
                   event.preventDefault()
-                  onDelete(item)
+                  setPendingDelete(item)
                 }}
                 className="player-shot"
               >
@@ -136,6 +149,59 @@ export default function PlaybackScreenshots({ shots, resize, captureKey, onSeek,
             )}
           </div>
         )}
+
+      {pendingDelete
+        ? createPortal(
+            <div
+              className="fixed inset-0 flex items-center justify-center bg-black/55 p-4"
+              style={{ zIndex: 2000 }}
+              onMouseDown={(event) => {
+                if (event.target === event.currentTarget) setPendingDelete(null)
+              }}
+              onContextMenu={(event) => event.preventDefault()}
+            >
+              <div
+                role="dialog"
+                aria-modal="true"
+                aria-label={zh('删除截图确认', 'Delete screenshot confirmation')}
+                className="w-full max-w-sm rounded-xl border border-white/10 bg-[#1f1917] p-4 text-white shadow-2xl"
+              >
+                <div className="text-sm font-semibold">
+                  {zh('删除这张截图？', 'Delete this screenshot?')}
+                </div>
+                <div className="mt-1 text-xs leading-5 text-slate-300">
+                  {pendingDelete.label
+                    ? zh(
+                        `截图 ${pendingDelete.label} 删除后无法恢复。`,
+                        `Screenshot at ${pendingDelete.label} cannot be restored after deletion.`
+                      )
+                    : zh('删除后无法恢复。', 'This cannot be restored after deletion.')}
+                </div>
+                <div className="mt-4 flex justify-end gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setPendingDelete(null)}
+                    className="rounded-md bg-white/10 px-3 py-1.5 text-xs font-medium text-slate-100 hover:bg-white/20"
+                  >
+                    {zh('取消', 'Cancel')}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const item = pendingDelete
+                      setPendingDelete(null)
+                      if (item) onDelete(item)
+                    }}
+                    className="rounded-md bg-red-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-red-500"
+                  >
+                    {zh('确认删除', 'Delete')}
+                  </button>
+                </div>
+              </div>
+            </div>,
+            document.body
+          )
+        : null}
       </aside>
     </>
   )
