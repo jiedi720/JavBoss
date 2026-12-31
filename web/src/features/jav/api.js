@@ -974,6 +974,26 @@ export async function fetchJavIdols({
   return res.json()
 }
 
+export async function fetchJavFilterPresets(signal) {
+  const response = await apiFetch('/jav/filter-presets', { signal })
+  if (!response.ok) throw await apiError(response)
+  return response.json()
+}
+
+export async function saveJavFilterPreset(id, changes) {
+  const response = await apiFetch(id ? `/jav/filter-presets/${id}` : '/jav/filter-presets', {
+    method: id ? 'PATCH' : 'POST',
+    headers: jsonHeaders,
+    body: JSON.stringify(changes),
+  })
+  if (!response.ok) throw await apiError(response)
+}
+
+export async function deleteJavFilterPreset(id) {
+  const response = await apiFetch(`/jav/filter-presets/${id}`, { method: 'DELETE' })
+  if (!response.ok) throw await apiError(response)
+}
+
 export async function fetchJavEditOptions({ signal } = {}) {
   const res = await apiFetch('/jav/edit-options', { signal })
   if (!res.ok) throw await apiError(res)

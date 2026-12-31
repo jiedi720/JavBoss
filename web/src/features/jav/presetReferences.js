@@ -1,61 +1,7 @@
-import { apiFetch } from '@/api/client'
 import { normalizePresetQuery } from '@/features/jav/filterPresets'
-import { fetchJavEditOptions } from '@/features/jav/api'
-import { fetchJavFavoriteGroups } from '@/features/favorites/api'
 import { getIdolDisplayName } from '@/utils/javIdol'
 import { getJavTagDisplayName } from '@/utils/javTag'
 import { zh } from '@/utils/i18n'
-
-let refsCache = null
-let refsPromise = null
-
-const toMap = (list) => {
-  const map = new Map()
-  for (const item of Array.isArray(list) ? list : []) {
-    const id = Number(item?.id)
-    if (Number.isFinite(id)) map.set(id, item)
-  }
-  return map
-}
-
-// 校验/展示预设条件时需要的引用数据：女优、标签、片商、系列、收藏夹。
-// 只请求一次，失败时下次再试。
-export async function loadPresetReferences() {
-  if (refsCache) return refsCache
-  if (refsPromise) return refsPromise
-  refsPromise = (async () => {
-    const [editOptions, tagsRes, groups] = await Promise.all([
-      fetchJavEditOptions(),
-      apiFetch('/jav/tag-options'),
-      fetchJavFavoriteGroups('jav').catch(() => []),
-    ])
-    let tags = []
-    if (tagsRes.ok) {
-      const data = await tagsRes.json()
-      tags = Array.isArray(data) ? data : []
-    }
-    const refs = {
-      idols: toMap(editOptions?.idols),
-      tags: toMap(tags),
-      studios: toMap(editOptions?.studios),
-      series: toMap(editOptions?.series),
-      groups: toMap(groups),
-    }
-    refsCache = refs
-    return refs
-  })()
-  try {
-    return await refsPromise
-  } catch (err) {
-    refsPromise = null
-    throw err
-  }
-}
-
-export function resetPresetReferences() {
-  refsCache = null
-  refsPromise = null
-}
 
 const formatHalf = (value) => {
   const num = Number(value)
@@ -69,97 +15,183 @@ const MOVIE_TYPE_LABELS = {
   unknown: () => zh('未知', 'Unknown'),
 }
 
-// 把 dev 的 preset query 拆成「可读标签 + 失效项 + 去掉失效项后的 query」
-export function resolvePresetQuery(rawQuery, refs, config = null) {
+// dev 的筛选器 query（前端 state/URL 使用的结构）→ 常用筛选表里的 filters。
+export function queryToPresetFilters(rawQuery) {
   const query = normalizePresetQuery(rawQuery)
+  return {
+    search: query.search,
+    idol_ids: query.idolIds,
+    tag_ids: query.tagIds,
+    studio_id: query.studio ? Number(query.studio.id) : null,
+    series_id: query.series ? Number(query.series.id) : null,
+    prefix: query.prefix,
+    actor_counts: query.actorCounts,
+    movie_type: query.movieType,
+    favorite_group_id: query.favoriteGroupId || null,
+    favorite_ratings: [],
+    solo_only: query.soloOnly,
+    watched: query.watched,
+    favorite_rating_enabled: query.favoriteRatingEnabled,
+    favorite_rating_min: query.favoriteRatingMin,
+    favorite_rating_max: query.favoriteRatingMax,
+    favorite_only: query.favoriteOnly,
+    favorite_exclude: query.favoriteExclude,
+    favorite_actress: query.favoriteActress,
+    favorite_actress_exclude: query.favoriteActressExclude,
+    work_age_enabled: query.workAgeEnabled,
+    work_age_min: query.workAgeMin,
+    work_age_max: query.workAgeMax,
+    orgasm_min: query.orgasmMin,
+  }
+}
+
+const refOf = (list, kind, id) => {
+  const map = list?.[kind]
+  if (!map) return null
+  return map[id] ?? map[String(id)] ?? null
+}
+
+// 常用筛选 filters + 后端解析出来的引用名 → 可读标签、失效项、去掉失效项后的 dev query。
+export function resolvePreset(preset, list, config = null) {
+  const filters = preset?.filters || {}
   const missing = []
   const labels = []
-  const sanitized = JSON.parse(JSON.stringify(query))
   const showSimplified = Boolean(config?.jav_tag_show_simplified)
   const preferChinese = Boolean(config?.jav_idol_prefer_chinese_name)
 
-  if (query.favoriteGroupId) {
-    const group = refs?.groups?.get(Number(query.favoriteGroupId))
-    if (group) {
-      labels.push(zh(`收藏夹: ${group.name}`, `Favorite group: ${group.name}`))
-    } else {
-      missing.push(zh(`收藏夹 #${query.favoriteGroupId}`, `Favorite group #${query.favoriteGroupId}`))
-      sanitized.favoriteGroupId = null
-    }
+  const favoriteGroupId = filters.favorite_group_id || null
+  if (favoriteGroupId) {
+    const group = refOf(list, 'groups', favoriteGroupId)
+    if (group) labels.push(zh(`收藏夹: ${group.name}`, `Favorite group: ${group.name}`))
+    else missing.push(zh(`收藏夹 #${favoriteGroupId}`, `Favorite group #${favoriteGroupId}`))
   }
-  if (query.search) labels.push(zh(`搜索: ${query.search}`, `Search: ${query.search}`))
-  for (const rawId of query.idolIds) {
+  if (filters.search) labels.push(zh(`搜索: ${filters.search}`, `Search: ${filters.search}`))
+
+  const idolIds = []
+  for (const rawId of filters.idol_ids || []) {
     const id = Number(rawId)
-    const idol = refs?.idols?.get(id)
+    const idol = refOf(list, 'idols', id)
     if (idol) {
-      labels.push(zh(`女优: ${getIdolDisplayName(idol, preferChinese)}`, `Idol: ${getIdolDisplayName(idol, preferChinese)}`))
+      idolIds.push(id)
+      const name = getIdolDisplayName(idol, preferChinese)
+      labels.push(zh(`女优: ${name}`, `Idol: ${name}`))
     } else {
       missing.push(zh(`女优 #${id}`, `Idol #${id}`))
-      sanitized.idolIds = sanitized.idolIds.filter((value) => Number(value) !== id)
     }
   }
-  for (const rawId of query.tagIds) {
+  const tagIds = []
+  for (const rawId of filters.tag_ids || []) {
     const id = Number(rawId)
-    const tag = refs?.tags?.get(id)
+    const tag = refOf(list, 'tags', id)
     if (tag) {
-      labels.push(zh(`标签: ${getJavTagDisplayName(tag, showSimplified)}`, `Tag: ${getJavTagDisplayName(tag, showSimplified)}`))
+      tagIds.push(id)
+      const name = getJavTagDisplayName(tag, showSimplified)
+      labels.push(zh(`标签: ${name}`, `Tag: ${name}`))
     } else {
       missing.push(zh(`标签 #${id}`, `Tag #${id}`))
-      sanitized.tagIds = sanitized.tagIds.filter((value) => Number(value) !== id)
     }
   }
-  if (query.studio) {
-    const id = Number(query.studio.id)
-    const studio = refs?.studios?.get(id)
-    if (id === 0 || studio) {
-      const name = id === 0 ? zh('未知片商', 'Unknown studio') : studio.name || query.studio.name || `#${id}`
-      labels.push(zh(`片商: ${name}`, `Studio: ${name}`))
+
+  let studio = null
+  if (filters.studio_id !== null && filters.studio_id !== undefined) {
+    const id = Number(filters.studio_id)
+    const ref = id === 0 ? { id: 0, name: zh('未知片商', 'Unknown studio') } : refOf(list, 'studios', id)
+    if (ref) {
+      studio = { id, name: ref.name || `#${id}` }
+      labels.push(zh(`片商: ${studio.name}`, `Studio: ${studio.name}`))
     } else {
       missing.push(zh(`片商 #${id}`, `Studio #${id}`))
-      sanitized.studio = null
     }
   }
-  if (query.series) {
-    const id = Number(query.series.id)
-    const series = refs?.series?.get(id)
-    if (id === 0 || series) {
-      const name = id === 0 ? zh('无系列', 'No series') : series?.name || query.series.name || `#${id}`
+
+  let series = null
+  if (filters.series_id !== null && filters.series_id !== undefined) {
+    const id = Number(filters.series_id)
+    let name = ''
+    if (id === 0) name = zh('无系列', 'No series')
+    else if (id === -1) name = zh('未知系列', 'Unknown series')
+    else {
+      const ref = refOf(list, 'series', id)
+      if (ref) name = ref.zh_name || ref.name || `#${id}`
+    }
+    if (name) {
+      series = { id, name }
       labels.push(zh(`系列: ${name}`, `Series: ${name}`))
     } else {
       missing.push(zh(`系列 #${id}`, `Series #${id}`))
-      sanitized.series = null
     }
   }
-  if (query.prefix) labels.push(zh(`番号: ${query.prefix}`, `Code: ${query.prefix}`))
-  if (query.movieType) {
-    const label = MOVIE_TYPE_LABELS[query.movieType]?.() || query.movieType
+
+  if (filters.prefix) labels.push(zh(`番号: ${filters.prefix}`, `Code: ${filters.prefix}`))
+  if (filters.movie_type) {
+    const label = MOVIE_TYPE_LABELS[filters.movie_type]?.() || filters.movie_type
     labels.push(zh(`影片类型: ${label}`, `Movie type: ${label}`))
   }
-  if (query.actorCounts.length) {
+  const actorCounts = (filters.actor_counts || []).map(Number).filter(Number.isFinite)
+  if (actorCounts.length) {
     labels.push(
       zh(
-        `女优数量: ${query.actorCounts.map((count) => (count === 0 ? '无女优' : `${count} 人`)).join('、')}`,
-        `Actress count: ${query.actorCounts.map((count) => (count === 0 ? 'No actresses' : count)).join(', ')}`
+        `女优数量: ${actorCounts.map((count) => (count === 0 ? '无女优' : `${count} 人`)).join('、')}`,
+        `Actress count: ${actorCounts.map((count) => (count === 0 ? 'No actresses' : count)).join(', ')}`
       )
     )
-  } else if (query.soloOnly) {
+  } else if (filters.solo_only) {
     labels.push(zh('单体作品', 'Solo works'))
   }
-  if (query.watched === 'watched') labels.push(zh('已观看', 'Watched'))
-  else if (query.watched === 'unwatched') labels.push(zh('未观看', 'Unwatched'))
-  if (query.favoriteRatingEnabled) {
-    const range = `${formatHalf(query.favoriteRatingMin)}–${formatHalf(query.favoriteRatingMax)}`
+
+  if (filters.watched === 'watched') labels.push(zh('已观看', 'Watched'))
+  else if (filters.watched === 'unwatched') labels.push(zh('未观看', 'Unwatched'))
+
+  let favoriteRatingEnabled = Boolean(filters.favorite_rating_enabled)
+  let favoriteRatingMin = Number(filters.favorite_rating_min) || 0
+  let favoriteRatingMax = Number(filters.favorite_rating_max) || 5
+  if (!favoriteRatingEnabled && Array.isArray(filters.favorite_ratings) && filters.favorite_ratings.length) {
+    favoriteRatingEnabled = true
+    favoriteRatingMin = Math.min(...filters.favorite_ratings.map(Number))
+    favoriteRatingMax = Math.max(...filters.favorite_ratings.map(Number))
+  }
+  if (favoriteRatingEnabled) {
+    const range = `${formatHalf(favoriteRatingMin)}–${formatHalf(favoriteRatingMax)}`
     labels.push(zh(`喜爱度: ${range}`, `Favorite rating: ${range}`))
   }
-  if (query.favoriteOnly) labels.push(zh('只看收藏', 'Favorites only'))
-  else if (query.favoriteExclude) labels.push(zh('排除收藏', 'Exclude favorites'))
-  if (query.favoriteActress) labels.push(zh('收藏女优作品', 'Favorite idols'))
-  else if (query.favoriteActressExclude) labels.push(zh('排除收藏女优', 'Exclude favorite idols'))
-  if (query.workAgeEnabled) {
-    const range = `${query.workAgeMin}–${query.workAgeMax} 岁`
+  if (filters.favorite_only) labels.push(zh('只看收藏', 'Favorites only'))
+  else if (filters.favorite_exclude) labels.push(zh('排除收藏', 'Exclude favorites'))
+  if (filters.favorite_actress) labels.push(zh('收藏女优作品', 'Favorite idols'))
+  else if (filters.favorite_actress_exclude) labels.push(zh('排除收藏女优', 'Exclude favorite idols'))
+  if (filters.work_age_enabled) {
+    const min = Number(filters.work_age_min) || 18
+    const max = Number(filters.work_age_max) || 60
+    const range = `${min}–${max} 岁`
     labels.push(zh(`拍摄年龄: ${range}`, `Shoot age: ${range}`))
   }
-  if (query.orgasmMin > 0) labels.push(zh(`高潮次数 ≥ ${query.orgasmMin}`, `Orgasm count ≥ ${query.orgasmMin}`))
+  if (Number(filters.orgasm_min) > 0) {
+    labels.push(zh(`高潮次数 ≥ ${Number(filters.orgasm_min)}`, `Orgasm count ≥ ${Number(filters.orgasm_min)}`))
+  }
 
-  return { labels, missing, query: sanitized }
+  const query = normalizePresetQuery({
+    search: filters.search || '',
+    prefix: filters.prefix || '',
+    idolIds,
+    tagIds,
+    studio,
+    series,
+    soloOnly: Boolean(filters.solo_only),
+    watched: filters.watched || '',
+    favoriteRatingEnabled,
+    favoriteRatingMin,
+    favoriteRatingMax,
+    favoriteOnly: Boolean(filters.favorite_only),
+    favoriteExclude: Boolean(filters.favorite_exclude),
+    favoriteActress: Boolean(filters.favorite_actress),
+    favoriteActressExclude: Boolean(filters.favorite_actress_exclude),
+    favoriteGroupId,
+    actorCounts,
+    movieType: filters.movie_type || '',
+    workAgeEnabled: Boolean(filters.work_age_enabled),
+    workAgeMin: Number(filters.work_age_min) || 18,
+    workAgeMax: Number(filters.work_age_max) || 60,
+    orgasmMin: Math.max(0, Number(filters.orgasm_min) || 0),
+  })
+
+  return { labels, missing, query }
 }

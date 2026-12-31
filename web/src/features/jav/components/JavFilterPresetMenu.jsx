@@ -15,9 +15,11 @@ import BookmarkBorderRoundedIcon from '@mui/icons-material/BookmarkBorderRounded
 import CheckRoundedIcon from '@mui/icons-material/CheckRounded'
 import ExpandMoreRoundedIcon from '@mui/icons-material/ExpandMoreRounded'
 import MoreHorizRoundedIcon from '@mui/icons-material/MoreHorizRounded'
+import { deleteJavFilterPreset, fetchJavFilterPresets, saveJavFilterPreset } from '@/features/jav/api'
 import { countPresetConditions, normalizePresetQuery } from '@/features/jav/filterPresets'
-import { loadPresetReferences, resolvePresetQuery } from '@/features/jav/presetReferences'
+import { queryToPresetFilters, resolvePreset } from '@/features/jav/presetReferences'
 import { useStore } from '@/store'
+import { getErrorMessage } from '@/utils/errors'
 import { zh } from '@/utils/i18n'
 
 const title = zh('常用筛选', 'Quick filters')
@@ -46,44 +48,56 @@ function PresetChips({ labels }) {
   )
 }
 
-function PresetDialog({
-  dialog,
-  currentQuery,
-  currentCount,
-  onClose,
-  onSavePreset,
-  onUpdatePreset,
-  onDeletePreset,
-  onApply,
-}) {
+function PresetDialog({ dialog, currentCount, onClose, onSubmit, onApplyRemaining }) {
   const { action, preset } = dialog || {}
   const [name, setName] = useState('')
   const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
 
   useEffect(() => {
     if (action === 'rename') setName(preset?.name || '')
     else setName('')
     setError('')
+    setBusy(false)
   }, [action, preset])
 
   if (!dialog) return null
 
-  const submitName = () => {
+  const submitName = async () => {
     const clean = name.replace(/\s+/g, ' ').trim()
     if (!clean) {
       setError(zh('请填写名称。', 'Enter a name.'))
       return
     }
-    if (action === 'create') onSavePreset?.(clean, currentQuery)
-    else if (action === 'rename') onUpdatePreset?.(preset.id, { name: clean })
-    onClose?.()
+    setBusy(true)
+    try {
+      await onSubmit(clean)
+    } catch (err) {
+      setError(getErrorMessage(err) || zh('保存失败', 'Save failed'))
+      setBusy(false)
+    }
+  }
+
+  const submitConfirm = async () => {
+    setBusy(true)
+    try {
+      if (action === 'apply') {
+        onApplyRemaining?.(preset.query)
+        onClose?.()
+        return
+      }
+      await onSubmit()
+    } catch (err) {
+      setError(getErrorMessage(err) || zh('操作失败', 'Operation failed'))
+      setBusy(false)
+    }
   }
 
   let dialogTitle = ''
   let body = null
   let confirmLabel = zh('确定', 'OK')
-  let confirmDisabled = false
-  let onConfirm = onClose
+  let confirmDisabled = busy
+  let handleConfirm = submitConfirm
 
   if (action === 'create') {
     dialogTitle = zh('保存当前筛选', 'Save current filters')
@@ -103,7 +117,7 @@ function PresetDialog({
             }
           }}
           maxLength={40}
-          placeholder={zh('筛选名称，如同名会覆盖', 'Filter name (same name overwrites)')}
+          placeholder={zh('筛选名称', 'Filter name')}
           aria-label={zh('筛选名称', 'Filter name')}
           className="form-field w-full rounded border border-slate-200 px-2.5 py-2 text-sm outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 dark:border-ui-border dark:bg-ui-surface dark:text-ui-text"
         />
@@ -111,8 +125,8 @@ function PresetDialog({
       </>
     )
     confirmLabel = zh('保存', 'Save')
-    confirmDisabled = currentCount === 0
-    onConfirm = submitName
+    confirmDisabled = busy || currentCount === 0
+    handleConfirm = submitName
   } else if (action === 'rename') {
     dialogTitle = zh('重命名', 'Rename')
     body = (
@@ -135,20 +149,17 @@ function PresetDialog({
       </>
     )
     confirmLabel = zh('保存', 'Save')
-    onConfirm = submitName
+    handleConfirm = submitName
   } else if (action === 'overwrite') {
     dialogTitle = zh('用当前筛选覆盖', 'Replace with current filters')
     body = (
       <p className="text-sm text-slate-600 dark:text-ui-secondary">
         {zh(`确定用当前 ${currentCount} 项筛选条件覆盖「${preset?.name}」吗？`, `Replace “${preset?.name}” with the current ${currentCount} filters?`)}
+        {error ? <span className="mt-2 block text-xs text-rose-600">{error}</span> : null}
       </p>
     )
     confirmLabel = zh('覆盖', 'Replace')
-    confirmDisabled = currentCount === 0
-    onConfirm = () => {
-      onUpdatePreset?.(preset.id, { query: currentQuery })
-      onClose?.()
-    }
+    confirmDisabled = busy || currentCount === 0
   } else if (action === 'delete') {
     dialogTitle = zh('删除常用筛选', 'Delete quick filter')
     body = (
@@ -157,10 +168,6 @@ function PresetDialog({
       </p>
     )
     confirmLabel = zh('删除', 'Delete')
-    onConfirm = () => {
-      onDeletePreset?.(preset.id)
-      onClose?.()
-    }
   } else if (action === 'apply') {
     dialogTitle = zh('部分筛选条件已失效', 'Some filters are unavailable')
     body = (
@@ -179,10 +186,6 @@ function PresetDialog({
       </>
     )
     confirmLabel = zh('继续应用剩余条件', 'Apply remaining filters')
-    onConfirm = () => {
-      onApply?.(preset.query)
-      onClose?.()
-    }
   }
 
   return (
@@ -190,7 +193,7 @@ function PresetDialog({
       <DialogTitle sx={{ fontSize: 16, fontWeight: 600, pb: 1 }}>{dialogTitle}</DialogTitle>
       <DialogContent sx={{ pt: '6px !important' }}>{body}</DialogContent>
       <DialogActions sx={{ px: 3, pb: 2 }}>
-        <Button onClick={onClose} size="small">
+        <Button onClick={onClose} size="small" disabled={busy}>
           {zh('取消', 'Cancel')}
         </Button>
         <Button
@@ -198,7 +201,7 @@ function PresetDialog({
           size="small"
           disabled={confirmDisabled}
           color={action === 'delete' ? 'error' : 'primary'}
-          onClick={onConfirm}
+          onClick={handleConfirm}
         >
           {confirmLabel}
         </Button>
@@ -207,81 +210,80 @@ function PresetDialog({
   )
 }
 
-export default function JavFilterPresetMenu({
-  presets = [],
-  currentQuery = null,
-  getCurrentQuery,
-  onApply,
-  onSavePreset,
-  onUpdatePreset,
-  onDeletePreset,
-}) {
+export default function JavFilterPresetMenu({ currentQuery = null, getCurrentQuery, onApply }) {
   const config = useStore((state) => state.config)
   const [anchor, setAnchor] = useState(null)
-  const [refs, setRefs] = useState(null)
-  const [refsError, setRefsError] = useState('')
+  const [data, setData] = useState(null)
+  const [error, setError] = useState('')
+  const [reload, setReload] = useState(0)
   const [menu, setMenu] = useState(null)
   const [dialog, setDialog] = useState(null)
   const id = useId()
 
-  const queryAtOpen = getCurrentQuery ? getCurrentQuery() : currentQuery
-  const current = useMemo(() => normalizePresetQuery(queryAtOpen || {}), [queryAtOpen])
+  const rawCurrent = getCurrentQuery ? getCurrentQuery() : currentQuery
+  const current = useMemo(() => normalizePresetQuery(rawCurrent || {}), [rawCurrent])
   const currentCount = useMemo(() => countPresetConditions(current), [current])
   const currentKey = useMemo(() => JSON.stringify(current), [current])
-  const list = Array.isArray(presets) ? presets : []
 
   useEffect(() => {
-    if (!anchor || refs || refsError) return undefined
-    let cancelled = false
-    loadPresetReferences()
-      .then((loaded) => {
-        if (!cancelled) setRefs(loaded)
+    if (!anchor) return undefined
+    const controller = new AbortController()
+    setError('')
+    fetchJavFilterPresets(controller.signal)
+      .then((result) => {
+        if (!controller.signal.aborted) setData(result)
       })
-      .catch(() => {
-        if (!cancelled) setRefsError(zh('引用数据加载失败，暂不校验失效条件', 'Could not load references; unavailable-filter checks are skipped'))
+      .catch((err) => {
+        if (!controller.signal.aborted) setError(getErrorMessage(err) || zh('加载常用筛选失败', 'Failed to load quick filters'))
       })
     return () => {
-      cancelled = true
+      controller.abort()
     }
-  }, [anchor, refs, refsError])
+  }, [anchor, reload])
 
-  const resolved = useMemo(() => {
-    if (!refs) return []
-    return list.map((preset) => {
-      const info = resolvePresetQuery(preset.query, refs, config)
-      const active = !info.missing.length && JSON.stringify(normalizePresetQuery(info.query)) === currentKey
+  const refresh = () => {
+    setData(null)
+    setError('')
+    setReload((value) => value + 1)
+  }
+
+  const rows = useMemo(() => {
+    if (!data) return []
+    return (data.items || []).map((preset) => {
+      const info = resolvePreset(preset, data, config)
+      const active = !info.missing.length && JSON.stringify(info.query) === currentKey
       return { preset, ...info, active }
     })
-  }, [list, refs, config, currentKey])
+  }, [data, config, currentKey])
 
   const openDialog = (action, preset) => {
     setMenu(null)
     setDialog({ action, preset })
   }
 
-  const applyRow = (preset) => {
+  const applyRow = (row) => {
     setAnchor(null)
-    if (!refs) {
-      onApply?.({ ...preset, query: normalizePresetQuery(preset.query) })
+    if (row.missing.length) {
+      setDialog({ action: 'apply', preset: row })
       return
     }
-    const info = resolvePresetQuery(preset.query, refs, config)
-    if (info.missing.length) {
-      setDialog({ action: 'apply', preset: { ...preset, ...info } })
-      return
-    }
-    onApply?.({ ...preset, query: info.query })
+    onApply?.({ query: row.query })
   }
 
-  const rows = resolved.length
-    ? resolved
-    : list.map((preset) => ({
-        preset,
-        labels: [zh(`${countPresetConditions(preset.query)} 项条件`, `${countPresetConditions(preset.query)} filters`)],
-        missing: [],
-        query: normalizePresetQuery(preset.query),
-        active: JSON.stringify(normalizePresetQuery(preset.query)) === currentKey,
-      }))
+  const submitDialog = async (dialogState, name) => {
+    const { action, preset } = dialogState
+    if (action === 'create') {
+      await saveJavFilterPreset(0, { name, filters: queryToPresetFilters(current) })
+    } else if (action === 'rename') {
+      await saveJavFilterPreset(preset.id, { name })
+    } else if (action === 'overwrite') {
+      await saveJavFilterPreset(preset.id, { filters: queryToPresetFilters(current) })
+    } else if (action === 'delete') {
+      await deleteJavFilterPreset(preset.id)
+    }
+    setDialog(null)
+    refresh()
+  }
 
   return (
     <>
@@ -318,16 +320,24 @@ export default function JavFilterPresetMenu({
               {zh('保存当前', 'Save current')}
             </Button>
           </div>
-          {refsError ? (
-            <div className="px-4 py-2 text-[11px] text-amber-700 dark:text-amber-300">{refsError}</div>
-          ) : null}
-          {!rows.length ? (
+          {error ? (
+            <div role="alert" className="px-4 py-3 text-sm text-rose-600">
+              {error}{' '}
+              <Button size="small" onClick={refresh}>
+                {zh('重试', 'Retry')}
+              </Button>
+            </div>
+          ) : !data ? (
+            <p className="p-5 text-center text-xs text-slate-500 dark:text-ui-secondary">
+              {zh('加载中…', 'Loading…')}
+            </p>
+          ) : !rows.length ? (
             <p className="p-5 text-center text-xs text-slate-500 dark:text-ui-secondary">
               {zh('点击「保存当前」将当前筛选条件保存为常用筛选。', 'Click “Save current” to save the current filters as a quick filter.')}
             </p>
           ) : (
             <ul className="min-h-0 overflow-y-auto p-1.5">
-              {rows.map(({ preset, labels, missing, query, active }) => {
+              {rows.map(({ preset, labels, missing, active }) => {
                 const warning = missing.length
                   ? zh(`已失效: ${missing.join('、')}`, `Unavailable: ${missing.join(', ')}`)
                   : ''
@@ -341,7 +351,7 @@ export default function JavFilterPresetMenu({
                       type="button"
                       title={[preset.name, summary, warning].filter(Boolean).join('\n')}
                       className="flex min-w-0 flex-1 items-start gap-2 rounded-lg px-2.5 py-2 text-left text-xs"
-                      onClick={() => applyRow(preset)}
+                      onClick={() => applyRow({ preset, labels, missing, query: resolvePreset(preset, data, config).query, active })}
                     >
                       <span className="min-w-0 flex-1 space-y-1.5">
                         <span className="block truncate font-semibold">{preset.name}</span>
@@ -389,13 +399,10 @@ export default function JavFilterPresetMenu({
       {dialog ? (
         <PresetDialog
           dialog={dialog}
-          currentQuery={current}
           currentCount={currentCount}
           onClose={() => setDialog(null)}
-          onSavePreset={onSavePreset}
-          onUpdatePreset={onUpdatePreset}
-          onDeletePreset={onDeletePreset}
-          onApply={(query) => onApply?.({ query })}
+          onSubmit={(name) => submitDialog(dialog, name)}
+          onApplyRemaining={(query) => onApply?.({ query })}
         />
       ) : null}
     </>
