@@ -8,6 +8,7 @@ import {
   upsertIdolFilterPreset,
   writeIdolFilterPresets,
 } from '@/features/jav/idolFilterPresets'
+import JavFilterPresetMenu from '@/features/jav/components/JavFilterPresetMenu'
 import VideoDirectoryFilter from '@/features/video/components/VideoDirectoryFilter'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import FavoriteBorderRoundedIcon from '@mui/icons-material/FavoriteBorderRounded'
@@ -31,7 +32,6 @@ import {
   IDOL_PROFILE_FILTER_DEFINITIONS,
   normalizeIdolProfileFilters,
 } from '@/constants/jav'
-import { countPresetConditions } from '@/features/jav/filterPresets'
 import { zh } from '@/utils/i18n'
 
 function isModifiedClick(event) {
@@ -547,58 +547,6 @@ function SelectionMenu({
   )
 }
 
-function JavFilterPresetMenu({ presets = [], onApply }) {
-  const anchorRef = useRef(null)
-  const [open, setOpen] = useState(false)
-  const list = Array.isArray(presets) ? presets : []
-  if (list.length === 0) return null
-
-  return (
-    <div ref={anchorRef} className="relative shrink-0">
-      <button
-        type="button"
-        className="filter-clear-button"
-        onClick={() => setOpen((current) => !current)}
-        title={zh('应用已保存的筛选条件', 'Apply a saved filter preset')}
-        aria-label={zh('应用已保存的筛选条件', 'Apply a saved filter preset')}
-        aria-haspopup="menu"
-        aria-expanded={open}
-      >
-        {zh('预设', 'Presets')}
-        <ExpandMoreRoundedIcon fontSize="inherit" />
-      </button>
-      <Menu
-        anchorEl={anchorRef.current}
-        open={open}
-        onClose={() => setOpen(false)}
-        anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}
-        transformOrigin={{ vertical: 'top', horizontal: 'right' }}
-      >
-        <MenuItem disabled sx={{ fontSize: '0.72rem', textTransform: 'uppercase', letterSpacing: '.08em' }}>
-          {zh('已保存的筛选条件', 'Saved filter presets')}
-        </MenuItem>
-        {list.map((preset) => (
-          <MenuItem
-            key={preset.id}
-            onClick={() => {
-              setOpen(false)
-              onApply?.(preset)
-            }}
-          >
-            <span className="min-w-0 flex-1 truncate">{preset.name}</span>
-            <span className="ml-3 shrink-0 text-xs text-slate-400 dark:text-ui-faint">
-              {zh(
-                `${countPresetConditions(preset.query)} 项`,
-                `${countPresetConditions(preset.query)} filters`
-              )}
-            </span>
-          </MenuItem>
-        ))}
-      </Menu>
-    </div>
-  )
-}
-
 export default function TopBar({
   favoriteEntityType = 'idol',
   favoriteGroups = [],
@@ -644,6 +592,10 @@ export default function TopBar({
   onOpenOneStarCleanup,
   onClearFilters,
   onApplyJavFilterPreset,
+  getCurrentJavFilterQuery = null,
+  onSaveJavFilterPreset = null,
+  onUpdateJavFilterPreset = null,
+  onDeleteJavFilterPreset = null,
   onFavoriteGroupSelect,
   onFavoriteRatingEnabledChange,
   onFavoriteRatingRangeChange,
@@ -1021,7 +973,11 @@ export default function TopBar({
               {onApplyJavFilterPreset ? (
                 <JavFilterPresetMenu
                   presets={javFilterPresets}
+                  getCurrentQuery={getCurrentJavFilterQuery}
                   onApply={onApplyJavFilterPreset}
+                  onSavePreset={onSaveJavFilterPreset}
+                  onUpdatePreset={onUpdateJavFilterPreset}
+                  onDeletePreset={onDeleteJavFilterPreset}
                 />
               ) : null}
 

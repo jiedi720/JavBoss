@@ -215,6 +215,22 @@ export function upsertFilterPreset(list, name, query) {
   ])
 }
 
+export function updateFilterPreset(list, id, patch = {}) {
+  const presets = Array.isArray(list) ? list : []
+  const now = Date.now()
+  return writeFilterPresets(
+    presets.map((preset) => {
+      if (String(preset.id) !== String(id)) return preset
+      const nextName =
+        patch.name === undefined
+          ? preset.name
+          : String(patch.name).replace(/\s+/g, ' ').trim().slice(0, MAX_NAME_LENGTH) || preset.name
+      const nextQuery = patch.query === undefined ? preset.query : normalizePresetQuery(patch.query)
+      return { ...preset, name: nextName, query: nextQuery, updatedAt: now }
+    })
+  )
+}
+
 export function removeFilterPreset(list, id) {
   const presets = Array.isArray(list) ? list : []
   return writeFilterPresets(presets.filter((preset) => String(preset.id) !== String(id)))

@@ -40,6 +40,7 @@ import { IdolDetailNavigationContext } from '@/navigation/idolDetailNavigation'
 import {
   readFilterPresets,
   upsertFilterPreset,
+  updateFilterPreset,
   removeFilterPreset,
   fetchServerPresets,
   pushServerPresets,
@@ -270,6 +271,14 @@ export default function App() {
   const handleDeleteJavFilterPreset = useCallback((id) => {
     setJavFilterPresets((current) => {
       const next = removeFilterPreset(current, id)
+      pushServerPresets(next)
+      return next
+    })
+  }, [])
+
+  const handleUpdateJavFilterPreset = useCallback((id, patch) => {
+    setJavFilterPresets((current) => {
+      const next = updateFilterPreset(current, id, patch || {})
       pushServerPresets(next)
       return next
     })
@@ -945,6 +954,10 @@ export default function App() {
             ? (preset) => preset?.query && handleApplyJavQuery(preset.query)
             : null
         }
+        getCurrentJavFilterQuery={isJavMode && javTab === 'list' ? buildJavFilterPresetQuery : null}
+        onSaveJavFilterPreset={handleSaveJavFilterPreset}
+        onUpdateJavFilterPreset={handleUpdateJavFilterPreset}
+        onDeleteJavFilterPreset={handleDeleteJavFilterPreset}
         selectedCount={isJavMode ? javSelection.count : selectedCount}
         selectedFavoriteGroupId={activeSelectedFavoriteGroupId}
       />
