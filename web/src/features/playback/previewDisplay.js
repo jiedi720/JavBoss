@@ -1,7 +1,7 @@
 import { fetchVideoPreview } from '@/features/playback/api'
 import { zh } from '@/utils/i18n'
 
-const HOVER_DELAY = 180
+const HOVER_DELAY = 40
 const RETRY_DELAY = 2000
 const MAX_IMAGES = 48
 

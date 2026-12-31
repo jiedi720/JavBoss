@@ -296,6 +296,14 @@ func (store *Store) SearchJavWithPrefixFilters(ctx context.Context, idolIDs []in
 		order = "jav.code ASC, jav.id ASC"
 	case "code_desc":
 		order = "jav.code DESC, jav.id DESC"
+	case "video_count", "video_count_desc", "video_count_asc":
+		countSQL := "(SELECT COUNT(*) FROM video_location vl JOIN directory d ON d.id = vl.directory_id WHERE vl.jav_id = jav.id AND " + activeDirectoryWhereSQL("d") + directoryFilterSQL("vl", directoryIDs) + ")"
+		if sort == "video_count_asc" {
+			orderExpr = clause.Expr{SQL: countSQL + " ASC, jav.created_at ASC, jav.id ASC"}
+		} else {
+			orderExpr = clause.Expr{SQL: countSQL + " DESC, jav.created_at DESC, jav.id DESC"}
+		}
+		useExpr = true
 	case "duration", "duration_desc":
 		order = "jav.duration_min DESC, jav.created_at DESC, jav.id DESC"
 	case "duration_asc":
@@ -1866,6 +1874,15 @@ func (store *Store) JavMatchesFilter(ctx context.Context, id int64, idolIDs, tag
 		return false, fmt.Errorf("check jav filter: %w", err)
 	}
 	return len(ids) > 0, nil
+}
+
+func (store *Store) visibleJavLocations(ctx context.Context, directoryIDs []int64) *gorm.DB {
+	locations := store.conn.WithContext(ctx).
+		Table("video_location vl").
+		Joins("JOIN directory d ON d.id = vl.directory_id").
+		Where("vl.jav_id = jav.id").
+		Where(activeDirectoryWhereSQL("d"))
+	return applyDirectoryFilter(locations, "vl", directoryIDs)
 }
 
 func (store *Store) buildJavFilter(ctx context.Context, idolIDs []int64, tagIDs []int64, search, prefix string, directoryIDs []int64, filters JavSearchFilters) *gorm.DB {

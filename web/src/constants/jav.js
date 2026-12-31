@@ -26,6 +26,15 @@ export const JAV_SORT_OPTIONS = [
     desc: ['Z-A', 'Z-A'],
   },
   {
+    base: 'video_count',
+    defaultValue: 'video_count',
+    ascValue: 'video_count_asc',
+    descValue: 'video_count',
+    label: ['关联视频', 'Video count'],
+    asc: ['少→多', 'low→high'],
+    desc: ['多→少', 'high→low'],
+  },
+  {
     base: 'duration',
     defaultValue: 'duration',
     ascValue: 'duration_asc',

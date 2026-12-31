@@ -153,6 +153,7 @@ export default function TagManagementModal({
     [javTagOptionsForFav]
   )
   const [deletingId, setDeletingId] = useState(null)
+  const [batchDeleting, setBatchDeleting] = useState(false)
   const [organizing, setOrganizing] = useState(false)
   const [actionMessage, setActionMessage] = useState('')
   const [categoryManageOpen, setCategoryManageOpen] = useState(false)
@@ -1149,6 +1150,33 @@ export default function TagManagementModal({
                   {zh('设置颜色', 'Set colour')}
                 </Button>
               )}
+                <Button
+                  size="small"
+                  variant="outlined"
+                  color="error"
+                  startIcon={<DeleteOutlineIcon />}
+                  disabled={selectedIds.length === 0 || batchDeleting}
+                  onClick={async () => {
+                    if (selectedIds.length === 0 || batchDeleting) return
+                    const selectedTags = (tags || []).filter((tag) => selectedIds.includes(Number(tag.id)) || selectedIds.includes(tag.id))
+                    if (!window.confirm(zh(`确定删除选中的 ${selectedIds.length} 个标签吗？`, `Delete the selected ${selectedIds.length} tags?`))) return
+                    setBatchDeleting(true)
+                    setBatchError('')
+                    try {
+                      for (const tag of selectedTags.length ? selectedTags : selectedIds.map((id) => ({ id }))) {
+                        await onDeleteTag?.(tag)
+                      }
+                      setSelectedTagIds([])
+                    } catch (err) {
+                      setBatchError(getErrorMessage(err))
+                    } finally {
+                      setBatchDeleting(false)
+                    }
+                  }}
+                  sx={footerButtonSx}
+                >
+                  {zh('批量删除', 'Delete selected')}
+                </Button>
               </>
             ) : (
               <Button
