@@ -115,9 +115,6 @@ func (store *Store) SaveJavFilterPreset(ctx context.Context, id int64, name *str
 	var fields []string
 	if name != nil {
 		preset.Name = strings.TrimSpace(*name)
-		if preset.Name == "" {
-			return nil, ErrInvalidJavPreset
-		}
 		fields = append(fields, "name")
 	}
 	if filters != nil {
