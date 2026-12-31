@@ -154,6 +154,7 @@ export default function TagManagementModal({
   )
   const [deletingId, setDeletingId] = useState(null)
   const [batchDeleting, setBatchDeleting] = useState(false)
+  const [batchDeleteOpen, setBatchDeleteOpen] = useState(false)
   const [organizing, setOrganizing] = useState(false)
   const [actionMessage, setActionMessage] = useState('')
   const [categoryManageOpen, setCategoryManageOpen] = useState(false)
@@ -275,6 +276,30 @@ export default function TagManagementModal({
     setRenameTagName('')
     setRenameError('')
     setRenaming(false)
+  }
+
+  const handleBatchDelete = async () => {
+    const count = selectedIds.length
+    if (batchDeleting || !count) return
+    setBatchDeleteOpen(false)
+    setBatchDeleting(true)
+    setBatchError('')
+    setActionMessage('')
+    try {
+      const selectedTags = (tags || []).filter(
+        (tag) => selectedIds.includes(Number(tag.id)) || selectedIds.includes(tag.id)
+      )
+      const list = selectedTags.length ? selectedTags : selectedIds.map((id) => ({ id }))
+      for (const tag of list) {
+        await onDeleteTag?.(tag)
+      }
+      setSelectedTagIds([])
+      setActionMessage(zh(`已删除 ${count} 个标签`, `Deleted ${count} tags`))
+    } catch (err) {
+      setBatchError(getErrorMessage(err))
+    } finally {
+      setBatchDeleting(false)
+    }
   }
 
   const handleToggleEditMode = () => {
@@ -1040,7 +1065,7 @@ export default function TagManagementModal({
               {editMode ? zh('退出编辑', 'Exit edit') : zh('编辑', 'Edit')}
             </Button>
           )}
-          {editMode && !multiSelect && (
+          {!multiSelect && (
             <Button
               size="small"
               variant="contained"
@@ -1095,7 +1120,7 @@ export default function TagManagementModal({
               }}
               sx={multiSelect ? exitButtonSx : compactButtonSx}
             >
-              {multiSelect ? zh('退出多选', 'Exit multi-select') : zh('多选查找', 'Find by multiple tags')}
+              {multiSelect ? zh('退出多选', 'Exit multi-select') : zh('多选', 'Multi-select')}
             </Button>
           )}
           {(multiSelect || editMode) &&
@@ -1156,47 +1181,99 @@ export default function TagManagementModal({
                   color="error"
                   startIcon={<DeleteOutlineIcon />}
                   disabled={selectedIds.length === 0 || batchDeleting}
-                  onClick={async () => {
-                    if (selectedIds.length === 0 || batchDeleting) return
-                    const selectedTags = (tags || []).filter((tag) => selectedIds.includes(Number(tag.id)) || selectedIds.includes(tag.id))
-                    if (!window.confirm(zh(`确定删除选中的 ${selectedIds.length} 个标签吗？`, `Delete the selected ${selectedIds.length} tags?`))) return
-                    setBatchDeleting(true)
-                    setBatchError('')
-                    try {
-                      for (const tag of selectedTags.length ? selectedTags : selectedIds.map((id) => ({ id }))) {
-                        await onDeleteTag?.(tag)
-                      }
-                      setSelectedTagIds([])
-                    } catch (err) {
-                      setBatchError(getErrorMessage(err))
-                    } finally {
-                      setBatchDeleting(false)
-                    }
-                  }}
+                  onClick={() => setBatchDeleteOpen(true)}
                   sx={footerButtonSx}
                 >
-                  {zh('批量删除', 'Delete selected')}
+                  {batchDeleting ? zh('删除中…', 'Deleting...') : zh('批量删除', 'Delete selected')}
                 </Button>
               </>
             ) : (
-              <Button
-                size="small"
-                variant="contained"
-                disableElevation
-                startIcon={<SearchOutlinedIcon />}
-                onClick={() => {
-                  if (selectedIds.length === 0) return
-                  onApplyTagFilter(selectedIds)
-                  onClose()
-                }}
-                disabled={selectedIds.length === 0}
-                sx={compactButtonSx}
-              >
-                {zh('查找视频', 'Find videos')}
-              </Button>
+              <>
+                <Button
+                  size="small"
+                  variant="contained"
+                  disableElevation
+                  startIcon={<SearchOutlinedIcon />}
+                  onClick={() => {
+                    if (selectedIds.length === 0) return
+                    onApplyTagFilter(selectedIds)
+                    onClose()
+                  }}
+                  disabled={selectedIds.length === 0}
+                  sx={compactButtonSx}
+                >
+                  {zh('查找视频', 'Find videos')}
+                </Button>
+                <Button
+                  size="small"
+                  variant="contained"
+                  disableElevation
+                  startIcon={<DriveFileMoveOutlinedIcon />}
+                  onClick={() => {
+                    setBatchCategoryValue('')
+                    setBatchNewCategoryName('')
+                    setBatchError('')
+                    setBatchCategoryOpen(true)
+                  }}
+                  disabled={selectedIds.length === 0 || batchDeleting}
+                  sx={compactButtonSx}
+                >
+                  {zh('调整分类', 'Move tags')}
+                </Button>
+                <Button
+                  size="small"
+                  variant="contained"
+                  color="error"
+                  disableElevation
+                  startIcon={<DeleteOutlineIcon />}
+                  onClick={() => setBatchDeleteOpen(true)}
+                  disabled={selectedIds.length === 0 || batchDeleting}
+                  sx={compactButtonSx}
+                >
+                  {batchDeleting ? zh('删除中…', 'Deleting...') : zh('批量删除', 'Delete selected')}
+                </Button>
+              </>
             ))}
         </div>
       </div>
+      {batchDeleteOpen && (
+        <AppModal
+          ariaLabel={zh('批量删除标签', 'Delete selected tags')}
+          className="px-4"
+          closeDisabled={batchDeleting}
+          contentClassName="w-full max-w-sm rounded-2xl bg-white p-5 shadow-xl dark:bg-ui-surface"
+          onClose={() => setBatchDeleteOpen(false)}
+          zIndex={1400}
+        >
+          <p className="text-base font-semibold text-slate-900 dark:text-ui-text">
+            {zh(
+              `确定删除选中的 ${selectedIds.length} 个标签吗？`,
+              `Delete the ${selectedIds.length} selected tags?`
+            )}
+          </p>
+          <div className="mt-5 flex justify-end gap-2">
+            <Button
+              size="small"
+              variant="outlined"
+              onClick={() => setBatchDeleteOpen(false)}
+              sx={footerButtonSx}
+            >
+              {zh('取消', 'Cancel')}
+            </Button>
+            <Button
+              size="small"
+              variant="contained"
+              color="error"
+              disableElevation
+              disabled={!selectedIds.length || batchDeleting}
+              onClick={handleBatchDelete}
+              sx={compactButtonSx}
+            >
+              {zh('确认删除', 'Confirm deletion')}
+            </Button>
+          </div>
+        </AppModal>
+      )}
       {batchCategoryOpen && (
         <AppModal
           ariaLabel={zh('调整标签分类', 'Move tags to category')}

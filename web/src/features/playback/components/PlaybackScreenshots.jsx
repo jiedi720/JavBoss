@@ -123,7 +123,11 @@ export default function PlaybackScreenshots({ shots, resize, captureKey, onSeek,
                 onMouseLeave={() => setHoveredName(null)}
                 onContextMenu={(event) => {
                   event.preventDefault()
-                  setPendingDelete(item)
+                  setPendingDelete({
+                    item,
+                    x: event.clientX,
+                    y: event.clientY,
+                  })
                 }}
                 className="player-shot"
               >
@@ -153,10 +157,11 @@ export default function PlaybackScreenshots({ shots, resize, captureKey, onSeek,
       {pendingDelete
         ? createPortal(
             <div
-              className="fixed inset-0 flex items-center justify-center bg-black/55 p-4"
+              className="fixed inset-0"
               style={{ zIndex: 2000 }}
               onMouseDown={(event) => {
-                if (event.target === event.currentTarget) setPendingDelete(null)
+                event.preventDefault()
+                setPendingDelete(null)
               }}
               onContextMenu={(event) => event.preventDefault()}
             >
@@ -164,35 +169,41 @@ export default function PlaybackScreenshots({ shots, resize, captureKey, onSeek,
                 role="dialog"
                 aria-modal="true"
                 aria-label={zh('删除截图确认', 'Delete screenshot confirmation')}
-                className="w-full max-w-sm rounded-xl border border-white/10 bg-[#1f1917] p-4 text-white shadow-2xl"
+                className="fixed w-56 rounded-lg border border-white/15 bg-[#1f1917] p-2.5 text-white shadow-2xl"
+                style={{
+                  left: Math.min(Math.max(8, pendingDelete.x), Math.max(8, window.innerWidth - 232)),
+                  top: Math.min(Math.max(8, pendingDelete.y), Math.max(8, window.innerHeight - 104)),
+                }}
+                onMouseDown={(event) => event.stopPropagation()}
+                onClick={(event) => event.stopPropagation()}
               >
-                <div className="text-sm font-semibold">
+                <div className="text-xs font-semibold">
                   {zh('删除这张截图？', 'Delete this screenshot?')}
+                  {pendingDelete.item?.label ? (
+                    <span className="ml-1 font-normal text-slate-400">
+                      {pendingDelete.item.label}
+                    </span>
+                  ) : null}
                 </div>
-                <div className="mt-1 text-xs leading-5 text-slate-300">
-                  {pendingDelete.label
-                    ? zh(
-                        `截图 ${pendingDelete.label} 删除后无法恢复。`,
-                        `Screenshot at ${pendingDelete.label} cannot be restored after deletion.`
-                      )
-                    : zh('删除后无法恢复。', 'This cannot be restored after deletion.')}
+                <div className="mt-1 text-[11px] leading-4 text-slate-400">
+                  {zh('删除后无法恢复。', 'This cannot be restored after deletion.')}
                 </div>
-                <div className="mt-4 flex justify-end gap-2">
+                <div className="mt-2.5 flex justify-end gap-1.5">
                   <button
                     type="button"
                     onClick={() => setPendingDelete(null)}
-                    className="rounded-md bg-white/10 px-3 py-1.5 text-xs font-medium text-slate-100 hover:bg-white/20"
+                    className="rounded px-2.5 py-1 text-[11px] font-medium text-slate-200 hover:bg-white/10"
                   >
                     {zh('取消', 'Cancel')}
                   </button>
                   <button
                     type="button"
                     onClick={() => {
-                      const item = pendingDelete
+                      const pending = pendingDelete
                       setPendingDelete(null)
-                      if (item) onDelete(item)
+                      if (pending?.item) onDelete(pending.item)
                     }}
-                    className="rounded-md bg-red-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-red-500"
+                    className="rounded bg-red-600 px-2.5 py-1 text-[11px] font-medium text-white hover:bg-red-500"
                   >
                     {zh('确认删除', 'Delete')}
                   </button>
