@@ -3975,11 +3975,15 @@ func (store *Store) FindIdolSoloCode(ctx context.Context, idolID int64) (string,
 // alias names the profile lookup may also try.
 func (store *Store) ListIdolsMissingProfile(ctx context.Context) ([]JavIdolSummary, error) {
 	var idols []JavIdolSummary
-	soloIdols := store.buildVisibleIdolCoverQuery(ctx, nil, models.ActorGenderFemale)
+	soloIdols := store.buildVisibleSoloIdolCoverQuery(ctx, nil, models.ActorGenderFemale)
 	if err := store.conn.WithContext(ctx).
 		Model(&models.JavIdol{}).
-		Select("jav_idol.id, jav_idol.name, jav_idol.roman_name").
-		Joins("JOIN (?) solo_idols ON solo_idols.jav_idol_id = jav_idol.id", soloIdols).
+		Select(`jav_idol.id, jav_idol.name, solo_idols.cover_code,
+			jav_idol.roman_name, jav_idol.chinese_name, jav_idol.height_cm,
+			jav_idol.birth_date, jav_idol.bust, jav_idol.waist, jav_idol.hips, jav_idol.cup`).
+		Joins("JOIN (?) visible ON visible.jav_idol_id = jav_idol.id", store.buildVisibleIdolWorkCountQuery(ctx, nil)).
+		Joins("LEFT JOIN (?) solo_idols ON solo_idols.jav_idol_id = jav_idol.id", soloIdols).
+		Where("jav_idol.gender = ?", models.ActorGenderFemale).
 		Where(`
 (
   roman_name IS NULL OR roman_name = '' OR
@@ -3991,7 +3995,7 @@ func (store *Store) ListIdolsMissingProfile(ctx context.Context) ([]JavIdolSumma
   hips IS NULL OR
   cup IS NULL
 )`).
-		Order("id").
+		Order("solo_idols.cover_code IS NULL, RANDOM()").
 		Find(&idols).Error; err != nil {
 		return nil, fmt.Errorf("list idols missing profile: %w", err)
 	}
