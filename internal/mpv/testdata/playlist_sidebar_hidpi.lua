@@ -343,8 +343,13 @@ local function run_tests()
         assert(seek[1] == "seek" and seek[2] == 3.25 and seek[3] == "absolute+exact")
         local preview = panel.commands[4]
         assert(preview[5] == "three.bgra" and preview[4] + preview[12] > panel.height)
+        local before_delete = #panel.commands
         panel:mouse(380, 330)
         panel.bindings.mbtn_right[2]()
+        panel:flush()
+        assert(#panel.commands == before_delete, "right click deleted a screenshot without confirmation")
+        assert(panel.overlay.data:find("删除这张截图？"), "missing screenshot delete confirmation")
+        panel:click(811, 395) -- confirm delete button
         local deletion = panel.commands[#panel.commands]
         assert(deletion[2] == "javboss-delete-screenshot" and deletion[3] == "v1" and deletion[4] == 3)
         panel:mouse(380, 30)

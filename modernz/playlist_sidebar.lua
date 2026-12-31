@@ -199,6 +199,7 @@ local grid_top = 0
 local header_height, footer_height = opts.header_height, opts.footer_height
 local first, active = 1, 0
 local hovered_shot, follow_timer
+local pending_delete, confirm_rect, cancel_rect
 local mouse_in_sidebar = false
 local request_render
 
@@ -352,9 +353,43 @@ local function draw_shots(parts, height, pane_width)
     remove_images(#cells)
 end
 
+local function point_in_rect(x, y, rect)
+    return rect and x and y and x >= rect.left and x < rect.left + rect.width
+        and y >= rect.top and y < rect.top + rect.height
+end
+
+local function draw_confirm_dialog(parts)
+    confirm_rect, cancel_rect = nil, nil
+    if not pending_delete then return end
+    local w, h = 220, 74
+    local left = clamp(pending_delete.x - math.floor(w / 2), shots_left + padding,
+        math.max(shots_left + padding, window_width - w - padding))
+    local top = clamp(pending_delete.y + 10, header_height + padding,
+        math.max(header_height + padding, window_height - h - padding))
+    append_rect(parts, left, top, left + w, top + h, "4A3326", "00")
+    append_rect(parts, left + 1, top + 1, left + w - 1, top + h - 1, "1F1917", "00")
+    caption(parts, left + math.floor(w / 2), top + 21, "删除这张截图？", "FFFFFF", 15)
+    local label = shots[pending_delete.index] and shots[pending_delete.index].label or ""
+    if label ~= "" then
+        caption(parts, left + math.floor(w / 2), top + 40, label, "B8AEA8", 12)
+    end
+    local button_y, button_h, button_w = top + h - 30, 22, 94
+    cancel_rect = {left = left + 10, top = button_y, width = button_w, height = button_h}
+    confirm_rect = {left = left + w - 10 - button_w, top = button_y, width = button_w, height = button_h}
+    append_rect(parts, cancel_rect.left, cancel_rect.top, cancel_rect.left + button_w,
+        cancel_rect.top + button_h, "3A3F4A", "00")
+    append_rect(parts, confirm_rect.left, confirm_rect.top, confirm_rect.left + button_w,
+        confirm_rect.top + button_h, "B91C1C", "00")
+    caption(parts, cancel_rect.left + math.floor(button_w / 2), button_y + math.floor(button_h / 2),
+        "取消", "E2E8F0", 12)
+    caption(parts, confirm_rect.left + math.floor(button_w / 2), button_y + math.floor(button_h / 2),
+        "确认删除", "FFFFFF", 12)
+end
+
 local function hide_sidebar()
     remove_images(0)
     dragging, click_armed = false, false
+    pending_delete, confirm_rect, cancel_rect = nil, nil, nil
     set_hovered_shot(nil)
     if sidebar_visible then
         overlay:remove()
@@ -735,6 +770,10 @@ local function render()
         draw_header(parts, shots_left, width, "视频截图", #shots .. " 张")
         draw_shots(parts, height, width - shots_left)
         draw_edge(parts, "shots", shots_left, width)
+        if pending_delete and not shots[pending_delete.index] then
+            pending_delete, confirm_rect, cancel_rect = nil, nil, nil
+        end
+        draw_confirm_dialog(parts)
     else
         cells = {}
         set_hovered_shot(nil)
@@ -796,6 +835,17 @@ local function play_clicked_row()
         return
     end
     local mouse_x, mouse_y = get_mouse_position()
+    if pending_delete then
+        local target = pending_delete
+        local rect_confirm, rect_cancel = confirm_rect, cancel_rect
+        local revision_for_delete = revision
+        pending_delete, confirm_rect, cancel_rect = nil, nil, nil
+        request_render()
+        if target and point_in_rect(mouse_x, mouse_y, rect_confirm) then
+            mp.commandv("script-message", "javboss-delete-screenshot", revision_for_delete, target.index)
+        end
+        return
+    end
     if not mouse_y or not mouse_x or (mouse_x >= list_right and mouse_x < shots_left) then return end
     if mouse_y < header_height then return end
     if mouse_x >= shots_left then
@@ -897,9 +947,16 @@ end
 
 local function delete_clicked_shot()
     if dragging or not sidebar_visible or not shots_open then return end
-    local index = shot_at(get_mouse_position())
+    if pending_delete then
+        pending_delete, confirm_rect, cancel_rect = nil, nil, nil
+        request_render()
+        return
+    end
+    local x, y = get_mouse_position()
+    local index = shot_at(x, y)
     if not index then return end
-    mp.commandv("script-message", "javboss-delete-screenshot", revision, index)
+    pending_delete = {index = index, x = x, y = y}
+    request_render()
 end
 
 for _, section in pairs(sections) do
