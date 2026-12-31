@@ -25,9 +25,7 @@ const javFields = {
   javSoloOnly: 'soloOnly',
   javActorCounts: 'actorCounts',
   javMovieType: 'movieType',
-  javFavoriteRatingEnabled: 'favoriteRatingEnabled',
-  javFavoriteRatingMin: 'favoriteRatingMin',
-  javFavoriteRatingMax: 'favoriteRatingMax',
+  javFavoriteRatings: 'favoriteRatings',
   javRandomMode: 'random',
   javRandomSeed: 'seed',
 }

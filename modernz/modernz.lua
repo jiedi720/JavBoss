@@ -116,7 +116,7 @@ local user_opts = {
     download_button = true,                -- show download button on web videos (requires yt-dlp and ffmpeg)
     download_path = "~~desktop/mpv",       -- default download directory for videos (https://mpv.io/manual/master/#paths)
 
-    loop_button = true,                    -- show file loop button
+    screenshot_panel_button = true,        -- show screenshot panel button
     shuffle_button = false,                -- show shuffle button
     speed_button = true,                   -- show speed control button
 
@@ -179,7 +179,7 @@ local user_opts = {
     seek_handle_size = 0.8,                -- size ratio of the seek handle (range: 0 ~ 1)
     seek_handle_border_size = 0.42,        -- border thickness as a fraction of the handle radius
     seek_handle_border_hover_size = 0.31,  -- border thickness when handle is hovered (set equal to seek_handle_border_size to disable)
-    seekbar_height = "medium",             -- seekbar height preset: "small", "medium", "large", "xlarge"
+    seekbar_height = "medium",             -- seekbar height preset: "small", "slim", "medium", "large", "xlarge"
     seekrange = true,                      -- show seek range overlay
     seekrangealpha = 150,                  -- transparency of the seek range
     livemarkers = true,                    -- update chapter markers on the seekbar when duration changes
@@ -228,8 +228,7 @@ local user_opts = {
     chapter_title_mbtn_right_command = "show-text ${chapter-list} 3000",
 
     -- playlist button mouse actions
-    playlist_mbtn_left_command = "script-binding select/select-playlist",
-    playlist_mbtn_right_command = "script-binding select/menu",
+    playlist_mbtn_left_command = "script-binding playlist_sidebar/toggle-playlist",
 
     -- volume mouse actions
     vol_ctrl_mbtn_left_command = "no-osd cycle mute",
@@ -287,11 +286,10 @@ local user_opts = {
     ontop_mbtn_left_command = "osd-msg cycle ontop",
 
     -- screenshot button mouse actions
-    screenshot_mbtn_left_command = "osd-msg screenshot video",
+    screenshot_mbtn_left_command = "script-message-to playlist_sidebar take-screenshot video",
 
-    -- loop file button mouse actions
-    file_loop_mbtn_left_command = "osd-msg cycle-values loop-file inf no",
-    file_loop_mbtn_right_command = "osd-msg cycle-values loop-playlist inf no",
+    -- screenshot panel button mouse actions
+    screenshot_panel_mbtn_left_command = "script-binding playlist_sidebar/toggle-screenshots",
 
     -- speed button mouse actions
     speed_mbtn_left_command = "osd-msg add speed 1",
@@ -303,6 +301,7 @@ local user_opts = {
 local osc_param = {                  -- calculated by osc_init()
     playresy = 0,                    -- canvas size Y
     playresx = 0,                    -- width available to the OSC
+    offset_x = 0,                    -- virtual left edge of the video area
     displayresx = 0,                 -- full canvas width, including external panels
     display_aspect = 1,
     unscaled_y = 0,
@@ -318,6 +317,14 @@ local icon_themes = {
     fluent   = { prefix = "fluent_"   },
     material = { prefix = "material_" },
 }
+
+-- The icon font lacks a photo library glyph. ASS p3 uses four units per pixel.
+local photo_library = "{\\p3}m 17 0 l 51 0 b 54 0 56 2 56 5 l 56 40 b 56 43 54 45 51 45 "
+    .. "l 17 45 b 14 45 12 43 12 40 l 12 5 b 12 2 14 0 17 0 "
+    .. "m 19 39 l 47 39 b 49 39 50 38 49 37 l 40 26 b 40 25 39 25 38 26 "
+    .. "l 31 35 26 29 b 26 28 25 28 24 29 l 19 37 b 18 38 19 39 19 39 "
+    .. "m 0 14 b 0 10 5 10 5 14 l 5 47 b 5 49 7 51 9 51 l 42 51 "
+    .. "b 46 51 46 56 42 56 l 5 56 b 2 56 0 54 0 51{\\p0}"
 
 local function build_icons(theme_name, style)
     local theme = icon_themes[theme_name] or icon_themes["fluent"]
@@ -366,9 +373,8 @@ local function build_icons(theme_name, style)
         speed           = o("speed"),
         shuffle_on      = o("shuffle_on"),
         shuffle_off     = o("shuffle"),
-        loop_on         = o("repeat_on"),
-        loop_off        = o("repeat"),
         screenshot      = o("photo_camera"),
+        screenshot_panel = photo_library,
         ontop_on        = o("pip"),
         ontop_off       = o("pip_exit"),
         info            = o("info"),
@@ -404,10 +410,6 @@ local language = {
         fullscreen_exit = "Exit fullscreen",
         ontop = "Pin window",
         ontop_disable = "Unpin window",
-        file_loop_enable = "Loop file on",
-        file_loop_disable = "Loop file off",
-        playlist_loop_enable = "Loop playlist on",
-        playlist_loop_disable = "Loop playlist off",
         shuffle = "Shuffle playlist on",
         unshuffle = "Shuffle playlist off",
         speed_control = "Playback speed",
@@ -539,6 +541,7 @@ local function set_osc_styles()
 
     local seekbar_presets = {
         small  = { radius = 1, height = 2 },
+        slim   = { radius = 1.5, height = 3 },
         medium = { radius = 2, height = 4 },
         large  = { radius = 3, height = 6 },
         xlarge = { radius = 4, height = 8 }
@@ -730,11 +733,11 @@ end
 local function get_virt_mouse_pos()
     if recently_touched() then
         local sx, sy = get_virt_scale_factor()
-        return state.last_touchX * sx, state.last_touchY * sy
+        return state.last_touchX * sx - osc_param.offset_x, state.last_touchY * sy
     elseif state.mouse_in_window then
         local sx, sy = get_virt_scale_factor()
         local x, y = mp.get_mouse_pos()
-        return x * sx, y * sy
+        return x * sx - osc_param.offset_x, y * sy
     else
         return -1, -1
     end
@@ -742,7 +745,16 @@ end
 
 local function set_virt_mouse_area(x0, y0, x1, y1, name)
     local sx, sy = get_virt_scale_factor()
-    mp.set_mouse_area(x0 / sx, y0 / sy, x1 / sx, y1 / sy, name)
+    if sx <= 0 or sy <= 0 or x1 <= x0 or y1 <= y0 then
+        mp.set_mouse_area(0, 0, 0, 0, name)
+        return
+    end
+    mp.set_mouse_area((x0 + osc_param.offset_x) / sx, y0 / sy, (x1 + osc_param.offset_x) / sx, y1 / sy, name)
+end
+
+-- Layout and hitboxes stay relative to the video. ASS uses the full window.
+local function osc_clip(x1, y1, x2, y2)
+    return string.format("{\\clip(%f,%f,%f,%f)}", x1 + osc_param.offset_x, y1, x2 + osc_param.offset_x, y2)
 end
 
 local function scale_value(x0, x1, y0, y1, val)
@@ -938,7 +950,7 @@ local function draw_tooltip(ass, tx, ty, width, style, label, alpha)
     -- draw tooltip box
     ass:new_event()
     ass:append("{\\rDefault\\alpha&H4D&}")
-    ass:pos(tx - box_w / 2, ty - fs - pv)
+    ass:pos(osc_param.offset_x + tx - box_w / 2, ty - fs - pv)
     ass:an(7)
     ass:append(osc_styles.tooltip_box)
     ass:draw_start()
@@ -947,7 +959,7 @@ local function draw_tooltip(ass, tx, ty, width, style, label, alpha)
     -- add tooltip
     ass:new_event()
     ass:append("{\\rDefault}")
-    ass:pos(tx, ty)
+    ass:pos(osc_param.offset_x + tx, ty)
     ass:an(2)
     ass:append(style)
     if alpha then ass_append_alpha(ass, alpha, 0) end
@@ -1198,7 +1210,8 @@ local function prepare_elements()
         end
 
         -- Calculate the hitbox
-        local hitbox_h = elem_geo.h + ((element.name == "volumebar" or element.name == "zoom_control") and 14 or 0)
+        local is_volume_or_zoom = element.name == "volumebar" or element.name == "zoom_control"
+        local hitbox_h = elem_geo.h + (is_volume_or_zoom and 14 or 0)
         local bX1, bY1, bX2, bY2 = get_hitbox_coords(elem_geo.x, elem_geo.y, elem_geo.an, hitbox_w, hitbox_h)
         element.hitbox = {x1 = bX1, y1 = bY1, x2 = bX2, y2 = bY2}
 
@@ -1207,7 +1220,7 @@ local function prepare_elements()
         -- prepare static elements
         style_ass:append("{}") -- hack to troll new_event into inserting a \n
         style_ass:new_event()
-        style_ass:pos(elem_geo.x, elem_geo.y)
+        style_ass:pos(osc_param.offset_x + elem_geo.x, elem_geo.y)
         style_ass:an(elem_geo.an)
         style_ass:append(element.layout.style)
 
@@ -1225,7 +1238,9 @@ local function prepare_elements()
             --draw static slider parts
             local slider_lo = element.layout.slider
             -- calculate positions of min and max points
-            element.slider.min.ele_pos = user_opts.seek_handle_size > 0 and (user_opts.seek_handle_size * elem_geo.h / 2) or slider_lo.border
+            local handle_size = is_volume_or_zoom and 0.8 or user_opts.seek_handle_size
+            slider_lo.handle_radius = handle_size * elem_geo.h / 2
+            element.slider.min.ele_pos = handle_size > 0 and slider_lo.handle_radius or slider_lo.border
             element.slider.max.ele_pos = elem_geo.w - element.slider.min.ele_pos
             element.slider.min.glob_pos = element.hitbox.x1 + element.slider.min.ele_pos
             element.slider.max.glob_pos = element.hitbox.x1 + element.slider.max.ele_pos
@@ -1279,7 +1294,7 @@ local function get_seekbar_handle_pos(element)
     if not pos then return 0, 0, false end
 
     local elem_geo = element.layout.geometry
-    local handle_radius = user_opts.seek_handle_size * elem_geo.h / 2
+    local handle_radius = element.layout.slider.handle_radius
     local handle_x = get_slider_ele_pos_for(element, pos)
     local center_y = elem_geo.h / 2
 
@@ -1307,9 +1322,48 @@ end
 local function begin_draw_layer(element, elem_ass, color, anim_override)
     elem_ass:draw_stop()
     elem_ass:merge(element.style_ass)
-    ass_append_alpha(elem_ass, element.layout.alpha, 0, nil, anim_override)
+    ass_append_alpha(elem_ass, element.layout.alpha, 0, element.name == "persistent_seekbar", anim_override)
     elem_ass:append("{\\blur0\\bord0\\1c&H" .. osc_color_convert(color) .. "&}")
     elem_ass:merge(element.static_ass)
+end
+
+local function draw_screenshot_markers(element, elem_ass)
+    local times = state.screenshot_times
+    if not times or #times == 0 then
+        element.screenshot_ticks = nil
+        return
+    end
+    local duration = mp.get_property_number("duration", 0)
+    if duration <= 0 then return end
+
+    local center = element.layout.geometry.h / 2
+    -- Layout changes replace the slider. Reuse its tick drawing between frames.
+    local ticks = element.screenshot_ticks
+    if not ticks or ticks.times ~= times or ticks.duration ~= duration then
+        ticks = {times = times, duration = duration, ass = assdraw.ass_new()}
+        for index, time in ipairs(times) do
+            if time > duration then break end
+            if time ~= times[index + 1] then
+                local x = get_slider_ele_pos_for(element, time / duration * 100)
+                ticks.ass:rect_cw(x - 0.5, center - 4.5, x + 0.5, center + 4.5)
+            end
+        end
+        element.screenshot_ticks = ticks
+    end
+    begin_draw_layer(element, elem_ass, "#FFFFFF")
+    elem_ass:merge(ticks.ass)
+
+    local function highlight(time, color)
+        if not time or time > duration then return end
+        local x = get_slider_ele_pos_for(element, time / duration * 100)
+        begin_draw_layer(element, elem_ass, color)
+        elem_ass:round_rect_cw(x - 1.5, center - 7, x + 1.5, center + 7, 1.5)
+    end
+    local current = times[state.current_screenshot]
+    local hovered = times[state.hovered_screenshot]
+    -- Match the sidebar even when the pointer stays on the clicked thumbnail.
+    if hovered ~= current then highlight(hovered, "#FFFFFF") end
+    highlight(current, "#1A80FF")
 end
 
 -- Draws a handle on the seekbar using precomputed position and radius
@@ -1594,7 +1648,7 @@ local function render_elements(master_ass, osc_vis, wc_vis)
                 local pad = element.hover_pad ~= nil and element.hover_pad or 6
                 elem_ass:append("{}")
                 elem_ass:new_event()
-                elem_ass:pos(0, 0)
+                elem_ass:pos(osc_param.offset_x, 0)
                 elem_ass:an(7)
                 local hover_base_alpha = state.mouse_down_counter > 0 and (255 - math.floor(math.max(0, math.min(100, user_opts.button_held_box_alpha)) * 2.55)) or (element.hover_alpha or 0xE6)
                 ass_append_alpha(elem_ass, {[1] = hover_base_alpha, [2] = 255, [3] = 255, [4] = 255}, element.layout.alpha[1])
@@ -1633,7 +1687,8 @@ local function render_elements(master_ass, osc_vis, wc_vis)
                 local handle_x, handle_radius, is_active = get_seekbar_handle_pos(element) -- get handle position/radius
                 draw_seekbar_progress(element, elem_ass)
                 draw_seekbar_ranges(element, elem_ass, handle_x, handle_radius)
-                draw_seekbar_handle(element, elem_ass, handle_x, handle_radius, anim_override, is_active) -- draw handle on top of progress
+                if element.name == "seekbar" then draw_screenshot_markers(element, elem_ass) end
+                draw_seekbar_handle(element, elem_ass, handle_x, handle_radius, anim_override, is_active)
 
                 elem_ass:draw_stop()
 
@@ -1715,7 +1770,7 @@ local function render_elements(master_ass, osc_vis, wc_vis)
                                 local thumbMarginX = 18 / r_w
                                 local thumbMarginY = user_opts.tooltip_font_size + thumbPad + 5 + 2 / r_h
 
-                                local thumbX = math.min(osd_w - thumbfast.width - thumbMarginX, math.max(thumbMarginX, tx / r_w - thumbfast.width / 2))
+                                local thumbX = math.max(0, math.min(osc_param.playresx / r_w - thumbfast.width - thumbMarginX, math.max(thumbMarginX, tx / r_w - thumbfast.width / 2)))
                                 local thumbY = (ty - thumbMarginY) / r_h - thumbfast.height
 
                                 thumbX = math.floor(thumbX + 0.5)
@@ -1724,7 +1779,7 @@ local function render_elements(master_ass, osc_vis, wc_vis)
                                 if state.anitype == nil then
                                     elem_ass:new_event()
                                     elem_ass:append("{\\rDefault}")
-                                    elem_ass:pos(thumbX * r_w, ty - thumbMarginY - thumbfast.height * r_h)
+                                    elem_ass:pos(osc_param.offset_x + thumbX * r_w, ty - thumbMarginY - thumbfast.height * r_h)
                                     elem_ass:an(7)
                                     elem_ass:append(osc_styles.thumbnail)
                                     elem_ass:draw_start()
@@ -1735,7 +1790,7 @@ local function render_elements(master_ass, osc_vis, wc_vis)
                                     tx = (thumbX + thumbfast.width / 2) * r_w
                                     an = 2
 
-                                    mp.commandv("script-message-to", "thumbfast", "thumb", hover_sec, thumbX, thumbY)
+                                    mp.commandv("script-message-to", "thumbfast", "thumb", hover_sec, thumbX + math.floor(osc_param.offset_x / r_w + 0.5), thumbY)
                                 end
 
                                 an = 2
@@ -1862,6 +1917,7 @@ local function render_persistent_progress(master_ass)
         if user_opts.persistent_buffer then
             draw_seekbar_ranges(element, elem_ass, xp, 0, nil, true)
         end
+        draw_screenshot_markers(element, elem_ass)
 
         elem_ass:draw_stop()
         master_ass:merge(elem_ass)
@@ -2105,7 +2161,7 @@ local function window_controls()
         lo.geometry = {x = math.max(20, titlebox_left + 4), y = button_y + 14, an = 1, w = osc_param.playresx - 50, h = wc_geo.h}
         lo.group = "top"
         lo.alpha[3] = 0
-        lo.style = string.format("%s{\\clip(%f,%f,%f,%f)}", osc_styles.window_title, titlebox_left, wc_geo.y - wc_geo.h, controlbox_left, wc_geo.y + wc_geo.h)
+        lo.style = osc_styles.window_title .. osc_clip(titlebox_left, wc_geo.y - wc_geo.h, controlbox_left, wc_geo.y + wc_geo.h)
     end
 
     -- only add top areas and margin if one of the elements is enabled
@@ -2262,7 +2318,7 @@ layouts["modern"] = function ()
     lo.geometry = geo
     lo.layer = 48
     lo.alpha[3] = 0
-    lo.style = string.format("%s{\\clip(%f,%f,%f,%f)}", osc_styles.title, geo.x, geo.y - geo.h, geo.x + geo.w, geo.y + geo.h)
+    lo.style = osc_styles.title .. osc_clip(geo.x, geo.y - geo.h, geo.x + geo.w, geo.y + geo.h)
 
     -- chapter title
     if user_opts.show_chapter_title then
@@ -2272,7 +2328,7 @@ layouts["modern"] = function ()
         lo.geometry = geo
         lo.layer = 48
         lo.alpha[3] = 0
-        lo.style = string.format("%s{\\clip(%f,%f,%f,%f)}", osc_styles.chapter_title, geo.x, geo.y - geo.h, geo.x + geo.w, geo.y + geo.h)
+        lo.style = osc_styles.chapter_title .. osc_clip(geo.x, geo.y - geo.h, geo.x + geo.w, geo.y + geo.h)
     end
 
     -- buttons
@@ -2329,7 +2385,7 @@ layouts["modern"] = function ()
         start_x = start_x + 45
     end
 
-    if playlist_button then left_side_button("playlist", 550) end
+    if playlist_button then left_side_button("playlist", 260 + outeroffset) end
     if audio_track and user_opts.audio_tracks_button then left_side_button("audio_track", 650) end
     if subtitle_track and user_opts.subtitles_button then left_side_button("sub_track", 750) end
 
@@ -2398,21 +2454,22 @@ layouts["modern"] = function ()
     lo.alpha[3] = 0
     lo.style = osc_styles.time
 
-    -- fullscreen - info - pin - screenshot - loop - shuffle - speed - download - cache
+    -- Keep the panel toggle available when opening a sidebar narrows the video.
     local end_x = osc_geo.w - 37
+    local step = user_opts.screenshot_panel_button and osc_param.playresx < 950 - outeroffset and 38 or 45
     local function right_side_button(name, min_w, style, w)
         elements[name].visible = (osc_param.playresx >= min_w - outeroffset)
         lo = add_layout(name)
         lo.geometry = {x = end_x, y = refY - (user_opts.osc_height / 2), an = 5, w = (w or 24), h = 24}
         lo.style = style or osc_styles.control_3
-        end_x = end_x - 45
+        if elements[name].visible then end_x = end_x - step end
     end
 
     if user_opts.fullscreen_button then right_side_button("fullscreen", 550) end
     if user_opts.info_button then right_side_button("info", 650) end
     if ontop_button then right_side_button("ontop", 750) end
     if user_opts.screenshot_button then right_side_button("screenshot", 850) end
-    if user_opts.loop_button then right_side_button("file_loop", 950) end
+    if user_opts.screenshot_panel_button then right_side_button("screenshot_panel", 260 + outeroffset) end
     if user_opts.shuffle_button then right_side_button("shuffle", 1050) end
     if user_opts.speed_button then right_side_button("speed", 1150, osc_styles.speed, 42) end
     if user_opts.download_button and state.is_URL then right_side_button("download", 1150) end
@@ -2521,7 +2578,7 @@ layouts["modern-compact"] = function ()
     lo.geometry = geo
     lo.layer = 48
     lo.alpha[3] = 0
-    lo.style = string.format("%s{\\clip(%f,%f,%f,%f)}", osc_styles.title, geo.x, geo.y - geo.h, geo.x + geo.w, geo.y + geo.h)
+    lo.style = osc_styles.title .. osc_clip(geo.x, geo.y - geo.h, geo.x + geo.w, geo.y + geo.h)
 
     -- chapter title
     if user_opts.show_chapter_title then
@@ -2531,7 +2588,7 @@ layouts["modern-compact"] = function ()
         lo.geometry = geo
         lo.layer = 48
         lo.alpha[3] = 0
-        lo.style = string.format("%s{\\clip(%f,%f,%f,%f)}", osc_styles.chapter_title, geo.x, geo.y - geo.h, geo.x + geo.w, geo.y + geo.h)
+        lo.style = osc_styles.chapter_title .. osc_clip(geo.x, geo.y - geo.h, geo.x + geo.w, geo.y + geo.h)
     end
 
     -- time codes
@@ -2650,6 +2707,7 @@ layouts["modern-compact"] = function ()
     right_side_button("sub_track", 400, user_opts.subtitles_button and (state.sub_track_count > 0 or subtitle_offset_available()))
     right_side_button("audio_track", 500, user_opts.audio_tracks_button and state.audio_track_count > 0)
     right_side_button("playlist", 600, user_opts.playlist_button)
+    right_side_button("screenshot_panel", 650, user_opts.screenshot_panel_button)
     right_side_button("download", 700, state.is_URL and user_opts.download_button)
     right_side_button("speed", 700, user_opts.speed_button, osc_styles.speed, 42)
 
@@ -2852,9 +2910,9 @@ local function layout_subtitle_menu()
         lo.button.hoverstyle = osc_styles.element_hover:gsub("\\fscx%d+\\fscy%d+", "")
         lo.geometry = {x = left + pad, y = top + pad + row * (i - 0.5), an = 4, w = width - pad * 2, h = row}
         lo.layer = 101
-        lo.style = style .. string.format("{\\clip(%f,%f,%f,%f)}", left + pad, top, left + width - pad, top + height)
+        lo.style = style .. osc_clip(left + pad, top, left + width - pad, top + height)
     end
-    set_virt_mouse_area(0, 0, osc_param.displayresx, osc_param.playresy, "subtitle-menu-input")
+    set_virt_mouse_area(0, 0, osc_param.playresx, osc_param.playresy, "subtitle-menu-input")
 end
 
 -- format seconds into a time string
@@ -2896,6 +2954,20 @@ local function build_cache_seek_ranges()
     return nranges
 end
 
+-- JavBoss restarts the mpv session when the shortcut configuration changes.
+local panel_shortcuts = {}
+local function panel_shortcut(command)
+    if panel_shortcuts[command] then return panel_shortcuts[command] end
+    local keys = {}
+    for _, binding in ipairs(mp.get_property_native("input-bindings") or {}) do
+        if binding.cmd == command and binding.is_weak == false then
+            keys[#keys + 1] = binding.key
+        end
+    end
+    panel_shortcuts[command] = #keys > 0 and " (" .. table.concat(keys, " / ") .. ")" or ""
+    return panel_shortcuts[command]
+end
+
 local function osc_init()
     msg.debug("osc_init")
 
@@ -2928,12 +3000,10 @@ local function osc_init()
     end
     osc_param.displayresx = osc_param.playresy * osc_param.display_aspect
     local display_w = select(1, mp.get_osd_size())
-    local sidebar_width = mp.get_property_number("user-data/javboss/playlist-sidebar-width", 0) or 0
-    local sidebar_virtual_width = 0
-    if display_w and display_w > 0 and sidebar_width > 0 then
-        sidebar_virtual_width = sidebar_width * osc_param.displayresx / display_w
-    end
-    osc_param.playresx = math.max(1, osc_param.displayresx - sidebar_virtual_width)
+    local scale_x = display_w and display_w > 0 and osc_param.displayresx / display_w or 0
+    osc_param.offset_x = mp.get_property_number("user-data/javboss/playlist-sidebar-width", 0) * scale_x
+    local right = mp.get_property_number("user-data/javboss/screenshot-sidebar-width", 0) * scale_x
+    osc_param.playresx = math.max(1, osc_param.displayresx - osc_param.offset_x - right)
 
     -- stop seeking with the slider to prevent skipping files
     state.active_element = nil
@@ -3076,7 +3146,8 @@ local function osc_init()
     ne.enabled = have_pl or not user_opts.hide_empty_playlist_button
     ne.off = not have_pl and user_opts.gray_empty_playlist_button
     ne.content = icons.playlist
-    ne.tooltipF = function() return have_pl and locale.playlist .. " [" .. pl_pos .. "/" .. pl_count .. "]" or locale.playlist .. " / " .. locale.menu end
+    ne.selected = osc_param.offset_x > 0
+    ne.tooltipF = (ne.selected and "收起播放列表" or "展开播放列表") .. panel_shortcut(user_opts.playlist_mbtn_left_command)
     ne.nothingavailable = locale.no_playlist
     bind_buttons("playlist")
 
@@ -3229,11 +3300,11 @@ local function osc_init()
     ne.tooltipF = locale.screenshot
     bind_buttons("screenshot")
 
-    --file_loop
-    ne = new_element("file_loop", "button")
-    ne.content = function() return state.file_loop and icons.loop_on or icons.loop_off end
-    ne.tooltipF = function() return state.file_loop and locale.file_loop_enable or locale.file_loop_disable end
-    bind_buttons("file_loop")
+    -- Screenshot sidebar
+    ne = new_element("screenshot_panel", "button")
+    ne.content = icons.screenshot_panel
+    ne.tooltipF = (right > 0 and "收起视频截图" or "展开视频截图") .. panel_shortcut(user_opts.screenshot_panel_mbtn_left_command)
+    bind_buttons("screenshot_panel")
 
     --shuffle
     ne = new_element("shuffle", "button")
@@ -3787,7 +3858,7 @@ local function render()
     end
 
     if state.hide_timer then state.hide_timer.timeout = math.huge end
-    if not state.keeponpause_active and not subtitle_menu then
+    if not state.keeponpause_active and not subtitle_menu and not state.hovered_screenshot then
         run_autohide("showtime", hide_osc, osc_areas)
     end
     run_autohide("wc_showtime", hide_wc, wc_areas)
@@ -3941,6 +4012,25 @@ mp.observe_property("track-list", "native", update_tracklist)
 observe_cached("playlist-count", request_init)
 observe_cached("playlist-pos", request_init)
 mp.observe_property("user-data/javboss/playlist-sidebar-width", "number", request_init_resize)
+mp.observe_property("user-data/javboss/screenshot-sidebar-width", "number", request_init_resize)
+mp.observe_property("user-data/javboss/screenshot-times", "native", function(_, times)
+    state.screenshot_times = times
+    request_tick()
+end)
+mp.observe_property("user-data/javboss/current-screenshot", "number", function(_, index)
+    state.current_screenshot = index
+    request_tick()
+end)
+mp.observe_property("user-data/javboss/hovered-screenshot", "number", function(_, index)
+    state.hovered_screenshot = index and index > 0 and index or nil
+    if state.hovered_screenshot then
+        if state.anitype == "out" then
+            kill_animation("anitype", "anistart", "animation")
+        end
+        show_osc()
+    end
+    request_tick()
+end)
 mp.observe_property("user-data/javboss/subtitle-editable", "bool", request_init_resize)
 mp.observe_property("user-data/javboss/subtitle-menu-items", "native", request_init_resize)
 observe_cached("chapter-list", function ()

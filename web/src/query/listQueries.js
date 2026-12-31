@@ -83,6 +83,7 @@ export function idolQuery(state) {
     search: state.javSearchTerm || '',
     sort: normalizeIdolSortForGender(state.idolTempSort || remembered, actorGender),
     favoriteGroupId: state.idolFavoriteGroupId,
+    soloOnly: state.idolSoloOnly,
     profileFilters: normalizeIdolProfileFilters(state.idolProfileFilters),
     retired: state.idolRetired || '',
     favorite: Boolean(state.idolFavorite),
