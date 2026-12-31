@@ -76,8 +76,8 @@ func resolveJavActressProfile(ctx context.Context, name, source string) (*scrape
 		label    string
 	}{
 		{scrape.ProviderMinnanoAV, "minnano"},
-		{scrape.ProviderAVWiki, "avwiki"},
 		{scrape.ProviderAVBase, "avbase"},
+		{scrape.ProviderAVWiki, "avwiki"},
 		{scrape.ProviderJavModel, "javmodel"},
 	}
 	sources := candidates

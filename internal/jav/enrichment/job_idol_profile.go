@@ -97,7 +97,7 @@ func (job *idolProfileJob) run(ctx context.Context) error {
 					}
 					return scrape.LookupActressByCode(ctx, code, provider)
 				}
-			case scrape.ProviderAVBase, scrape.ProviderAVWiki, scrape.ProviderJavModel:
+			case scrape.ProviderMinnanoAV, scrape.ProviderAVBase, scrape.ProviderAVWiki, scrape.ProviderJavModel:
 				lookups[index] = func() (*scrape.ActressInfo, error) {
 					for _, name := range names {
 						if (!hasSoloWork || provider == scrape.ProviderAVBase) && task.HasActiveMovieWork() {
@@ -184,11 +184,10 @@ func idolProfileProviders(idol db.JavIdolSummary, scraping bool) []scrape.Provid
 		return []scrape.Provider{scrape.ProviderJavModel}
 	}
 	if idol.CoverCode == "" {
-		return []scrape.Provider{scrape.ProviderAVBase, scrape.ProviderAVWiki, scrape.ProviderJavModel}
+		return []scrape.Provider{scrape.ProviderMinnanoAV, scrape.ProviderAVBase, scrape.ProviderAVWiki, scrape.ProviderJavModel}
 	}
-	providers := []scrape.Provider{scrape.ProviderAVBase, scrape.ProviderAVWiki, scrape.ProviderJavDatabase, scrape.ProviderJavModel}
 	if scraping {
-		return providers[1:]
+		return []scrape.Provider{scrape.ProviderMinnanoAV, scrape.ProviderAVWiki, scrape.ProviderJavDatabase, scrape.ProviderJavModel}
 	}
-	return providers
+	return []scrape.Provider{scrape.ProviderMinnanoAV, scrape.ProviderAVBase, scrape.ProviderAVWiki, scrape.ProviderJavDatabase, scrape.ProviderJavModel}
 }
