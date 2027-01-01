@@ -80,20 +80,7 @@ export default function JavIdolView({
 
   return (
     <>
-      <div className="sticky-pagination pagination-toolbar-grid relative mb-2.5 grid md:grid-cols-[1fr_auto_1fr] md:items-center">
-        <div className="flex items-center">
-          {gender === 'female' && (
-            <label className="flex cursor-pointer select-none items-center gap-1.5 text-sm text-gray-500 dark:text-ui-faint">
-              <input
-                type="checkbox"
-                checked={Boolean(soloOnly)}
-                onChange={(event) => onSoloOnlyChange?.(event.target.checked)}
-              />
-              {zh('仅显示有单体作品的女优', 'Solo works only')}
-            </label>
-          )}
-        </div>
-        <div className="flex justify-center overflow-x-auto">
+      <div className="jav-pagination-toolbar idol-pagination-toolbar sticky-pagination mb-2.5">
           <Pagination
             page={page}
             lastPage={lastPage}
@@ -110,8 +97,17 @@ export default function JavIdolView({
             waterfallMode={waterfallMode}
             onWaterfallModeChange={onWaterfallModeChange}
           />
-        </div>
-        <div className="flex justify-end">
+        <div className="flex flex-wrap items-center justify-end gap-3">
+          {gender === 'female' && (
+            <label className="flex cursor-pointer select-none items-center gap-1.5 text-sm text-gray-500 dark:text-ui-faint">
+              <input
+                type="checkbox"
+                checked={Boolean(soloOnly)}
+                onChange={(event) => onSoloOnlyChange?.(event.target.checked)}
+              />
+              {zh('仅显示有单体作品的女优', 'Solo works only')}
+            </label>
+          )}
           <div className="pagination-sort-group flex items-center">
             <span className="pagination-sort-label text-gray-500 dark:text-ui-faint">
               {zh('排序', 'Sort')}

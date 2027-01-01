@@ -2038,6 +2038,16 @@ html.jb-cover-blur [data-jb-cover] {
 .jav-pagination-toolbar .pagination-button {
   flex-shrink: 0;
 }
+.idol-pagination-toolbar .pagination-waterfall {
+  position: static;
+  transform: none;
+}
+
+@media (min-width: 1100px) {
+  .idol-pagination-toolbar {
+    grid-template-columns: minmax(max-content, 1fr) minmax(0, auto) minmax(max-content, 1fr);
+  }
+}
 
 @container jav-content (min-width: 40rem) {
   .jav-pagination-toolbar {
